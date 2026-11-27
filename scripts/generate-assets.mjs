@@ -6,6 +6,10 @@ fs.mkdirSync(path.join(pub, "categories"), { recursive: true });
 fs.mkdirSync(path.join(pub, "products"), { recursive: true });
 
 function makeBadgeSvg(bg, accent, emoji, label, sub = "") {
+  const safeText = `${label}${sub ? " · " + sub : ""}`
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320">
   <defs>
     <radialGradient id="g" cx="50%" cy="42%" r="58%">
@@ -18,7 +22,7 @@ function makeBadgeSvg(bg, accent, emoji, label, sub = "") {
   <circle cx="160" cy="145" r="76" fill="${accent}" opacity="0.16"/>
   <text x="160" y="172" font-size="112" text-anchor="middle" dominant-baseline="middle">${emoji}</text>
   <rect x="44" y="254" width="232" height="38" rx="19" fill="#FFFFFF" opacity="0.9"/>
-  <text x="160" y="278" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#28630E" text-anchor="middle">${label}${sub ? " · " + sub : ""}</text>
+  <text x="160" y="278" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#28630E" text-anchor="middle">${safeText}</text>
 </svg>`;
 }
 
