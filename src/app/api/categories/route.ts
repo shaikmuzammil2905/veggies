@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { FALLBACK_CATEGORIES } from "@/lib/fallback-catalog";
 
 export async function GET() {
   try {
@@ -14,7 +15,7 @@ export async function GET() {
     });
     return NextResponse.json({ categories });
   } catch (error) {
-    console.error("GET /api/categories error:", error);
-    return NextResponse.json({ error: "Failed to load categories." }, { status: 500 });
+    console.warn("GET /api/categories DB fallback:", error);
+    return NextResponse.json({ categories: FALLBACK_CATEGORIES });
   }
 }

@@ -3,14 +3,18 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 
 export async function GET() {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ productIds: [] });
+  try {
+    const user = await getCurrentUser();
+    if (!user) return NextResponse.json({ productIds: [] });
 
-  const items = await prisma.wishlistItem.findMany({
-    where: { userId: user.id },
-    select: { productId: true },
-  });
-  return NextResponse.json({ productIds: items.map((i) => i.productId) });
+    const items = await prisma.wishlistItem.findMany({
+      where: { userId: user.id },
+      select: { productId: true },
+    });
+    return NextResponse.json({ productIds: items.map((i) => i.productId) });
+  } catch {
+    return NextResponse.json({ productIds: [] });
+  }
 }
 
 export async function POST(req: NextRequest) {

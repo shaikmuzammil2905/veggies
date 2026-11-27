@@ -2,19 +2,20 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { calculateEffectiveUnitPrice } from "@/lib/pricing";
+import { FALLBACK_PRODUCTS } from "@/lib/fallback-catalog";
 
 export async function GET(req: NextRequest) {
-  try {
-    const user = await getCurrentUser();
-    const { searchParams } = req.nextUrl;
+  const { searchParams } = req.nextUrl;
+  const categorySlug = searchParams.get("category");
+  const q = searchParams.get("q")?.trim();
+  const sort = searchParams.get("sort") || "popular";
+  const availableOnly = searchParams.get("available") === "true";
+  const minPrice = Number(searchParams.get("minPrice") || 0);
+  const maxPrice = Number(searchParams.get("maxPrice") || 0);
+  const section = searchParams.get("section");
 
-    const categorySlug = searchParams.get("category");
-    const q = searchParams.get("q")?.trim();
-    const sort = searchParams.get("sort") || "popular";
-    const availableOnly = searchParams.get("available") === "true";
-    const minPrice = Number(searchParams.get("minPrice") || 0);
-    const maxPrice = Number(searchParams.get("maxPrice") || 0);
-    const section = searchParams.get("section"); // featured | bestseller | fresh | special
+  try {
+    const user = await getCurrentUser().catch(() => null);
 
     const where: Record<string, unknown> = {};
     if (categorySlug && categorySlug !== "all") {
@@ -27,10 +28,7 @@ export async function GET(req: NextRequest) {
       where.stock = { gt: 0 };
     }
     if (q) {
-      where.OR = [
-        { name: { contains: q } },
-        { description: { contains: q } },
-      ];
+      where.OR = [{ name: { contains: q } }, { description: { contains: q } }];
     }
     if (section === "featured") where.isFeatured = true;
     if (section === "bestseller") where.isBestSeller = true;
@@ -78,7 +76,14 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ products: mapped });
   } catch (error) {
-    console.error("GET /api/products error:", error);
-    return NextResponse.json({ error: "Failed to load products." }, { status: 500 });
+    console.warn("GET /api/products DB fallback:", error);
+    const filtered = FALLBACK_PRODUCTS.filter((p) => {
+      if (categorySlug && categorySlug !== "all" && p.categorySlug !== categorySlug) return false;
+      if (q && !p.name.toLowerCase().includes(q.toLowerCase())) return false;
+      if (minPrice > 0 && p.effectivePrice < minPrice) return false;
+      if (maxPrice > 0 && p.effectivePrice > maxPrice) return false;
+      return true;
+    });
+    return NextResponse.json({ products: filtered });
   }
 }
