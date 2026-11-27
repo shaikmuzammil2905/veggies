@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 280">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#EFF8E5"/>
+      <stop offset="100%" stop-color="#478D19"/>
+    </linearGradient>
+  </defs>
+  <path d="M0,190 Q300,120 600,190 L600,280 L0,280 Z" fill="url(#bg)"/>
+  <ellipse cx="300" cy="215" rx="170" ry="38" fill="#28630E" opacity="0.22"/>
+  <path d="M165,165 L435,165 L405,235 Q300,255 195,235 Z" fill="#C68B59" stroke="#8C5832" stroke-width="5"/>
+  <path d="M180,185 L420,185 M190,208 L410,208" stroke="#8C5832" stroke-width="3" opacity="0.5"/>
+  <text x="210" y="138" font-size="68" text-anchor="middle">🥦</text>
+  <text x="275" y="128" font-size="72" text-anchor="middle">🍅</text>
+  <text x="345" y="132" font-size="68" text-anchor="middle">🥕</text>
+  <text x="400" y="144" font-size="64" text-anchor="middle">🫑</text>
+  <text x="155" y="152" font-size="56" text-anchor="middle">🥬</text>
+  <text x="245" y="160" font-size="56" text-anchor="middle">🍆</text>
+  <text x="320" y="162" font-size="54" text-anchor="middle">🧅</text>
+</svg>

@@ -1,0 +1,278 @@
+import { NextRequest, NextResponse } from "next/server";
+import Razorpay from "razorpay";
+import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
+import {
+  calculateEffectiveUnitPrice,
+  generateInvoiceNumber,
+  generateOrderNumber,
+  getNextDayDateString,
+} from "@/lib/pricing";
+
+export async function GET(req: NextRequest) {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const typeFilter = req.nextUrl.searchParams.get("type"); // ALL | B2C | B2B
+  const where: Record<string, unknown> = { userId: user.id };
+  if (typeFilter === "B2C" || typeFilter === "B2B") {
+    where.buyerAccountType = typeFilter;
+  }
+
+  const orders = await prisma.order.findMany({
+    where,
+    include: {
+      items: true,
+      invoice: true,
+      payment: true,
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  return NextResponse.json({ orders });
+}
+
+export async function POST(req: NextRequest) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ error: "Please sign in to place an order." }, { status: 401 });
+  }
+
+  try {
+    const body = await req.json();
+    const addressId = String(body.addressId || "");
+    const slotId = String(body.slotId || "");
+    const paymentMethod = String(body.paymentMethod || "UPI").toUpperCase();
+    const idempotencyKey = body.idempotencyKey ? String(body.idempotencyKey) : null;
+
+    if (idempotencyKey) {
+      const existingOrder = await prisma.order.findUnique({
+        where: { idempotencyKey },
+        include: { items: true, invoice: true, payment: true },
+      });
+      if (existingOrder) {
+        return NextResponse.json({ order: existingOrder, duplicate: true });
+      }
+    }
+
+    const settings = await prisma.storeSettings.findUnique({ where: { id: "default" } });
+    if (
+      user.accountType === "B2B" &&
+      user.businessStatus !== "APPROVED" &&
+      !settings?.b2bOrderBeforeApproval
+    ) {
+      return NextResponse.json(
+        { error: "Your B2B business account is pending admin approval before placing orders." },
+        { status: 403 }
+      );
+    }
+
+    const isApprovedB2B = user.accountType === "B2B" && user.businessStatus === "APPROVED";
+    if (paymentMethod === "COD" && (!isApprovedB2B || !user.businessProfile?.allowPayLater)) {
+      return NextResponse.json(
+        { error: "Cash on Delivery / Pay Later is only available for approved business accounts." },
+        { status: 403 }
+      );
+    }
+
+    const address = await prisma.address.findFirst({
+      where: { id: addressId, userId: user.id },
+    });
+    if (!address) {
+      return NextResponse.json({ error: "Please select a valid delivery address." }, { status: 400 });
+    }
+
+    const slot = await prisma.deliverySlot.findFirst({
+      where: { id: slotId, isActive: true },
+    });
+    if (!slot) {
+      return NextResponse.json({ error: "Please select an active delivery slot." }, { status: 400 });
+    }
+
+    const cartItems = await prisma.cartItem.findMany({
+      where: { userId: user.id },
+      include: {
+        product: {
+          include: {
+            images: { orderBy: { displayOrder: "asc" } },
+            bulkTiers: { orderBy: { minQty: "asc" } },
+          },
+        },
+      },
+    });
+
+    if (cartItems.length === 0) {
+      return NextResponse.json({ error: "Your cart is empty." }, { status: 400 });
+    }
+
+    let subtotal = 0;
+    let retailTotal = 0;
+
+    for (const item of cartItems) {
+      if (!item.product.isAvailable || item.product.stock < item.quantity) {
+        return NextResponse.json(
+          { error: `${item.product.name} does not have enough stock (${item.product.stock} available).` },
+          { status: 400 }
+        );
+      }
+      const pricing = calculateEffectiveUnitPrice(item.product, user, item.quantity);
+      subtotal += pricing.unitPrice * item.quantity;
+      retailTotal += item.product.b2cPrice * item.quantity;
+    }
+
+    const discount = Math.max(0, retailTotal - subtotal);
+    const deliveryCharge = subtotal >= slot.freeDeliveryAbove ? 0 : slot.deliveryCharge;
+    const taxAmount = Math.round((subtotal * (settings?.taxRatePercent ?? 0)) / 100);
+    const totalAmount = subtotal + deliveryCharge + taxAmount;
+
+    const orderNumber = generateOrderNumber();
+    const deliveryDate = getNextDayDateString();
+
+    const isCod = paymentMethod === "COD";
+
+    const order = await prisma.$transaction(async (tx) => {
+      const created = await tx.order.create({
+        data: {
+          orderNumber,
+          userId: user.id,
+          buyerAccountType: isApprovedB2B ? "B2B" : "B2C",
+          status: "PLACED",
+          paymentMethod,
+          paymentStatus: isCod ? "PENDING" : "PENDING",
+          subtotal,
+          discount,
+          deliveryCharge,
+          taxAmount,
+          totalAmount,
+          addressSnapshot: JSON.stringify(address),
+          deliveryDate,
+          deliverySlotLabel: slot.label,
+          expectedDeliveryTime: slot.endTime,
+          idempotencyKey,
+          items: {
+            create: cartItems.map((item) => {
+              const pricing = calculateEffectiveUnitPrice(item.product, user, item.quantity);
+              return {
+                productId: item.productId,
+                productName: item.product.name,
+                productImage: item.product.images[0]?.url || "/images/products/tomato.svg",
+                unit: item.product.unit,
+                quantity: item.quantity,
+                unitPrice: pricing.unitPrice,
+                lineTotal: pricing.unitPrice * item.quantity,
+              };
+            }),
+          },
+          statusHistory: {
+            create: [
+              {
+                status: "PLACED",
+                note: isCod
+                  ? "Order placed via B2B Pay Later / COD"
+                  : "Order initiated, awaiting payment confirmation",
+                updatedBy: "SYSTEM",
+              },
+            ],
+          },
+          payment: {
+            create: {
+              gateway: isCod ? "COD" : "RAZORPAY",
+              amount: totalAmount,
+              status: "PENDING",
+              method: paymentMethod,
+            },
+          },
+        },
+        include: { items: true, payment: true },
+      });
+
+      if (isCod) {
+        // Deduct stock, create invoice, clear cart, notify admin immediately for COD
+        for (const item of cartItems) {
+          await tx.product.update({
+            where: { id: item.productId },
+            data: { stock: { decrement: item.quantity } },
+          });
+        }
+        await tx.invoice.create({
+          data: {
+            invoiceNumber: generateInvoiceNumber(),
+            orderId: created.id,
+            subtotal,
+            taxAmount,
+            deliveryCharge,
+            totalAmount,
+            gstNumber: user.businessProfile?.gstNumber || null,
+          },
+        });
+        await tx.cartItem.deleteMany({ where: { userId: user.id } });
+        await tx.notification.create({
+          data: {
+            forAdmin: true,
+            type: "ORDER",
+            title: `New ${created.buyerAccountType} Order ${created.orderNumber}`,
+            message: `${user.name} placed an order of ₹${totalAmount} via COD.`,
+            link: `/admin?tab=orders`,
+          },
+        });
+      }
+
+      return created;
+    });
+
+    if (isCod) {
+      return NextResponse.json({
+        ok: true,
+        requiresPayment: false,
+        order,
+      });
+    }
+
+    // Online payment via Razorpay if configured
+    const keyId = process.env.RAZORPAY_KEY_ID;
+    const keySecret = process.env.RAZORPAY_KEY_SECRET;
+
+    if (keyId && keySecret) {
+      const razorpay = new Razorpay({ key_id: keyId, key_secret: keySecret });
+      const rpOrder = await razorpay.orders.create({
+        amount: Math.round(totalAmount * 100),
+        currency: "INR",
+        receipt: order.orderNumber,
+      });
+
+      await prisma.payment.update({
+        where: { orderId: order.id },
+        data: { gatewayOrderId: rpOrder.id },
+      });
+
+      return NextResponse.json({
+        ok: true,
+        requiresPayment: true,
+        gatewayMode: "RAZORPAY",
+        razorpayKeyId: keyId,
+        razorpayOrderId: rpOrder.id,
+        amount: rpOrder.amount,
+        order,
+      });
+    }
+
+    // Sandbox test gateway when Razorpay keys are not yet configured in .env
+    const sandboxOrderId = `order_sandbox_${order.orderNumber}`;
+    await prisma.payment.update({
+      where: { orderId: order.id },
+      data: { gatewayOrderId: sandboxOrderId, gateway: "SANDBOX" },
+    });
+
+    return NextResponse.json({
+      ok: true,
+      requiresPayment: true,
+      gatewayMode: "SANDBOX",
+      razorpayOrderId: sandboxOrderId,
+      amount: Math.round(totalAmount * 100),
+      order,
+    });
+  } catch (error) {
+    console.error("POST /api/orders error:", error);
+    return NextResponse.json({ error: "Failed to place order." }, { status: 500 });
+  }
+}

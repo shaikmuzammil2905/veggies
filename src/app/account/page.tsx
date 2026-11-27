@@ -1,0 +1,157 @@
+"use client";
+
+import React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Bell,
+  Building2,
+  ChevronLeft,
+  ChevronRight,
+  CreditCard,
+  FileText,
+  HelpCircle,
+  Info,
+  LogOut,
+  MapPin,
+  Package,
+  Settings,
+  ShieldCheck,
+  User,
+} from "lucide-react";
+import { AppShell } from "@/components/AppShell";
+import { useApp } from "@/components/AppProvider";
+
+export default function AccountPage() {
+  const router = useRouter();
+  const { user, logout } = useApp();
+
+  const handleLogout = async () => {
+    await logout();
+    router.push("/login");
+  };
+
+  const menuItems = [
+    { href: "/orders", label: "My Orders", icon: Package },
+    { href: "/account/addresses", label: "My Addresses", icon: MapPin },
+    { href: "/account/business", label: "Business Details (B2B)", icon: Building2 },
+    { href: "/account/invoices", label: "Invoices", icon: FileText },
+    { href: "/account/help?tab=payments", label: "Payment Methods", icon: CreditCard },
+    { href: "/account/notifications", label: "Notifications", icon: Bell },
+    { href: "/account/help", label: "Help & Support", icon: HelpCircle },
+    { href: "/account/help?tab=about", label: "About THE VEGGIES", icon: Info },
+  ];
+
+  return (
+    <AppShell hideMobileSearch>
+      <div className="max-w-2xl mx-auto space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => router.back()}
+              className="w-9 h-9 rounded-xl bg-white border border-[#E5EEDB] flex items-center justify-center hover:bg-[#EFF8E5]"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <h1 className="text-xl md:text-2xl font-extrabold text-[#222222]">My Account</h1>
+          </div>
+          <Link
+            href="/account/profile"
+            aria-label="Profile settings"
+            className="w-9 h-9 rounded-xl bg-white border border-[#E5EEDB] flex items-center justify-center hover:bg-[#EFF8E5]"
+          >
+            <Settings className="w-4 h-4 text-[#222222]" />
+          </Link>
+        </div>
+
+        {!user ? (
+          <div className="bg-white rounded-3xl border border-[#E5EEDB] p-8 text-center">
+            <User className="w-12 h-12 text-[#478D19] mx-auto mb-3" />
+            <h2 className="font-bold text-lg text-[#222222]">Welcome to THE VEGGIES</h2>
+            <p className="text-sm text-gray-500 mt-1">
+              Sign in to manage your orders, addresses, and B2B/B2C profile.
+            </p>
+            <Link
+              href="/login"
+              className="inline-block mt-5 px-6 py-3 rounded-2xl bg-[#478D19] text-white font-bold text-sm"
+            >
+              Login / Register
+            </Link>
+          </div>
+        ) : (
+          <>
+            {/* Profile Card */}
+            <Link
+              href="/account/profile"
+              className="bg-white rounded-2xl border border-[#E5EEDB] p-4 flex items-center justify-between shadow-xs hover:border-[#478D19]/40 transition"
+            >
+              <div className="flex items-center gap-3.5">
+                <div className="w-14 h-14 rounded-full bg-[#EFF8E5] border border-[#478D19]/30 flex items-center justify-center text-[#478D19] font-extrabold text-xl">
+                  {user.name.charAt(0).toUpperCase()}
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-extrabold text-base text-[#222222]">{user.name}</h2>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EFF8E5] text-[#28630E]">
+                      {user.accountType}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500 mt-0.5">+91 {user.mobile}</p>
+                  {user.accountType === "B2B" && (
+                    <p className="text-[11px] font-semibold text-[#E78A2D] mt-0.5">
+                      Business Status: {user.businessStatus}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <ChevronRight className="w-5 h-5 text-gray-400" />
+            </Link>
+
+            {user.role === "ADMIN" && (
+              <Link
+                href="/admin"
+                className="bg-[#793D82] text-white rounded-2xl p-4 flex items-center justify-between shadow-sm hover:opacity-95"
+              >
+                <div className="flex items-center gap-3">
+                  <ShieldCheck className="w-5 h-5" />
+                  <span className="font-bold text-sm">Open Admin Dashboard</span>
+                </div>
+                <ChevronRight className="w-5 h-5" />
+              </Link>
+            )}
+
+            {/* Menu List */}
+            <div className="bg-white rounded-2xl border border-[#E5EEDB] divide-y divide-[#E5EEDB] overflow-hidden shadow-xs">
+              {menuItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="flex items-center justify-between px-4 py-3.5 hover:bg-[#FAFCF7] transition"
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <Icon className="w-5 h-5 text-gray-600" />
+                      <span className="text-sm font-semibold text-[#222222]">{item.label}</span>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-gray-400" />
+                  </Link>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="w-full flex items-center gap-3.5 px-4 py-3.5 hover:bg-red-50 text-red-600 transition text-left"
+              >
+                <LogOut className="w-5 h-5" />
+                <span className="text-sm font-bold">Logout</span>
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </AppShell>
+  );
+}
