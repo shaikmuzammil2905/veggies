@@ -7,11 +7,11 @@ import { useApp } from "@/components/AppProvider";
 export default function SplashPage() {
   const router = useRouter();
   const { user, loadingUser } = useApp();
-  const [progress, setProgress] = useState(18);
+  const [progress, setProgress] = useState(20);
 
   useEffect(() => {
     const interval = setInterval(() => {
-      setProgress((p) => (p < 95 ? p + 18 : 100));
+      setProgress((p) => (p < 95 ? p + 20 : 100));
     }, 300);
     return () => clearInterval(interval);
   }, []);
@@ -26,21 +26,21 @@ export default function SplashPage() {
       } else {
         router.replace("/onboarding");
       }
-    }, 1600);
+    }, 1700);
     return () => clearTimeout(timer);
   }, [loadingUser, user, router]);
 
   return (
-    <div className="min-h-screen w-full bg-gradient-to-b from-white via-[#FAFCF7] to-[#EFF8E5] flex flex-col justify-between items-center relative overflow-hidden">
-      {/* Subtle Top Leaf Accents */}
-      <div className="w-full flex justify-between pointer-events-none select-none opacity-80">
-        <div className="w-28 h-28 md:w-36 md:h-36 -ml-10 -mt-10 rounded-full bg-[#EFF8E5] border-8 border-[#478D19]/15" />
-        <div className="w-32 h-32 md:w-40 md:h-40 -mr-12 -mt-12 rounded-full bg-[#EFF8E5] border-8 border-[#478D19]/15" />
+    <div className="min-h-screen w-full bg-[radial-gradient(circle_at_center,#FFFFFF_42%,#EAF7D6_100%)] flex flex-col justify-between items-center relative overflow-hidden">
+      {/* Bright Top Corner Leaf Accents */}
+      <div className="w-full flex justify-between pointer-events-none select-none px-2 pt-2 opacity-90">
+        <div className="w-24 h-24 md:w-32 md:h-32 -ml-8 -mt-8 rounded-full bg-gradient-to-br from-[#7ED957]/40 to-[#478D19]/20 blur-[1px]" />
+        <div className="w-28 h-28 md:w-36 md:h-36 -mr-10 -mt-10 rounded-full bg-gradient-to-bl from-[#7ED957]/40 to-[#478D19]/20 blur-[1px]" />
       </div>
 
-      {/* Center Logo & Brand */}
-      <div className="flex flex-col items-center text-center px-6 py-4 z-10 animate-pop-in max-w-md mx-auto">
-        <div className="w-40 h-40 md:w-48 md:h-48 rounded-full bg-white shadow-xl border-4 border-[#EFF8E5] flex items-center justify-center p-2.5 animate-float-slow">
+      {/* Center Logo & Brand matching image copy 16.png */}
+      <div className="flex flex-col items-center text-center px-6 py-2 z-10 animate-pop-in max-w-md mx-auto">
+        <div className="w-40 h-40 md:w-48 md:h-48 rounded-full bg-white shadow-xl border-4 border-white flex items-center justify-center p-1.5 animate-float-slow">
           <img
             src="/images/logo.png"
             alt="THE VEGGIES Logo"
@@ -48,29 +48,45 @@ export default function SplashPage() {
           />
         </div>
 
-        <h1 className="mt-5 text-3xl md:text-4xl font-black tracking-tight text-[#478D19]">
-          THE <span className="text-[#E78A2D]">VEGGIES</span>
+        <h1 className="mt-5 text-4xl md:text-5xl font-black tracking-tight">
+          <span className="text-[#3D8B16]">THE </span>
+          <span className="text-[#E78A2D]">V</span>
+          <span className="text-[#E78A2D]">E</span>
+          <span className="text-[#3D8B16]">G</span>
+          <span className="text-[#793D82]">G</span>
+          <span className="text-[#E78A2D]">I</span>
+          <span className="text-[#793D82]">E</span>
+          <span className="text-[#E78A2D]">S</span>
         </h1>
-        <p className="mt-2 text-sm md:text-base font-medium text-[#28630E] max-w-xs md:max-w-sm leading-relaxed">
-          Fresh Vegetables for Homes, Restaurants &amp; Hotels
-        </p>
 
-        {/* Smooth Loading Bar */}
-        <div className="mt-6 w-48 h-1.5 bg-[#DCE8CF] rounded-full overflow-hidden">
+        <div className="mt-3 flex items-center justify-center gap-3 w-full max-w-xs">
+          <span className="h-[1.5px] flex-1 bg-[#478D19]/50 rounded-full" />
+          <p className="text-sm md:text-base italic font-semibold text-[#183D0A] leading-snug">
+            Fresh Vegetables
+            <br />
+            for Homes, Restaurants
+            <br />
+            &amp; Hotels
+          </p>
+          <span className="h-[1.5px] flex-1 bg-[#478D19]/50 rounded-full" />
+        </div>
+
+        <div className="mt-5 w-44 h-1.5 bg-[#DCE8CF] rounded-full overflow-hidden">
           <div
-            className="h-full bg-[#478D19] rounded-full transition-all duration-300"
+            className="h-full bg-gradient-to-r from-[#478D19] to-[#E78A2D] rounded-full transition-all duration-300"
             style={{ width: `${progress}%` }}
           />
         </div>
       </div>
 
-      {/* Bottom Vegetable Basket */}
-      <div className="w-full max-w-xl mx-auto px-4 pointer-events-none select-none">
+      {/* Bottom Vegetable Basket + Curved Green Wave */}
+      <div className="w-full max-w-xl mx-auto relative pt-2 pointer-events-none select-none">
         <img
           src="/images/veg-basket.svg"
           alt="Fresh Vegetable Basket"
-          className="w-full h-36 md:h-44 object-contain object-bottom"
+          className="w-full h-40 md:h-52 object-contain object-bottom relative z-10"
         />
+        <div className="h-4 w-full bg-gradient-to-r from-[#478D19] via-[#6AB823] to-[#28630E]" />
       </div>
     </div>
   );

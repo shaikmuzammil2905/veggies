@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Lock, Mail, Phone } from "lucide-react";
+import { Lock, Mail } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 
 export default function LoginPage() {
@@ -95,38 +95,37 @@ export default function LoginPage() {
   };
 
   const handleGoogleLogin = () => {
-    if (!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID) {
-      showToast(
-        "Google OAuth requires NEXT_PUBLIC_GOOGLE_CLIENT_ID in .env. Please use Mobile OTP or Email login.",
-        "error"
-      );
-      return;
-    }
-    showToast("Redirecting to Google...");
+    showToast(
+      "Google OAuth requires NEXT_PUBLIC_GOOGLE_CLIENT_ID in .env. Please use Mobile OTP or Email login.",
+      "error"
+    );
   };
 
   return (
     <div className="min-h-screen bg-white flex flex-col justify-between items-center px-5 pt-8 pb-0">
-      <div className="w-full max-w-md mx-auto flex flex-col items-center">
+      <div className="w-full max-w-md mx-auto flex flex-col items-center animate-fade-up">
         <Link href="/home" className="flex flex-col items-center">
           <img src="/images/logo.png" alt="THE VEGGIES" className="w-24 h-24 object-contain" />
-          <span className="mt-1 font-black text-xl text-[#478D19]">
-            THE <span className="text-[#E78A2D]">VEGGIES</span>
+          <span className="mt-1 font-black text-xl tracking-tight">
+            <span className="text-[#3D8B16]">THE </span>
+            <span className="text-[#E78A2D]">VEG</span>
+            <span className="text-[#793D82]">GI</span>
+            <span className="text-[#E78A2D]">ES</span>
           </span>
         </Link>
 
-        <h1 className="mt-5 text-2xl font-extrabold text-[#222222]">Login to Your Account</h1>
+        <h1 className="mt-5 text-2xl font-extrabold text-[#1B2418]">Login to Your Account</h1>
 
-        {/* Segmented Toggle */}
-        <div className="mt-5 w-full bg-[#EFF8E5] p-1 rounded-2xl grid grid-cols-2">
+        {/* Segmented Toggle matching image copy 4.png */}
+        <div className="mt-5 w-full bg-[#F2F4F0] p-1 rounded-2xl grid grid-cols-2">
           <button
             type="button"
             onClick={() => {
               setMode("OTP");
               setError("");
             }}
-            className={`py-2.5 rounded-xl text-sm font-bold transition ${
-              mode === "OTP" ? "bg-[#478D19] text-white shadow-sm" : "text-[#28630E]"
+            className={`py-2.5 rounded-xl text-sm font-bold transition cursor-pointer ${
+              mode === "OTP" ? "bg-[#3D8B16] text-white shadow-sm" : "text-[#222222]"
             }`}
           >
             Mobile (OTP)
@@ -137,8 +136,8 @@ export default function LoginPage() {
               setMode("EMAIL");
               setError("");
             }}
-            className={`py-2.5 rounded-xl text-sm font-bold transition ${
-              mode === "EMAIL" ? "bg-[#478D19] text-white shadow-sm" : "text-[#28630E]"
+            className={`py-2.5 rounded-xl text-sm font-bold transition cursor-pointer ${
+              mode === "EMAIL" ? "bg-[#3D8B16] text-white shadow-sm" : "text-[#222222]"
             }`}
           >
             Email
@@ -156,38 +155,30 @@ export default function LoginPage() {
             onSubmit={otpSent ? handleVerifyOtp : handleSendOtp}
             className="mt-5 w-full space-y-4"
           >
-            <div>
-              <label className="block text-xs font-semibold text-gray-600 mb-1.5">
-                Mobile Number
-              </label>
-              <div className="flex items-center border border-[#DCE8CF] rounded-2xl bg-[#FAFCF7] px-3.5 py-3 focus-within:ring-2 focus-within:ring-[#478D19]">
-                <span className="text-sm font-bold text-[#222222] pr-3 border-r border-gray-300 flex items-center gap-1">
-                  <Phone className="w-3.5 h-3.5 text-[#478D19]" /> +91
-                </span>
-                <input
-                  type="tel"
-                  maxLength={10}
-                  required
-                  value={mobile}
-                  onChange={(e) => setMobile(e.target.value.replace(/\D/g, ""))}
-                  placeholder="Enter mobile number"
-                  className="flex-1 pl-3 bg-transparent text-sm focus:outline-none"
-                />
-              </div>
+            <div className="flex items-center border border-[#DCE8CF] rounded-2xl bg-[#FAFCF7] px-3.5 py-3.5 focus-within:ring-2 focus-within:ring-[#478D19]">
+              <span className="text-sm font-bold text-[#222222] pr-3 border-r border-gray-300 flex items-center gap-1.5">
+                <span aria-hidden="true">🇮🇳</span> +91
+              </span>
+              <input
+                type="tel"
+                maxLength={10}
+                required
+                value={mobile}
+                onChange={(e) => setMobile(e.target.value.replace(/\D/g, ""))}
+                placeholder="Enter mobile number"
+                className="flex-1 pl-3 bg-transparent text-sm focus:outline-none"
+              />
             </div>
 
             {otpSent && (
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1.5">
-                  Enter 6-Digit OTP
-                </label>
                 <input
                   type="text"
                   maxLength={6}
                   required
                   value={otp}
                   onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
-                  placeholder="6-digit OTP"
+                  placeholder="Enter 6-digit OTP"
                   className="w-full px-4 py-3 rounded-2xl border border-[#DCE8CF] bg-[#FAFCF7] text-sm tracking-widest font-bold focus:outline-none focus:ring-2 focus:ring-[#478D19]"
                 />
                 {devOtpHint && (
@@ -201,7 +192,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3.5 rounded-2xl bg-[#478D19] hover:bg-[#28630E] text-white font-bold text-sm shadow-md transition disabled:opacity-60"
+              className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#4B9B18] to-[#2E730D] hover:brightness-105 text-white font-bold text-sm shadow-md transition disabled:opacity-60 cursor-pointer"
             >
               {loading ? "Please wait..." : otpSent ? "Verify OTP & Login" : "Send OTP"}
             </button>
@@ -221,43 +212,33 @@ export default function LoginPage() {
           </form>
         ) : (
           <form onSubmit={handleEmailLogin} className="mt-5 w-full space-y-4">
-            <div>
-              <label className="block text-xs font-semibold text-gray-600 mb-1.5">
-                Email or Mobile
-              </label>
-              <div className="flex items-center border border-[#DCE8CF] rounded-2xl bg-[#FAFCF7] px-3.5 py-3 focus-within:ring-2 focus-within:ring-[#478D19]">
-                <Mail className="w-4 h-4 text-[#478D19] mr-2.5" />
-                <input
-                  type="text"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="ravi@example.com"
-                  className="flex-1 bg-transparent text-sm focus:outline-none"
-                />
-              </div>
+            <div className="flex items-center border border-[#DCE8CF] rounded-2xl bg-[#FAFCF7] px-3.5 py-3.5 focus-within:ring-2 focus-within:ring-[#478D19]">
+              <Mail className="w-4 h-4 text-[#478D19] mr-2.5" />
+              <input
+                type="text"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Email or mobile number"
+                className="flex-1 bg-transparent text-sm focus:outline-none"
+              />
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-gray-600 mb-1.5">
-                Password
-              </label>
-              <div className="flex items-center border border-[#DCE8CF] rounded-2xl bg-[#FAFCF7] px-3.5 py-3 focus-within:ring-2 focus-within:ring-[#478D19]">
-                <Lock className="w-4 h-4 text-[#478D19] mr-2.5" />
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter password"
-                  className="flex-1 bg-transparent text-sm focus:outline-none"
-                />
-              </div>
+            <div className="flex items-center border border-[#DCE8CF] rounded-2xl bg-[#FAFCF7] px-3.5 py-3.5 focus-within:ring-2 focus-within:ring-[#478D19]">
+              <Lock className="w-4 h-4 text-[#478D19] mr-2.5" />
+              <input
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter password"
+                className="flex-1 bg-transparent text-sm focus:outline-none"
+              />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3.5 rounded-2xl bg-[#478D19] hover:bg-[#28630E] text-white font-bold text-sm shadow-md transition disabled:opacity-60"
+              className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#4B9B18] to-[#2E730D] hover:brightness-105 text-white font-bold text-sm shadow-md transition disabled:opacity-60 cursor-pointer"
             >
               {loading ? "Signing in..." : "Sign In"}
             </button>
@@ -266,22 +247,22 @@ export default function LoginPage() {
 
         <div className="w-full flex items-center gap-3 my-5">
           <div className="flex-1 h-px bg-gray-200" />
-          <span className="text-xs text-gray-400 font-medium">or</span>
+          <span className="text-xs text-gray-500 font-medium">or</span>
           <div className="flex-1 h-px bg-gray-200" />
         </div>
 
         <button
           type="button"
           onClick={handleGoogleLogin}
-          className="w-full py-3 rounded-2xl border border-gray-200 bg-white hover:bg-gray-50 flex items-center justify-center gap-2.5 text-sm font-semibold text-[#222222] shadow-xs transition"
+          className="w-full py-3 rounded-2xl border border-gray-200 bg-white hover:bg-gray-50 flex items-center justify-center gap-2.5 text-sm font-semibold text-[#222222] shadow-xs transition cursor-pointer"
         >
-          <span className="font-bold text-[#4285F4]">G</span>
+          <span className="font-extrabold text-[#4285F4] text-base">G</span>
           <span>Continue with Google</span>
         </button>
 
         <p className="mt-5 text-sm text-gray-600">
           New to THE VEGGIES?{" "}
-          <Link href="/register" className="font-bold text-[#478D19] hover:underline">
+          <Link href="/register" className="font-bold text-[#3D8B16] underline">
             Create Account
           </Link>
         </p>

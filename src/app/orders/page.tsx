@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, FileText, Package, RotateCcw } from "lucide-react";
+import { CheckCircle2, ChevronLeft, ChevronRight, FileText, Package, RotateCcw } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useApp } from "@/components/AppProvider";
 import { downloadOrderInvoicePdf, InvoiceOrderData } from "@/lib/invoice-pdf";
@@ -29,15 +29,19 @@ export default function MyOrdersPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!user) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
+    if (!user) return;
+    let active = true;
     fetch(`/api/orders?type=${tab}`)
       .then((r) => r.json())
-      .then((d) => setOrders(d.orders || []))
-      .finally(() => setLoading(false));
+      .then((d) => {
+        if (active) setOrders(d.orders || []);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [user, tab]);
 
   const handleReorder = async (orderId: string) => {
@@ -53,27 +57,28 @@ export default function MyOrdersPage() {
 
   return (
     <AppShell hideMobileSearch>
-      <div className="max-w-4xl mx-auto">
-        <div className="flex items-center gap-3 mb-5">
+      <div className="max-w-3xl mx-auto animate-fade-up">
+        <div className="flex items-center justify-between mb-5">
           <button
             type="button"
             onClick={() => router.back()}
-            className="w-9 h-9 rounded-xl bg-white border border-[#E5EEDB] flex items-center justify-center hover:bg-[#EFF8E5]"
+            className="w-9 h-9 rounded-xl bg-white border border-[#E5EEDB] flex items-center justify-center hover:bg-[#EFF8E5] cursor-pointer"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
-          <h1 className="text-xl md:text-2xl font-extrabold text-[#222222]">My Orders</h1>
+          <h1 className="text-xl md:text-2xl font-extrabold text-[#1B2418]">My Orders</h1>
+          <div className="w-9" />
         </div>
 
-        {/* Tabs */}
-        <div className="grid grid-cols-3 bg-[#EFF8E5] p-1 rounded-2xl mb-5 max-w-md">
+        {/* Segmented Tabs matching image copy 14.png */}
+        <div className="grid grid-cols-3 bg-[#F2F4F0] p-1 rounded-2xl mb-5 max-w-md mx-auto">
           {(["ALL", "B2C", "B2B"] as const).map((t) => (
             <button
               key={t}
               type="button"
               onClick={() => setTab(t)}
-              className={`py-2 rounded-xl text-xs md:text-sm font-bold transition ${
-                tab === t ? "bg-[#478D19] text-white shadow-xs" : "text-[#28630E]"
+              className={`py-2 rounded-xl text-xs md:text-sm font-bold transition cursor-pointer ${
+                tab === t ? "bg-[#3D8B16] text-white shadow-xs" : "text-[#1B2418]"
               }`}
             >
               {t === "ALL" ? "All Orders" : `${t} Orders`}
@@ -86,7 +91,7 @@ export default function MyOrdersPage() {
             <p className="font-bold text-gray-700">Please login to view your orders.</p>
             <Link
               href="/login"
-              className="inline-block mt-4 px-5 py-2.5 rounded-xl bg-[#478D19] text-white text-sm font-bold"
+              className="inline-block mt-4 px-6 py-2.5 rounded-full bg-[#478D19] text-white text-sm font-bold"
             >
               Login
             </Link>
@@ -103,7 +108,7 @@ export default function MyOrdersPage() {
             <p className="font-bold text-gray-700">No orders found.</p>
             <Link
               href="/home"
-              className="inline-block mt-4 px-5 py-2.5 rounded-xl bg-[#478D19] text-white text-sm font-bold"
+              className="inline-block mt-4 px-6 py-2.5 rounded-full bg-[#478D19] text-white text-sm font-bold"
             >
               Start Shopping
             </Link>
@@ -113,70 +118,60 @@ export default function MyOrdersPage() {
             {orders.map((ord) => (
               <div
                 key={ord.id}
-                className="bg-white rounded-2xl border border-[#E5EEDB] p-4 shadow-xs space-y-3"
+                className="bg-white rounded-2xl border border-[#E5EEDB] p-4 shadow-xs space-y-3 hover:shadow-md transition"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
+                <Link
+                  href={`/track/${ord.orderNumber}`}
+                  className="flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3.5">
                     <img
                       src={ord.items[0]?.productImage || "/images/products/tomato.svg"}
                       alt={ord.orderNumber}
-                      className="w-14 h-14 rounded-xl bg-[#FAFCF7] object-contain p-1 shrink-0"
+                      className="w-16 h-16 rounded-2xl bg-[#FAFCF7] object-contain p-1 shrink-0"
                     />
                     <div>
-                      <div className="flex items-center gap-2">
-                        <p className="font-extrabold text-sm md:text-base text-[#222222]">
-                          Order ID: {ord.orderNumber}
-                        </p>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EFF8E5] text-[#28630E]">
-                          {ord.buyerAccountType}
-                        </span>
-                      </div>
+                      <p className="font-extrabold text-sm md:text-base text-[#1B2418]">
+                        Order ID: {ord.orderNumber}
+                      </p>
                       <p className="text-xs text-gray-500 mt-0.5">
                         {new Date(ord.createdAt).toLocaleDateString("en-IN", {
                           weekday: "short",
                           day: "2-digit",
                           month: "short",
                           year: "numeric",
-                        })}{" "}
-                        · {ord.items.length} items
+                        })}
                       </p>
-                      <span
-                        className={`inline-block mt-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
-                          ord.status === "DELIVERED"
-                            ? "bg-green-100 text-green-800"
-                            : "bg-amber-100 text-amber-800"
-                        }`}
-                      >
+                      <span className="inline-flex items-center gap-1 mt-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#EFF8E5] text-[#28630E]">
+                        <CheckCircle2 className="w-3 h-3 text-[#478D19]" />
                         {ord.status.replaceAll("_", " ")}
                       </span>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <p className="font-extrabold text-base text-[#222222]">
-                      ₹{ord.totalAmount}
-                    </p>
-                    <p className="text-[11px] text-gray-500">{ord.paymentStatus}</p>
+                  <div className="flex flex-col items-end gap-3">
+                    <p className="font-extrabold text-base text-[#1B2418]">₹{ord.totalAmount}</p>
+                    <ChevronRight className="w-4 h-4 text-gray-400" />
                   </div>
-                </div>
+                </Link>
 
                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E5EEDB]">
                   <Link
                     href={`/track/${ord.orderNumber}`}
-                    className="px-3.5 py-1.5 rounded-xl bg-[#478D19] text-white text-xs font-bold hover:bg-[#28630E]"
+                    className="px-3.5 py-1.5 rounded-full bg-[#478D19] text-white text-xs font-bold hover:bg-[#28630E]"
                   >
                     Track Order
                   </Link>
                   <button
                     type="button"
                     onClick={() => downloadOrderInvoicePdf(ord)}
-                    className="px-3.5 py-1.5 rounded-xl border border-[#E5EEDB] text-xs font-bold text-[#28630E] hover:bg-[#EFF8E5] flex items-center gap-1"
+                    className="px-3.5 py-1.5 rounded-full border border-[#DCE8CF] text-xs font-bold text-[#28630E] hover:bg-[#EFF8E5] flex items-center gap-1 cursor-pointer"
                   >
                     <FileText className="w-3.5 h-3.5" /> Invoice
                   </button>
                   <button
                     type="button"
                     onClick={() => handleReorder(ord.id)}
-                    className="px-3.5 py-1.5 rounded-xl border border-[#E5EEDB] text-xs font-bold text-[#222222] hover:bg-gray-50 flex items-center gap-1 ml-auto"
+                    className="px-3.5 py-1.5 rounded-full border border-[#DCE8CF] text-xs font-bold text-[#1B2418] hover:bg-gray-50 flex items-center gap-1 ml-auto cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" /> Reorder
                   </button>

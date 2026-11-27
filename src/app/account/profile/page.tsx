@@ -9,16 +9,12 @@ import { useApp } from "@/components/AppProvider";
 export default function ProfilePage() {
   const router = useRouter();
   const { user, refreshSession, showToast } = useApp();
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [name, setName] = useState<string | null>(null);
+  const [email, setEmail] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    if (user) {
-      setName(user.name || "");
-      setEmail(user.email || "");
-    }
-  }, [user]);
+  const displayName = name ?? user?.name ?? "";
+  const displayEmail = email ?? user?.email ?? "";
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,7 +23,7 @@ export default function ProfilePage() {
       const res = await fetch("/api/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email }),
+        body: JSON.stringify({ name: displayName, email: displayEmail }),
       });
       if (res.ok) {
         await refreshSession();
@@ -62,7 +58,7 @@ export default function ProfilePage() {
             <label className="text-xs font-semibold text-gray-600">Full Name</label>
             <input
               required
-              value={name}
+              value={displayName}
               onChange={(e) => setName(e.target.value)}
               className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-[#DCE8CF] text-sm"
             />
@@ -71,7 +67,7 @@ export default function ProfilePage() {
             <label className="text-xs font-semibold text-gray-600">Email</label>
             <input
               type="email"
-              value={email}
+              value={displayEmail}
               onChange={(e) => setEmail(e.target.value)}
               className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-[#DCE8CF] text-sm"
             />

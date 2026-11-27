@@ -3,7 +3,7 @@
 import React, { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Building2, CheckCircle2, User } from "lucide-react";
+import { CheckCircle2, Store, User } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 
 function RegisterFormContent() {
@@ -85,16 +85,19 @@ function RegisterFormContent() {
 
   return (
     <div className="min-h-screen bg-white flex flex-col justify-between items-center px-5 py-8">
-      <div className="w-full max-w-lg mx-auto flex flex-col items-center">
+      <div className="w-full max-w-md mx-auto flex flex-col items-center animate-fade-up">
         <Link href="/home" className="flex flex-col items-center">
-          <img src="/images/logo.png" alt="THE VEGGIES" className="w-20 h-20 object-contain" />
-          <span className="mt-1 font-black text-lg text-[#478D19]">
-            THE <span className="text-[#E78A2D]">VEGGIES</span>
+          <img src="/images/logo.png" alt="THE VEGGIES" className="w-24 h-24 object-contain" />
+          <span className="mt-1 font-black text-xl tracking-tight">
+            <span className="text-[#3D8B16]">THE </span>
+            <span className="text-[#E78A2D]">VEG</span>
+            <span className="text-[#793D82]">GI</span>
+            <span className="text-[#E78A2D]">ES</span>
           </span>
         </Link>
 
-        <h1 className="mt-4 text-2xl font-extrabold text-[#222222]">Create Account</h1>
-        <p className="text-sm text-gray-500 mt-1">
+        <h1 className="mt-4 text-2xl font-extrabold text-[#1B2418]">Create Account</h1>
+        <p className="text-sm text-gray-600 mt-1">
           {step === 1
             ? "Choose your account type"
             : accountType === "B2B"
@@ -104,69 +107,65 @@ function RegisterFormContent() {
 
         {step === 1 ? (
           <div className="mt-6 w-full space-y-4">
-            {/* Individual (B2C) */}
+            {/* Individual (B2C) matching image copy 5.png */}
             <button
               type="button"
               onClick={() => setAccountType("B2C")}
-              className={`w-full text-left p-4 rounded-2xl border-2 flex items-center justify-between gap-4 transition ${
+              className={`w-full text-left p-4 rounded-2xl border-2 flex items-center justify-between gap-4 transition cursor-pointer ${
                 accountType === "B2C"
-                  ? "border-[#478D19] bg-[#EFF8E5]/70 shadow-sm"
+                  ? "border-[#478D19] bg-[#F2FBE4] shadow-sm"
                   : "border-gray-200 bg-white hover:border-[#478D19]/50"
               }`}
             >
               <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-xl bg-white border border-[#DCE8CF] flex items-center justify-center shrink-0">
-                  <User className="w-6 h-6 text-[#478D19]" />
-                </div>
+                <User className="w-8 h-8 text-[#28630E] shrink-0" />
                 <div>
-                  <h3 className="font-bold text-base text-[#222222]">Individual (B2C)</h3>
+                  <h3 className="font-bold text-base text-[#1B2418]">Individual (B2C)</h3>
                   <p className="text-xs text-gray-600 mt-0.5">
                     For households &amp; personal orders
                   </p>
                 </div>
               </div>
               {accountType === "B2C" && (
-                <CheckCircle2 className="w-6 h-6 text-[#478D19] shrink-0" />
+                <CheckCircle2 className="w-6 h-6 text-[#3D8B16] shrink-0" />
               )}
             </button>
 
-            {/* Business (B2B) */}
+            {/* Business (B2B) matching image copy 5.png */}
             <button
               type="button"
               onClick={() => setAccountType("B2B")}
-              className={`w-full text-left p-4 rounded-2xl border-2 flex items-center justify-between gap-4 transition ${
+              className={`w-full text-left p-4 rounded-2xl border-2 flex items-center justify-between gap-4 transition cursor-pointer ${
                 accountType === "B2B"
-                  ? "border-[#478D19] bg-[#EFF8E5]/70 shadow-sm"
+                  ? "border-[#478D19] bg-[#F2FBE4] shadow-sm"
                   : "border-gray-200 bg-white hover:border-[#478D19]/50"
               }`}
             >
               <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-xl bg-white border border-[#DCE8CF] flex items-center justify-center shrink-0">
-                  <Building2 className="w-6 h-6 text-[#28630E]" />
-                </div>
+                <Store className="w-8 h-8 text-[#1B2418] shrink-0" />
                 <div>
-                  <h3 className="font-bold text-base text-[#222222]">Business (B2B)</h3>
+                  <h3 className="font-bold text-base text-[#1B2418]">Business (B2B)</h3>
                   <p className="text-xs text-gray-600 mt-0.5">
                     For Restaurants, Hotels &amp; Caterers (Bulk ordering with special prices)
                   </p>
                 </div>
               </div>
               {accountType === "B2B" && (
-                <CheckCircle2 className="w-6 h-6 text-[#478D19] shrink-0" />
+                <CheckCircle2 className="w-6 h-6 text-[#3D8B16] shrink-0" />
               )}
             </button>
 
             <button
               type="button"
               onClick={() => setStep(2)}
-              className="mt-4 w-full py-3.5 rounded-2xl bg-[#478D19] hover:bg-[#28630E] text-white font-bold text-sm shadow-md transition"
+              className="mt-4 w-full py-3.5 rounded-full bg-gradient-to-r from-[#4B9B18] to-[#2E730D] hover:brightness-105 text-white font-bold text-sm shadow-md transition cursor-pointer"
             >
               Continue
             </button>
 
             <p className="text-center text-sm text-gray-600 pt-2">
               Already have an account?{" "}
-              <Link href="/login" className="font-bold text-[#478D19] hover:underline">
+              <Link href="/login" className="font-bold text-[#3D8B16] underline">
                 Login
               </Link>
             </p>
@@ -330,14 +329,14 @@ function RegisterFormContent() {
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className="px-5 py-3 rounded-2xl border border-gray-300 text-sm font-semibold text-gray-700"
+                className="px-5 py-3 rounded-full border border-gray-300 text-sm font-semibold text-gray-700 cursor-pointer"
               >
                 Back
               </button>
               <button
                 type="submit"
                 disabled={loading}
-                className="flex-1 py-3 rounded-2xl bg-[#478D19] hover:bg-[#28630E] text-white font-bold text-sm shadow-md transition disabled:opacity-60"
+                className="flex-1 py-3 rounded-full bg-gradient-to-r from-[#4B9B18] to-[#2E730D] text-white font-bold text-sm shadow-md transition disabled:opacity-60 cursor-pointer"
               >
                 {loading ? "Creating Account..." : "Create Account"}
               </button>

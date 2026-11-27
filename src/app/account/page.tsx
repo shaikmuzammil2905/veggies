@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Bell,
-  Building2,
   ChevronLeft,
   ChevronRight,
   CreditCard,
@@ -14,9 +13,9 @@ import {
   Info,
   LogOut,
   MapPin,
-  Package,
   Settings,
   ShieldCheck,
+  Store,
   User,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -32,9 +31,9 @@ export default function AccountPage() {
   };
 
   const menuItems = [
-    { href: "/orders", label: "My Orders", icon: Package },
+    { href: "/orders", label: "My Orders", icon: Store },
     { href: "/account/addresses", label: "My Addresses", icon: MapPin },
-    { href: "/account/business", label: "Business Details (B2B)", icon: Building2 },
+    { href: "/account/business", label: "Business Details (B2B)", icon: Store },
     { href: "/account/invoices", label: "Invoices", icon: FileText },
     { href: "/account/help?tab=payments", label: "Payment Methods", icon: CreditCard },
     { href: "/account/notifications", label: "Notifications", icon: Bell },
@@ -44,68 +43,70 @@ export default function AccountPage() {
 
   return (
     <AppShell hideMobileSearch>
-      <div className="max-w-2xl mx-auto space-y-4">
+      <div className="max-w-2xl mx-auto space-y-4 animate-fade-up">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => router.back()}
-              className="w-9 h-9 rounded-xl bg-white border border-[#E5EEDB] flex items-center justify-center hover:bg-[#EFF8E5]"
-            >
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-            <h1 className="text-xl md:text-2xl font-extrabold text-[#222222]">My Account</h1>
-          </div>
+          <button
+            type="button"
+            onClick={() => router.back()}
+            className="w-9 h-9 rounded-xl bg-white border border-[#E5EEDB] flex items-center justify-center cursor-pointer"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <h1 className="text-xl md:text-2xl font-extrabold text-[#1E5C0A]">My Account</h1>
           <Link
             href="/account/profile"
             aria-label="Profile settings"
             className="w-9 h-9 rounded-xl bg-white border border-[#E5EEDB] flex items-center justify-center hover:bg-[#EFF8E5]"
           >
-            <Settings className="w-4 h-4 text-[#222222]" />
+            <Settings className="w-4 h-4 text-[#1B2418]" />
           </Link>
         </div>
 
         {!user ? (
-          <div className="bg-white rounded-3xl border border-[#E5EEDB] p-8 text-center">
+          <div className="bg-white rounded-3xl border border-[#E5EEDB] p-8 text-center shadow-xs">
             <User className="w-12 h-12 text-[#478D19] mx-auto mb-3" />
-            <h2 className="font-bold text-lg text-[#222222]">Welcome to THE VEGGIES</h2>
+            <h2 className="font-bold text-lg text-[#1B2418]">Welcome to THE VEGGIES</h2>
             <p className="text-sm text-gray-500 mt-1">
               Sign in to manage your orders, addresses, and B2B/B2C profile.
             </p>
             <Link
               href="/login"
-              className="inline-block mt-5 px-6 py-3 rounded-2xl bg-[#478D19] text-white font-bold text-sm"
+              className="inline-block mt-5 px-7 py-3 rounded-full bg-gradient-to-r from-[#4B9B18] to-[#2E730D] text-white font-bold text-sm"
             >
               Login / Register
             </Link>
           </div>
         ) : (
           <>
-            {/* Profile Card */}
+            {/* Profile Card matching image copy 15.png */}
             <Link
               href="/account/profile"
-              className="bg-white rounded-2xl border border-[#E5EEDB] p-4 flex items-center justify-between shadow-xs hover:border-[#478D19]/40 transition"
+              className="bg-gradient-to-r from-[#EFF8E5] via-[#F7FBF1] to-[#E6F4D3] rounded-3xl border border-[#DCE8CF] p-4 flex items-center justify-between shadow-xs hover:shadow-md transition overflow-hidden"
             >
               <div className="flex items-center gap-3.5">
-                <div className="w-14 h-14 rounded-full bg-[#EFF8E5] border border-[#478D19]/30 flex items-center justify-center text-[#478D19] font-extrabold text-xl">
+                <div className="w-14 h-14 rounded-full bg-white border-2 border-[#478D19]/30 flex items-center justify-center text-[#3D8B16] font-black text-xl shrink-0">
                   {user.name.charAt(0).toUpperCase()}
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h2 className="font-extrabold text-base text-[#222222]">{user.name}</h2>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EFF8E5] text-[#28630E]">
+                    <h2 className="font-extrabold text-base text-[#1E5C0A]">{user.name}</h2>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-[#28630E] border border-[#DCE8CF]">
                       {user.accountType}
                     </span>
                   </div>
-                  <p className="text-xs text-gray-500 mt-0.5">+91 {user.mobile}</p>
+                  <p className="text-xs text-gray-700 mt-0.5 font-medium">+91 {user.mobile}</p>
                   {user.accountType === "B2B" && (
-                    <p className="text-[11px] font-semibold text-[#E78A2D] mt-0.5">
+                    <p className="text-[11px] font-bold text-[#E78A2D] mt-0.5">
                       Business Status: {user.businessStatus}
                     </p>
                   )}
                 </div>
               </div>
-              <ChevronRight className="w-5 h-5 text-gray-400" />
+              <img
+                src="/images/products/tomato.svg"
+                alt=""
+                className="w-16 h-16 object-contain opacity-90 shrink-0"
+              />
             </Link>
 
             {user.role === "ADMIN" && (
@@ -121,21 +122,21 @@ export default function AccountPage() {
               </Link>
             )}
 
-            {/* Menu List */}
-            <div className="bg-white rounded-2xl border border-[#E5EEDB] divide-y divide-[#E5EEDB] overflow-hidden shadow-xs">
+            {/* Menu List with Orange Outline Icons matching image copy 15.png */}
+            <div className="space-y-2.5">
               {menuItems.map((item) => {
                 const Icon = item.icon;
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    className="flex items-center justify-between px-4 py-3.5 hover:bg-[#FAFCF7] transition"
+                    className="bg-white rounded-2xl border border-[#DCE8CF] flex items-center justify-between px-4 py-3.5 hover:bg-[#FAFCF7] shadow-2xs transition"
                   >
                     <div className="flex items-center gap-3.5">
-                      <Icon className="w-5 h-5 text-gray-600" />
-                      <span className="text-sm font-semibold text-[#222222]">{item.label}</span>
+                      <Icon className="w-5 h-5 text-[#E78A2D]" />
+                      <span className="text-sm font-bold text-[#1B2418]">{item.label}</span>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-gray-400" />
+                    <ChevronRight className="w-4 h-4 text-gray-500" />
                   </Link>
                 );
               })}
@@ -143,10 +144,10 @@ export default function AccountPage() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="w-full flex items-center gap-3.5 px-4 py-3.5 hover:bg-red-50 text-red-600 transition text-left"
+                className="w-full rounded-2xl border border-red-200 bg-red-50/80 hover:bg-red-100/80 flex items-center gap-3.5 px-4 py-3.5 text-red-600 transition text-left cursor-pointer"
               >
                 <LogOut className="w-5 h-5" />
-                <span className="text-sm font-bold">Logout</span>
+                <span className="text-sm font-extrabold">Logout</span>
               </button>
             </div>
           </>

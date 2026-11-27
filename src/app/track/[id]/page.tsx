@@ -50,16 +50,17 @@ export default function TrackOrderPage() {
 
   return (
     <AppShell hideMobileSearch>
-      <div className="max-w-2xl mx-auto">
-        <div className="flex items-center gap-3 mb-5">
+      <div className="max-w-2xl mx-auto animate-fade-up">
+        <div className="flex items-center justify-between mb-5">
           <button
             type="button"
             onClick={() => router.back()}
-            className="w-9 h-9 rounded-xl bg-white border border-[#E5EEDB] flex items-center justify-center hover:bg-[#EFF8E5]"
+            className="w-9 h-9 rounded-xl bg-white border border-[#E5EEDB] flex items-center justify-center hover:bg-[#EFF8E5] cursor-pointer"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
-          <h1 className="text-xl md:text-2xl font-extrabold text-[#222222]">Track Order</h1>
+          <h1 className="text-xl md:text-2xl font-extrabold text-[#1B2418]">Track Order</h1>
+          <div className="w-9" />
         </div>
 
         {loading ? (
@@ -70,20 +71,15 @@ export default function TrackOrderPage() {
           </div>
         ) : (
           <div className="bg-white rounded-3xl border border-[#E5EEDB] p-5 md:p-7 shadow-xs space-y-6">
-            <div className="flex items-center justify-between gap-3 pb-4 border-b border-[#E5EEDB]">
-              <div>
-                <p className="text-sm md:text-base font-extrabold text-[#222222]">
-                  Order ID: {order.orderNumber}
-                </p>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  Expected Delivery: {order.deliveryDate}
-                  {order.expectedDeliveryTime ? `, ${order.expectedDeliveryTime}` : ""}
-                </p>
-              </div>
+            {/* Soft Green Order ID Bar matching image copy 13.png */}
+            <div className="rounded-2xl bg-[#F5FAEE] border border-[#DCE8CF] px-4 py-3 flex items-center justify-between gap-3">
+              <p className="text-sm md:text-base font-extrabold text-[#1B2418]">
+                Order ID: {order.orderNumber}
+              </p>
               <button
                 type="button"
                 onClick={() => downloadOrderInvoicePdf(order)}
-                className="px-3.5 py-2 rounded-xl border border-[#E5EEDB] text-xs font-bold text-[#28630E] hover:bg-[#EFF8E5]"
+                className="px-3.5 py-1.5 rounded-xl bg-white border border-[#DCE8CF] text-xs font-bold text-[#1E5C0A] hover:bg-[#EFF8E5] cursor-pointer"
               >
                 View Invoice
               </button>
@@ -118,17 +114,23 @@ export default function TrackOrderPage() {
                       )}
                     </div>
 
-                    <div className="pb-6">
+                    <div
+                      className={`pb-5 flex-1 ${
+                        isCurrent
+                          ? "bg-[#EFF8E5]/80 rounded-2xl px-3.5 py-2.5 -mt-1 mb-3"
+                          : ""
+                      }`}
+                    >
                       <p
                         className={`font-bold text-sm md:text-base ${
-                          completed ? "text-[#222222]" : "text-gray-400"
+                          completed ? "text-[#1B2418]" : "text-gray-400"
                         }`}
                       >
                         {stage.label}
                       </p>
                       {historyEntry ? (
                         <>
-                          <p className="text-xs text-gray-500 mt-0.5">
+                          <p className="text-xs text-gray-600 mt-0.5">
                             {new Date(historyEntry.createdAt).toLocaleString("en-IN", {
                               weekday: "short",
                               day: "2-digit",
@@ -144,7 +146,7 @@ export default function TrackOrderPage() {
                           )}
                         </>
                       ) : stage.key === "DELIVERED" ? (
-                        <p className="text-xs text-gray-400 mt-0.5">
+                        <p className="text-xs text-gray-500 mt-0.5">
                           Expected by {order.deliveryDate}
                           {order.expectedDeliveryTime ? `, ${order.expectedDeliveryTime}` : ""}
                         </p>

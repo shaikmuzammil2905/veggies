@@ -235,7 +235,10 @@ export default function AdminPage() {
 
   useEffect(() => {
     if (user?.role === "ADMIN") {
-      loadAll();
+      const t = setTimeout(() => {
+        void loadAll();
+      }, 0);
+      return () => clearTimeout(t);
     }
   }, [user, loadAll]);
 

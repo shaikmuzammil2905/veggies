@@ -29,7 +29,6 @@ function SearchContent() {
   }, []);
 
   useEffect(() => {
-    setLoading(true);
     const qs = new URLSearchParams({
       category,
       sort,
@@ -37,6 +36,7 @@ function SearchContent() {
       ...(availableOnly ? { available: "true" } : {}),
     });
     const timer = setTimeout(() => {
+      setLoading(true);
       fetch(`/api/products?${qs.toString()}`)
         .then((r) => r.json())
         .then((d) => setProducts(d.products || []))

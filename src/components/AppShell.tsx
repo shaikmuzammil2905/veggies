@@ -47,10 +47,7 @@ export function AppShell({
   const searchRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!user) {
-      setUnreadCount(0);
-      return;
-    }
+    if (!user) return;
     fetch("/api/notifications")
       .then((r) => r.json())
       .then((d) => {
@@ -62,10 +59,7 @@ export function AppShell({
 
   useEffect(() => {
     const q = query.trim();
-    if (q.length < 1) {
-      setSuggestions([]);
-      return;
-    }
+    if (q.length < 1) return;
     const timer = setTimeout(async () => {
       const res = await fetch(`/api/products?q=${encodeURIComponent(q)}`);
       if (res.ok) {

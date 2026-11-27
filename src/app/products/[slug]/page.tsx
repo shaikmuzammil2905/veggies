@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
   CheckCircle2,
@@ -12,6 +13,7 @@ import {
   Share2,
   ShieldCheck,
   ShoppingCart,
+  X,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useApp } from "@/components/AppProvider";
@@ -43,6 +45,7 @@ export default function ProductDetailPage() {
   const [product, setProduct] = useState<ProductDetail | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
+  const [addedModal, setAddedModal] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -68,7 +71,7 @@ export default function ProductDetailPage() {
           <button
             type="button"
             onClick={() => router.push("/home")}
-            className="mt-4 px-5 py-2.5 rounded-xl bg-[#478D19] text-white text-sm font-semibold"
+            className="mt-4 px-5 py-2.5 rounded-full bg-[#478D19] text-white text-sm font-semibold"
           >
             Back to Home
           </button>
@@ -95,15 +98,19 @@ export default function ProductDetailPage() {
     }
   };
 
+  const handleAdd = async () => {
+    const ok = await addToCart(product.id, quantity, false);
+    if (ok) setAddedModal(true);
+  };
+
   return (
     <AppShell hideMobileSearch>
-      <div className="max-w-5xl mx-auto">
-        {/* Top Action Bar */}
+      <div className="max-w-5xl mx-auto animate-fade-up">
         <div className="flex items-center justify-between mb-4">
           <button
             type="button"
             onClick={() => router.back()}
-            className="w-9 h-9 rounded-xl bg-white border border-[#E5EEDB] flex items-center justify-center hover:bg-[#EFF8E5]"
+            className="w-9 h-9 rounded-xl bg-white border border-[#E5EEDB] flex items-center justify-center hover:bg-[#EFF8E5] cursor-pointer"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
@@ -111,7 +118,7 @@ export default function ProductDetailPage() {
             <button
               type="button"
               onClick={() => toggleWishlist(product.id)}
-              className="w-9 h-9 rounded-xl bg-white border border-[#E5EEDB] flex items-center justify-center hover:bg-[#EFF8E5]"
+              className="w-9 h-9 rounded-xl bg-white border border-[#E5EEDB] flex items-center justify-center hover:bg-[#EFF8E5] cursor-pointer"
             >
               <Heart
                 className={`w-4 h-4 ${
@@ -122,7 +129,7 @@ export default function ProductDetailPage() {
             <button
               type="button"
               onClick={handleShare}
-              className="w-9 h-9 rounded-xl bg-white border border-[#E5EEDB] flex items-center justify-center hover:bg-[#EFF8E5]"
+              className="w-9 h-9 rounded-xl bg-white border border-[#E5EEDB] flex items-center justify-center hover:bg-[#EFF8E5] cursor-pointer"
             >
               <Share2 className="w-4 h-4 text-gray-600" />
             </button>
@@ -139,58 +146,39 @@ export default function ProductDetailPage() {
                 className="w-full h-full object-contain"
               />
             </div>
-            {images.length > 1 && (
-              <div className="flex items-center gap-2 mt-3">
-                {images.map((img, i) => (
-                  <button
-                    key={img.id}
-                    type="button"
-                    onClick={() => setActiveImageIdx(i)}
-                    className={`h-2 rounded-full transition-all ${
-                      i === activeImageIdx ? "w-5 bg-[#478D19]" : "w-2 bg-gray-300"
-                    }`}
-                  />
-                ))}
-              </div>
-            )}
+            <div className="flex items-center gap-2 mt-3">
+              {images.map((img, i) => (
+                <button
+                  key={img.id}
+                  type="button"
+                  onClick={() => setActiveImageIdx(i)}
+                  className={`h-2 rounded-full transition-all ${
+                    i === activeImageIdx ? "w-6 bg-[#478D19]" : "w-2 bg-gray-300"
+                  }`}
+                />
+              ))}
+            </div>
           </div>
 
-          {/* Product Info */}
+          {/* Product Info matching image copy 9.png */}
           <div className="flex flex-col justify-between space-y-5">
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-[#478D19]">
-                {product.category.name}
-              </span>
-              <h1 className="mt-1 text-2xl md:text-3xl font-extrabold text-[#222222]">
-                {product.name}
-              </h1>
+              <h1 className="text-2xl md:text-3xl font-black text-[#1B2418]">{product.name}</h1>
 
-              {/* Dual B2C & B2B Price Boxes matching reference */}
+              {/* Side-by-side Individual & Business Price */}
               <div className="mt-4 grid grid-cols-2 gap-3">
-                <div
-                  className={`p-3 rounded-2xl border ${
-                    !product.isB2BApplied
-                      ? "border-[#478D19] bg-[#EFF8E5]/60"
-                      : "border-gray-200 bg-[#FAFCF7]"
-                  }`}
-                >
-                  <p className="text-lg font-extrabold text-[#222222]">
+                <div className="p-3 rounded-2xl border border-[#E5EEDB] bg-white">
+                  <p className="text-lg font-extrabold text-[#1B2418]">
                     ₹{product.b2cPrice} <span className="text-xs font-normal">/ {product.unit}</span>
                   </p>
                   <p className="text-[11px] font-medium text-gray-600">(Individual Price)</p>
                 </div>
 
-                <div
-                  className={`p-3 rounded-2xl border ${
-                    product.isB2BApplied
-                      ? "border-[#E78A2D] bg-amber-50"
-                      : "border-amber-200/70 bg-amber-50/40"
-                  }`}
-                >
-                  <p className="text-lg font-extrabold text-[#E78A2D]">
+                <div className="p-3 rounded-2xl border border-[#F7DEC8] bg-[#FFF5EB]">
+                  <p className="text-lg font-extrabold text-[#B84A14]">
                     ₹{product.b2bPrice} <span className="text-xs font-normal">/ {product.unit}</span>
                   </p>
-                  <p className="text-[11px] font-medium text-amber-800">(Business Price)</p>
+                  <p className="text-[11px] font-medium text-[#8A4119]">(Business Price)</p>
                 </div>
               </div>
 
@@ -210,17 +198,17 @@ export default function ProductDetailPage() {
                 </div>
               )}
 
-              <p className="mt-4 text-sm text-gray-600 leading-relaxed">{product.description}</p>
+              <p className="mt-4 text-sm text-gray-700 leading-relaxed">{product.description}</p>
 
-              {/* Trust Badges */}
-              <div className="mt-4 flex flex-wrap items-center gap-3 text-xs font-semibold text-[#28630E]">
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EFF8E5]">
+              {/* 3 Pill Badges */}
+              <div className="mt-4 flex flex-wrap items-center gap-2 text-xs font-semibold text-[#28630E]">
+                <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[#DCE8CF] bg-[#FAFCF7]">
                   <Leaf className="w-3.5 h-3.5 text-[#478D19]" /> Farm Fresh
                 </span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EFF8E5]">
+                <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[#DCE8CF] bg-[#FAFCF7]">
                   <CheckCircle2 className="w-3.5 h-3.5 text-[#478D19]" /> No Chemicals
                 </span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EFF8E5]">
+                <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[#DCE8CF] bg-[#FAFCF7]">
                   <ShieldCheck className="w-3.5 h-3.5 text-[#478D19]" /> Quality Assured
                 </span>
               </div>
@@ -229,27 +217,27 @@ export default function ProductDetailPage() {
             {/* Quantity & Add to Cart */}
             <div className="pt-4 border-t border-[#E5EEDB] space-y-4">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-bold text-[#222222]">Select Quantity</span>
+                <span className="text-sm font-bold text-[#1B2418]">Select Quantity</span>
                 <span className="text-xs font-medium text-[#478D19]">
                   {outOfStock ? "Out of stock" : `${product.stock} ${product.unit} available`}
                 </span>
               </div>
 
-              <div className="flex items-center justify-between bg-[#FAFCF7] border border-[#DCE8CF] rounded-2xl px-4 py-2">
+              <div className="flex items-center justify-between bg-white border border-[#DCE8CF] rounded-full px-4 py-2">
                 <button
                   type="button"
                   onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  className="w-9 h-9 rounded-xl bg-white border border-gray-200 flex items-center justify-center hover:bg-[#EFF8E5]"
+                  className="w-9 h-9 rounded-full hover:bg-[#EFF8E5] flex items-center justify-center cursor-pointer"
                 >
                   <Minus className="w-4 h-4" />
                 </button>
-                <span className="text-base font-extrabold text-[#222222]">
+                <span className="text-base font-extrabold text-[#1B2418]">
                   {quantity} {product.unit}
                 </span>
                 <button
                   type="button"
                   onClick={() => setQuantity((q) => Math.min(product.stock || 99, q + 1))}
-                  className="w-9 h-9 rounded-xl bg-white border border-gray-200 flex items-center justify-center hover:bg-[#EFF8E5]"
+                  className="w-9 h-9 rounded-full hover:bg-[#EFF8E5] flex items-center justify-center cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                 </button>
@@ -258,8 +246,8 @@ export default function ProductDetailPage() {
               <button
                 type="button"
                 disabled={outOfStock}
-                onClick={() => addToCart(product.id, quantity, true)}
-                className="w-full py-3.5 rounded-2xl bg-[#478D19] hover:bg-[#28630E] text-white font-bold text-base flex items-center justify-center gap-2 shadow-md transition disabled:bg-gray-300"
+                onClick={handleAdd}
+                className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#4B9B18] to-[#2E730D] hover:brightness-105 text-white font-bold text-base flex items-center justify-center gap-2 shadow-md transition disabled:bg-gray-300 cursor-pointer"
               >
                 <ShoppingCart className="w-5 h-5" />
                 <span>
@@ -272,6 +260,44 @@ export default function ProductDetailPage() {
           </div>
         </div>
       </div>
+
+      {/* Added to Cart Popup */}
+      {addedModal && (
+        <div className="fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center p-4">
+          <div className="bg-white w-full max-w-sm rounded-3xl p-6 text-center space-y-4 shadow-2xl animate-modal-up relative">
+            <button
+              type="button"
+              onClick={() => setAddedModal(false)}
+              className="absolute top-4 right-4 p-1 rounded-full hover:bg-gray-100 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <div className="w-14 h-14 rounded-full bg-[#EFF8E5] text-[#478D19] flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-8 h-8" />
+            </div>
+            <h3 className="font-extrabold text-lg text-[#1B2418]">Added to Cart!</h3>
+            <p className="text-xs text-gray-600">
+              {quantity} {product.unit} of <strong>{product.name}</strong> added at ₹
+              {product.effectivePrice}/{product.unit}.
+            </p>
+            <div className="flex gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => setAddedModal(false)}
+                className="flex-1 py-2.5 rounded-full border border-[#DCE8CF] text-xs font-bold cursor-pointer"
+              >
+                Continue Shopping
+              </button>
+              <Link
+                href="/cart"
+                className="flex-1 py-2.5 rounded-full bg-gradient-to-r from-[#4B9B18] to-[#2E730D] text-white text-xs font-bold"
+              >
+                View Cart
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
     </AppShell>
   );
 }

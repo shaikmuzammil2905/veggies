@@ -167,9 +167,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    refreshSession();
-    refreshCart();
-    refreshWishlist();
+    const t = setTimeout(() => {
+      void refreshSession();
+      void refreshCart();
+      void refreshWishlist();
+    }, 0);
+    return () => clearTimeout(t);
   }, [refreshSession, refreshCart, refreshWishlist]);
 
   const addToCart = useCallback(

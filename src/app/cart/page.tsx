@@ -13,18 +13,21 @@ export default function CartPage() {
 
   return (
     <AppShell hideMobileSearch>
-      <div className="max-w-4xl mx-auto">
+      <div className="max-w-4xl mx-auto animate-fade-up">
         <div className="flex items-center justify-between mb-5">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => router.back()}
-              className="w-9 h-9 rounded-xl bg-white border border-[#E5EEDB] flex items-center justify-center hover:bg-[#EFF8E5]"
+              className="w-9 h-9 rounded-xl bg-white border border-[#E5EEDB] flex items-center justify-center hover:bg-[#EFF8E5] cursor-pointer"
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
-            <h1 className="text-xl md:text-2xl font-extrabold text-[#222222]">
-              Your Cart ({cartSummary.itemCount} {cartSummary.itemCount === 1 ? "item" : "items"})
+            <h1 className="text-xl md:text-2xl font-extrabold text-[#1B2418]">
+              Your Cart{" "}
+              <span className="text-[#B84A14]">
+                ({cartSummary.itemCount} {cartSummary.itemCount === 1 ? "item" : "items"})
+              </span>
             </h1>
           </div>
           {cartItems.length > 0 && (
@@ -33,7 +36,7 @@ export default function CartPage() {
               onClick={() => {
                 if (confirm("Clear all items from your cart?")) clearCart();
               }}
-              className="text-xs font-semibold text-red-600 hover:underline"
+              className="text-xs font-bold text-red-600 hover:underline cursor-pointer"
             >
               Clear Cart
             </button>
@@ -41,46 +44,46 @@ export default function CartPage() {
         </div>
 
         {!user ? (
-          <div className="bg-white rounded-3xl border border-[#E5EEDB] p-8 text-center">
+          <div className="bg-white rounded-3xl border border-[#E5EEDB] p-8 text-center shadow-xs">
             <ShoppingBag className="w-12 h-12 text-[#478D19] mx-auto mb-3" />
-            <h2 className="text-lg font-bold text-[#222222]">Sign in to view your cart</h2>
+            <h2 className="text-lg font-bold text-[#1B2418]">Sign in to view your cart</h2>
             <p className="text-sm text-gray-500 mt-1">
               Login with Mobile OTP or Email to save items and unlock B2C/B2B pricing.
             </p>
             <Link
               href="/login"
-              className="inline-block mt-5 px-6 py-3 rounded-2xl bg-[#478D19] text-white font-bold text-sm"
+              className="inline-block mt-5 px-7 py-3 rounded-full bg-gradient-to-r from-[#4B9B18] to-[#2E730D] text-white font-bold text-sm"
             >
               Login Now
             </Link>
           </div>
         ) : cartItems.length === 0 ? (
-          <div className="bg-white rounded-3xl border border-[#E5EEDB] p-10 text-center">
+          <div className="bg-white rounded-3xl border border-[#E5EEDB] p-10 text-center shadow-xs">
             <ShoppingBag className="w-14 h-14 text-gray-300 mx-auto mb-3" />
-            <h2 className="text-lg font-bold text-[#222222]">Your cart is empty</h2>
+            <h2 className="text-lg font-bold text-[#1B2418]">Your cart is empty</h2>
             <p className="text-sm text-gray-500 mt-1">
               Add farm-fresh vegetables to get started with next-day delivery.
             </p>
             <Link
               href="/home"
-              className="inline-block mt-5 px-6 py-3 rounded-2xl bg-[#478D19] text-white font-bold text-sm"
+              className="inline-block mt-5 px-7 py-3 rounded-full bg-gradient-to-r from-[#4B9B18] to-[#2E730D] text-white font-bold text-sm"
             >
               Browse Vegetables
             </Link>
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Cart Items List */}
-            <div className="lg:col-span-2 space-y-3">
+            {/* Cart Items matching image copy 10.png */}
+            <div className="lg:col-span-2 bg-white rounded-3xl border border-[#E5EEDB] divide-y divide-[#E5EEDB] overflow-hidden shadow-xs">
               {cartItems.map((item) => (
                 <div
                   key={item.id}
-                  className="bg-white rounded-2xl border border-[#E5EEDB] p-3.5 flex items-center justify-between gap-3 shadow-xs"
+                  className="p-4 flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3.5">
                     <Link
                       href={`/products/${item.slug}`}
-                      className="w-16 h-16 rounded-xl bg-[#FAFCF7] flex items-center justify-center shrink-0 overflow-hidden"
+                      className="w-16 h-16 rounded-2xl bg-[#FAFCF7] flex items-center justify-center shrink-0 overflow-hidden"
                     >
                       <img
                         src={item.image}
@@ -91,7 +94,7 @@ export default function CartPage() {
                     <div>
                       <Link
                         href={`/products/${item.slug}`}
-                        className="font-bold text-sm md:text-base text-[#222222] hover:text-[#478D19]"
+                        className="font-bold text-sm md:text-base text-[#1B2418] hover:text-[#478D19]"
                       >
                         {item.name}
                       </Link>
@@ -104,11 +107,11 @@ export default function CartPage() {
                         )}
                       </p>
 
-                      <div className="mt-2 inline-flex items-center gap-2 border border-[#DCE8CF] rounded-xl px-2 py-1 bg-[#FAFCF7]">
+                      <div className="mt-2 inline-flex items-center gap-2 border border-[#DCE8CF] rounded-xl px-2.5 py-1 bg-white">
                         <button
                           type="button"
                           onClick={() => updateCartQty(item.productId, item.quantity - 1)}
-                          className="w-6 h-6 flex items-center justify-center rounded-lg hover:bg-white"
+                          className="w-6 h-6 flex items-center justify-center rounded-lg hover:bg-[#EFF8E5] cursor-pointer"
                         >
                           <Minus className="w-3.5 h-3.5" />
                         </button>
@@ -118,7 +121,7 @@ export default function CartPage() {
                         <button
                           type="button"
                           onClick={() => updateCartQty(item.productId, item.quantity + 1)}
-                          className="w-6 h-6 flex items-center justify-center rounded-lg hover:bg-white"
+                          className="w-6 h-6 flex items-center justify-center rounded-lg hover:bg-[#EFF8E5] cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" />
                         </button>
@@ -126,16 +129,16 @@ export default function CartPage() {
                     </div>
                   </div>
 
-                  <div className="flex flex-col items-end justify-between gap-4">
+                  <div className="flex flex-col items-end justify-between gap-5">
                     <button
                       type="button"
                       aria-label="Remove item"
                       onClick={() => removeFromCart(item.productId)}
-                      className="text-gray-400 hover:text-red-500 p-1"
+                      className="text-gray-400 hover:text-red-500 p-1 cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
-                    <span className="font-extrabold text-base text-[#222222]">
+                    <span className="font-extrabold text-base text-[#1B2418]">
                       ₹{item.lineTotal}
                     </span>
                   </div>
@@ -143,23 +146,22 @@ export default function CartPage() {
               ))}
             </div>
 
-            {/* Summary Card */}
+            {/* Summary Card matching image copy 10.png */}
             <div className="bg-white rounded-3xl border border-[#E5EEDB] p-5 h-fit shadow-xs space-y-4">
-              <h2 className="font-extrabold text-base text-[#222222]">Bill Summary</h2>
               <div className="space-y-2.5 text-sm">
-                <div className="flex justify-between text-gray-600">
+                <div className="flex justify-between text-gray-700">
                   <span>Item Total</span>
-                  <span className="font-semibold text-[#222222]">₹{cartSummary.itemTotal}</span>
+                  <span className="font-bold text-[#1B2418]">₹{cartSummary.itemTotal}</span>
                 </div>
                 {cartSummary.discount > 0 && (
                   <div className="flex justify-between text-[#478D19]">
                     <span>B2B Wholesale Savings</span>
-                    <span className="font-semibold">-₹{cartSummary.discount}</span>
+                    <span className="font-bold">-₹{cartSummary.discount}</span>
                   </div>
                 )}
-                <div className="flex justify-between text-gray-600">
+                <div className="flex justify-between text-gray-700">
                   <span>Delivery Charges</span>
-                  <span className="font-semibold text-[#222222]">
+                  <span className="font-bold text-[#1B2418]">
                     {cartSummary.deliveryCharge === 0 ? (
                       <span className="text-[#478D19]">FREE</span>
                     ) : (
@@ -168,27 +170,20 @@ export default function CartPage() {
                   </span>
                 </div>
                 {cartSummary.taxAmount > 0 && (
-                  <div className="flex justify-between text-gray-600">
+                  <div className="flex justify-between text-gray-700">
                     <span>Taxes</span>
-                    <span className="font-semibold">₹{cartSummary.taxAmount}</span>
+                    <span className="font-bold">₹{cartSummary.taxAmount}</span>
                   </div>
                 )}
-                <div className="pt-3 border-t border-[#E5EEDB] flex justify-between text-base font-extrabold text-[#222222]">
+                <div className="rounded-2xl bg-[#FFF6E9] px-3.5 py-2.5 flex justify-between text-base font-black text-[#1B2418]">
                   <span>Total Payable</span>
                   <span>₹{cartSummary.totalPayable}</span>
                 </div>
               </div>
 
-              {cartSummary.deliveryCharge > 0 && (
-                <p className="text-[11px] text-[#478D19] bg-[#EFF8E5] px-3 py-2 rounded-xl font-medium">
-                  Add ₹{cartSummary.freeDeliveryAbove - cartSummary.itemTotal} more for FREE
-                  delivery!
-                </p>
-              )}
-
               <Link
                 href="/checkout"
-                className="w-full py-3.5 rounded-2xl bg-[#478D19] hover:bg-[#28630E] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md transition"
+                className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#4B9B18] to-[#2E730D] hover:brightness-105 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md transition"
               >
                 <span>Proceed to Checkout</span>
                 <ArrowRight className="w-4 h-4" />
