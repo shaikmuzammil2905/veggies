@@ -82,9 +82,9 @@ export default function SplashPage() {
       {/* Bottom Vegetable Basket + Curved Green Wave */}
       <div className="w-full max-w-xl mx-auto relative pt-2 pointer-events-none select-none">
         <img
-          src="/images/veg-basket.svg"
+          src="/images/hero-basket.jpg"
           alt="Fresh Vegetable Basket"
-          className="w-full h-40 md:h-52 object-contain object-bottom relative z-10"
+          className="w-full h-44 md:h-56 object-contain object-bottom relative z-10 mix-blend-multiply"
         />
         <div className="h-4 w-full bg-gradient-to-r from-[#478D19] via-[#6AB823] to-[#28630E]" />
       </div>

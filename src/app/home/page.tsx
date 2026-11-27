@@ -137,9 +137,9 @@ export default function HomePage() {
 
           <div className="w-full md:w-[360px] shrink-0">
             <img
-              src="/images/veg-basket.svg"
+              src="/images/hero-basket.jpg"
               alt="Farm Fresh Vegetables Basket"
-              className="w-full h-44 md:h-60 object-contain drop-shadow-sm"
+              className="w-full h-44 md:h-60 object-contain mix-blend-multiply"
             />
           </div>
         </div>
@@ -184,7 +184,7 @@ export default function HomePage() {
                 <img
                   src={cat.imageUrl}
                   alt={cat.name}
-                  className="w-full h-full object-contain group-hover:scale-105 transition"
+                  className="w-full h-full object-contain mix-blend-multiply group-hover:scale-105 transition"
                 />
               </div>
               <span className="mt-2 text-xs md:text-sm font-bold text-[#1B2418] leading-tight line-clamp-2">

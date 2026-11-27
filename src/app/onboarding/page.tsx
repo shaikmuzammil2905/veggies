@@ -9,21 +9,21 @@ const SLIDES = [
     line1: "Farm Fresh",
     line2: "Vegetables",
     subtitle: "Fresh, hygienic and quality vegetables delivered to your doorstep, next day.",
-    image: "/images/veg-basket.svg",
+    image: "/images/onboarding-crate.jpg",
   },
   {
     line1: "Quality Produce",
     line2: "Delivered Fresh",
     subtitle:
       "Separate retail (B2C) and wholesale bulk rates (B2B) for restaurants, hotels & caterers.",
-    image: "/images/categories/leafy.svg",
+    image: "/images/categories/leafy.jpg",
   },
   {
     line1: "Freshness at",
     line2: "Your Doorstep",
     subtitle:
       "Choose your next-day delivery slot, pay securely online, and track your order live.",
-    image: "/images/categories/exotic.svg",
+    image: "/images/hero-basket.jpg",
   },
 ];
 
@@ -84,7 +84,7 @@ export default function OnboardingPage() {
           <img
             src={slide.image}
             alt={`${slide.line1} ${slide.line2}`}
-            className="w-full h-full object-contain drop-shadow-md"
+            className="w-full h-full object-contain mix-blend-multiply"
           />
         </div>
 

@@ -269,7 +269,11 @@ export default function LoginPage() {
       </div>
 
       <div className="w-full max-w-md mx-auto mt-6 pointer-events-none select-none">
-        <img src="/images/veg-basket.svg" alt="Vegetables" className="w-full h-24 object-cover" />
+        <img
+          src="/images/hero-basket.jpg"
+          alt="Vegetables"
+          className="w-full h-28 object-cover object-top mix-blend-multiply"
+        />
       </div>
     </div>
   );

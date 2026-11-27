@@ -98,9 +98,9 @@ export default function OrderSuccessPage() {
       {/* Bottom Vegetable Illustration */}
       <div className="w-full max-w-xl mx-auto pointer-events-none select-none">
         <img
-          src="/images/veg-basket.svg"
+          src="/images/hero-basket.jpg"
           alt="Fresh Vegetables"
-          className="w-full h-36 object-contain object-bottom"
+          className="w-full h-40 object-contain object-bottom mix-blend-multiply"
         />
       </div>
     </div>

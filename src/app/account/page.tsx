@@ -103,9 +103,9 @@ export default function AccountPage() {
                 </div>
               </div>
               <img
-                src="/images/products/tomato.svg"
+                src="/images/products/tomato.jpg"
                 alt=""
-                className="w-16 h-16 object-contain opacity-90 shrink-0"
+                className="w-16 h-16 object-contain mix-blend-multiply opacity-90 shrink-0"
               />
             </Link>
 

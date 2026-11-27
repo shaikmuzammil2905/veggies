@@ -62,7 +62,7 @@ export function ProductCard({ product }: { product: ProductCardItem }) {
             src={product.primaryImage}
             alt={product.name}
             loading="lazy"
-            className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
+            className="w-full h-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-300"
           />
         </div>
       </Link>
