@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, ShieldCheck, Truck } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, ShieldCheck, Truck } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ProductCard, ProductCardItem } from "@/components/ProductCard";
 import { RevealOnScroll } from "@/components/RevealOnScroll";
@@ -21,16 +21,22 @@ const HERO_SLIDES = [
     titleTop: "Fresh Today,",
     titleBottom: "Delivered Tomorrow.",
     subtitle: "Farm-fresh vegetables for your home, restaurant, hotel and catering needs.",
+    image: "/images/hero-basket.jpg",
+    bg: "bg-[radial-gradient(circle_at_top_right,#DDF4BD_0%,#F6FCEB_55%,#FFFFFF_100%)]",
   },
   {
     titleTop: "Wholesale B2B,",
     titleBottom: "Retail B2C Rates.",
     subtitle: "Dedicated bulk pricing for restaurants & hotels with next-day morning delivery.",
+    image: "/images/onboarding-crate.jpg",
+    bg: "bg-[radial-gradient(circle_at_top_right,#FFE8CC_0%,#FFF7ED_55%,#FFFFFF_100%)]",
   },
   {
     titleTop: "Hand-Sorted,",
     titleBottom: "Quality Assured.",
     subtitle: "Hygienic farm produce packed fresh every evening for early morning arrival.",
+    image: "/images/categories/exotic.jpg",
+    bg: "bg-[radial-gradient(circle_at_top_right,#E1F5D6_0%,#F4FBF0_55%,#FFFFFF_100%)]",
   },
 ];
 
@@ -105,9 +111,14 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* Bright Hero Banner matching image copy 6.png */}
-      <section className="rounded-3xl bg-[radial-gradient(circle_at_top_right,#DDF4BD_0%,#F6FCEB_55%,#FFFFFF_100%)] border border-[#DCE8CF] p-5 md:p-10 shadow-sm overflow-hidden animate-fade-up">
-        <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+      {/* Bright Dynamic Multi-Image Hero Slider matching image copy 6.png */}
+      <section
+        className={`relative rounded-3xl ${activeHero.bg} border border-[#DCE8CF] p-5 md:p-10 shadow-sm overflow-hidden transition-colors duration-500`}
+      >
+        <div
+          key={heroIdx}
+          className="flex flex-col md:flex-row items-center justify-between gap-6 animate-fade-up"
+        >
           <div className="max-w-xl">
             <h1 className="text-3xl sm:text-4xl md:text-5xl font-black leading-[1.1] tracking-tight">
               <span className="block text-[#1E5C0A]">{activeHero.titleTop}</span>
@@ -137,26 +148,46 @@ export default function HomePage() {
 
           <div className="w-full md:w-[360px] shrink-0">
             <img
-              src="/images/hero-basket.jpg"
-              alt="Farm Fresh Vegetables Basket"
+              src={activeHero.image}
+              alt={`${activeHero.titleTop} ${activeHero.titleBottom}`}
               className="w-full h-44 md:h-60 object-contain mix-blend-multiply"
             />
           </div>
         </div>
 
-        {/* Hero Carousel Dots */}
-        <div className="flex items-center justify-center gap-2 mt-4">
-          {HERO_SLIDES.map((_, i) => (
-            <button
-              key={i}
-              type="button"
-              aria-label={`Banner ${i + 1}`}
-              onClick={() => setHeroIdx(i)}
-              className={`h-2 rounded-full transition-all cursor-pointer ${
-                i === heroIdx ? "w-6 bg-[#478D19]" : "w-2 bg-gray-300"
-              }`}
-            />
-          ))}
+        {/* Slider Controls + Dots */}
+        <div className="flex items-center justify-between mt-4">
+          <button
+            type="button"
+            aria-label="Previous slide"
+            onClick={() => setHeroIdx((i) => (i - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)}
+            className="w-8 h-8 rounded-full bg-white/80 hover:bg-white border border-[#DCE8CF] flex items-center justify-center text-[#28630E] shadow-2xs cursor-pointer"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+
+          <div className="flex items-center justify-center gap-2">
+            {HERO_SLIDES.map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                aria-label={`Banner ${i + 1}`}
+                onClick={() => setHeroIdx(i)}
+                className={`h-2 rounded-full transition-all cursor-pointer ${
+                  i === heroIdx ? "w-6 bg-[#478D19]" : "w-2 bg-gray-300"
+                }`}
+              />
+            ))}
+          </div>
+
+          <button
+            type="button"
+            aria-label="Next slide"
+            onClick={() => setHeroIdx((i) => (i + 1) % HERO_SLIDES.length)}
+            className="w-8 h-8 rounded-full bg-white/80 hover:bg-white border border-[#DCE8CF] flex items-center justify-center text-[#28630E] shadow-2xs cursor-pointer"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
         </div>
       </section>
 
