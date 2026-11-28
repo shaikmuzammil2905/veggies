@@ -422,12 +422,12 @@ export default function CheckoutPage() {
           {submitting ? "Processing..." : `Place Order – ₹${totalPayable}`}
         </button>
 
-        {/* Bottom Vegetable Basket */}
-        <div className="w-full max-w-md mx-auto pt-2 pointer-events-none select-none">
+        {/* Bottom Vegetable Banner (image copy 32.png) */}
+        <div className="w-full max-w-2xl mx-auto pt-2 pointer-events-none select-none overflow-hidden rounded-3xl">
           <img
-            src="/images/hero-basket.jpg"
+            src="/images/checkout-banner.png"
             alt="Fresh Vegetables"
-            className="w-full h-28 object-contain mix-blend-multiply"
+            className="w-full h-36 sm:h-44 object-cover object-bottom"
           />
         </div>
       </div>

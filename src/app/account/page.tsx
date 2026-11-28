@@ -81,11 +81,11 @@ export default function AccountPage() {
             {/* Profile Card matching image copy 15.png */}
             <Link
               href="/account/profile"
-              className="bg-gradient-to-r from-[#EFF8E5] via-[#F7FBF1] to-[#E6F4D3] rounded-3xl border border-[#DCE8CF] p-4 flex items-center justify-between shadow-xs hover:shadow-md transition overflow-hidden"
+              className="bg-gradient-to-r from-[#EFF8E5] via-[#F7FBF1] to-[#FFFFFF] rounded-3xl border border-[#DCE8CF] p-4 flex items-center justify-between shadow-xs hover:shadow-md transition overflow-hidden"
             >
               <div className="flex items-center gap-3.5">
-                <div className="w-14 h-14 rounded-full bg-white border-2 border-[#478D19]/30 flex items-center justify-center text-[#3D8B16] font-black text-xl shrink-0">
-                  {user.name.charAt(0).toUpperCase()}
+                <div className="w-14 h-14 rounded-full bg-white border-2 border-[#478D19]/30 flex items-center justify-center text-[#3D8B16] shadow-xs shrink-0">
+                  <User className="w-7 h-7" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
@@ -105,7 +105,7 @@ export default function AccountPage() {
               <img
                 src="/images/products/tomato.jpg"
                 alt=""
-                className="w-16 h-16 object-contain mix-blend-multiply opacity-90 shrink-0"
+                className="w-16 h-16 object-contain mix-blend-multiply shrink-0"
               />
             </Link>
 

@@ -107,8 +107,12 @@ export default function LoginPage() {
     <div className="min-h-screen flex flex-col justify-between items-center px-5 pt-8 pb-0">
       <div className="w-full max-w-md mx-auto flex flex-col items-center animate-fade-up bg-white/85 backdrop-blur-sm rounded-3xl p-6 shadow-sm border border-[#E5EEDB]">
         <Link href="/home" className="flex flex-col items-center">
-          <img src="/images/logo.png" alt="THE VEGGIES" className="w-28 h-28 object-contain" />
-          <span className="mt-1 font-black text-2xl tracking-tight">
+          <img
+            src="/images/logo.png"
+            alt="THE VEGGIES"
+            className="w-32 h-32 sm:w-36 sm:h-36 object-contain drop-shadow-sm"
+          />
+          <span className="mt-1 font-black text-2xl sm:text-3xl tracking-tight">
             <span className="text-[#3D8B16]">THE </span>
             <span className="text-[#E78A2D]">VE</span>
             <span className="text-[#3D8B16]">G</span>
@@ -275,11 +279,11 @@ export default function LoginPage() {
         </p>
       </div>
 
-      <div className="w-full max-w-md mx-auto mt-6 pointer-events-none select-none">
+      <div className="w-full max-w-md mx-auto mt-6 pointer-events-none select-none overflow-hidden rounded-t-3xl">
         <img
-          src="/images/hero-basket.jpg"
-          alt="Vegetables"
-          className="w-full h-28 object-cover object-top mix-blend-multiply"
+          src="/images/checkout-banner.png"
+          alt="Fresh Vegetables"
+          className="w-full h-32 object-cover object-bottom"
         />
       </div>
     </div>
