@@ -14,6 +14,7 @@ export default function LoginPage() {
   const [mobile, setMobile] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [otp, setOtp] = useState("");
+  const [otpToken, setOtpToken] = useState("");
   const [devOtpHint, setDevOtpHint] = useState("");
 
   const [email, setEmail] = useState("");
@@ -36,6 +37,7 @@ export default function LoginPage() {
         setError(data.error || "Failed to send OTP");
       } else {
         setOtpSent(true);
+        if (data.otpToken) setOtpToken(data.otpToken);
         if (data.devOtp) setDevOtpHint(data.devOtp);
         showToast("OTP sent to +91 " + mobile);
       }
@@ -52,7 +54,7 @@ export default function LoginPage() {
       const res = await fetch("/api/auth/otp/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mobile, otp }),
+        body: JSON.stringify({ mobile, otp, otpToken }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -88,6 +90,29 @@ export default function LoginPage() {
         await refreshCart();
         showToast("Signed in successfully!");
         router.push(data.user?.role === "ADMIN" ? "/admin" : "/home");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDemoLogin = async (identifier: string, demoPassword: string) => {
+    setError("");
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier, password: demoPassword }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        await refreshSession();
+        await refreshCart();
+        showToast(`Signed in as ${data.user?.name}!`);
+        router.push(data.user?.role === "ADMIN" ? "/admin" : "/home");
+      } else {
+        setError(data.error || "Demo login failed");
       }
     } finally {
       setLoading(false);
@@ -266,6 +291,39 @@ export default function LoginPage() {
             Create Account
           </Link>
         </p>
+
+        {/* Quick Demo Login Box */}
+        <div className="mt-5 w-full rounded-2xl bg-[#F5FAEE] border border-[#DCE8CF] p-3.5 space-y-2">
+          <p className="text-[11px] font-bold text-[#28630E] text-center uppercase tracking-wider">
+            Quick Demo Login
+          </p>
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => handleDemoLogin("ravi@example.com", "Veggies@123")}
+              className="py-2 px-2 rounded-xl bg-white border border-[#DCE8CF] text-[11px] font-bold text-[#1B2418] hover:bg-[#EFF8E5] cursor-pointer"
+            >
+              B2C User
+            </button>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => handleDemoLogin("hotel@spicegarden.in", "Veggies@123")}
+              className="py-2 px-2 rounded-xl bg-white border border-[#DCE8CF] text-[11px] font-bold text-[#E78A2D] hover:bg-amber-50 cursor-pointer"
+            >
+              B2B Hotel
+            </button>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => handleDemoLogin("admin@theveggies.in", "Admin@Veggies2026")}
+              className="py-2 px-2 rounded-xl bg-white border border-[#DCE8CF] text-[11px] font-bold text-[#793D82] hover:bg-purple-50 cursor-pointer"
+            >
+              Admin
+            </button>
+          </div>
+        </div>
       </div>
 
       <div className="w-full max-w-md mx-auto mt-6 pointer-events-none select-none">

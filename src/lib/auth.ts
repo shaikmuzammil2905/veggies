@@ -15,6 +15,93 @@ export interface SessionPayload {
   accountType: string;
 }
 
+export const DEMO_USERS = [
+  {
+    id: "demo-b2c",
+    name: "Ravi Kumar",
+    email: "ravi@example.com",
+    mobile: "9876543210",
+    accountType: "B2C" as const,
+    role: "CUSTOMER" as const,
+    businessStatus: "NONE" as const,
+    isBlocked: false,
+    createdAt: new Date("2026-11-01T00:00:00Z"),
+    businessProfile: null,
+    addresses: [
+      {
+        id: "demo-addr-1",
+        userId: "demo-b2c",
+        label: "Home",
+        fullName: "Ravi Kumar",
+        mobile: "9876543210",
+        houseNo: "Flat 302",
+        street: "Sai Residency",
+        area: "Miyapur",
+        city: "Hyderabad",
+        state: "Telangana",
+        pincode: "500049",
+        instructions: "Ring bell twice",
+        isDefault: true,
+        createdAt: new Date("2026-11-01T00:00:00Z"),
+      },
+    ],
+  },
+  {
+    id: "demo-b2b",
+    name: "Mohd Ibrahim Patel",
+    email: "hotel@spicegarden.in",
+    mobile: "9876500001",
+    accountType: "B2B" as const,
+    role: "CUSTOMER" as const,
+    businessStatus: "APPROVED" as const,
+    isBlocked: false,
+    createdAt: new Date("2026-11-01T00:00:00Z"),
+    businessProfile: {
+      id: "demo-bp-1",
+      userId: "demo-b2b",
+      businessName: "Spice Garden Restaurant & Hotel",
+      businessType: "Restaurant",
+      contactPerson: "Mohd Ibrahim Patel",
+      gstNumber: "36AABCS1429B1Z5",
+      businessAddress: "Plot 45, Madhapur Main Road, Hyderabad - 500081",
+      allowPayLater: true,
+      createdAt: new Date("2026-11-01T00:00:00Z"),
+      updatedAt: new Date("2026-11-01T00:00:00Z"),
+    },
+    addresses: [
+      {
+        id: "demo-addr-2",
+        userId: "demo-b2b",
+        label: "Kitchen Dock",
+        fullName: "Mohd Ibrahim Patel",
+        mobile: "9876500001",
+        houseNo: "Plot 45",
+        street: "Madhapur Main Road",
+        area: "Madhapur",
+        city: "Hyderabad",
+        state: "Telangana",
+        pincode: "500081",
+        instructions: "Deliver at kitchen back gate before 8 AM",
+        isDefault: true,
+        createdAt: new Date("2026-11-01T00:00:00Z"),
+      },
+    ],
+  },
+  {
+    id: "demo-admin",
+    name: "THE VEGGIES Admin",
+    email: "admin@theveggies.in",
+    mobile: "9999999999",
+    accountType: "B2C" as const,
+    role: "ADMIN" as const,
+    businessStatus: "NONE" as const,
+    isBlocked: false,
+    createdAt: new Date("2026-11-01T00:00:00Z"),
+    businessProfile: null,
+    addresses: [],
+  },
+];
+
 export async function signSessionToken(payload: SessionPayload): Promise<string> {
   return new SignJWT({ ...payload })
     .setProtectedHeader({ alg: "HS256" })
@@ -62,27 +149,32 @@ export async function getCurrentUser() {
   const session = await verifySessionToken(token);
   if (!session) return null;
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.userId },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      mobile: true,
-      accountType: true,
-      role: true,
-      businessStatus: true,
-      isBlocked: true,
-      createdAt: true,
-      businessProfile: true,
-      addresses: {
-        orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: session.userId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        mobile: true,
+        accountType: true,
+        role: true,
+        businessStatus: true,
+        isBlocked: true,
+        createdAt: true,
+        businessProfile: true,
+        addresses: {
+          orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
+        },
       },
-    },
-  });
+    });
 
-  if (!user || user.isBlocked) return null;
-  return user;
+    if (user && !user.isBlocked) return user;
+  } catch {
+    // Fallback to signed demo session when DB is unavailable
+  }
+
+  return DEMO_USERS.find((d) => d.id === session.userId) || null;
 }
 
 export async function requireAdmin() {

@@ -21,22 +21,25 @@ const HERO_SLIDES = [
     titleTop: "Fresh Today,",
     titleBottom: "Delivered Tomorrow.",
     subtitle: "Farm-fresh vegetables for your home, restaurant, hotel and catering needs.",
-    image: "/images/hero-basket.jpg",
-    bg: "bg-[radial-gradient(circle_at_top_right,#DDF4BD_0%,#F6FCEB_55%,#FFFFFF_100%)]",
+    image: "/images/hero-bg.png",
+    isFullBg: true,
+    bg: "bg-[#EFF8E5]",
   },
   {
     titleTop: "Wholesale B2B,",
     titleBottom: "Retail B2C Rates.",
     subtitle: "Dedicated bulk pricing for restaurants & hotels with next-day morning delivery.",
     image: "/images/onboarding-crate.jpg",
+    isFullBg: false,
     bg: "bg-[radial-gradient(circle_at_top_right,#FFE8CC_0%,#FFF7ED_55%,#FFFFFF_100%)]",
   },
   {
     titleTop: "Hand-Sorted,",
     titleBottom: "Quality Assured.",
     subtitle: "Hygienic farm produce packed fresh every evening for early morning arrival.",
-    image: "/images/categories/exotic.jpg",
-    bg: "bg-[radial-gradient(circle_at_top_right,#E1F5D6_0%,#F4FBF0_55%,#FFFFFF_100%)]",
+    image: "/images/hero-basket.jpg",
+    isFullBg: false,
+    bg: "bg-[radial-gradient(circle_at_top_right,#DDF4BD_0%,#F6FCEB_55%,#FFFFFF_100%)]",
   },
 ];
 
@@ -111,20 +114,31 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* Bright Dynamic Multi-Image Hero Slider matching image copy 6.png */}
+      {/* Bright Dynamic Multi-Image Hero Slider matching image copy 6.png & image copy 17.png */}
       <section
-        className={`relative rounded-3xl ${activeHero.bg} border border-[#DCE8CF] p-5 md:p-10 shadow-sm overflow-hidden transition-colors duration-500`}
+        className={`relative rounded-3xl ${activeHero.bg} border border-[#DCE8CF] p-5 md:p-10 shadow-sm overflow-hidden transition-all duration-500`}
       >
+        {activeHero.isFullBg && (
+          <>
+            <img
+              src={activeHero.image}
+              alt="Fresh Vegetables Hero Banner"
+              className="absolute inset-0 w-full h-full object-cover object-right pointer-events-none select-none"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-white/90 via-white/65 to-transparent md:from-white/85 md:via-white/45 md:to-transparent pointer-events-none" />
+          </>
+        )}
+
         <div
           key={heroIdx}
-          className="flex flex-col md:flex-row items-center justify-between gap-6 animate-fade-up"
+          className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-6 animate-fade-up min-h-[210px] md:min-h-[250px]"
         >
           <div className="max-w-xl">
             <h1 className="text-3xl sm:text-4xl md:text-5xl font-black leading-[1.1] tracking-tight">
               <span className="block text-[#1E5C0A]">{activeHero.titleTop}</span>
               <span className="block text-[#F27A0A]">{activeHero.titleBottom}</span>
             </h1>
-            <p className="mt-3 text-sm md:text-base text-[#2D3B2D] leading-relaxed max-w-md">
+            <p className="mt-3 text-sm md:text-base text-[#1B2418] font-medium leading-relaxed max-w-md">
               {activeHero.subtitle}
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -138,7 +152,7 @@ export default function HomePage() {
               {!user && (
                 <Link
                   href="/register?type=B2B"
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-white border border-[#478D19]/30 text-[#28630E] font-bold text-sm hover:bg-[#EFF8E5] transition"
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-white/95 border border-[#478D19]/30 text-[#28630E] font-bold text-sm hover:bg-[#EFF8E5] transition"
                 >
                   B2B Bulk Account
                 </Link>
@@ -146,17 +160,19 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="w-full md:w-[360px] shrink-0">
-            <img
-              src={activeHero.image}
-              alt={`${activeHero.titleTop} ${activeHero.titleBottom}`}
-              className="w-full h-44 md:h-60 object-contain mix-blend-multiply"
-            />
-          </div>
+          {!activeHero.isFullBg && (
+            <div className="w-full md:w-[360px] shrink-0">
+              <img
+                src={activeHero.image}
+                alt={`${activeHero.titleTop} ${activeHero.titleBottom}`}
+                className="w-full h-44 md:h-60 object-contain mix-blend-multiply"
+              />
+            </div>
+          )}
         </div>
 
         {/* Slider Controls + Dots */}
-        <div className="flex items-center justify-between mt-4">
+        <div className="relative z-10 flex items-center justify-between mt-4">
           <button
             type="button"
             aria-label="Previous slide"
