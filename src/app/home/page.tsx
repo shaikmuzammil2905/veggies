@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, ShieldCheck, Truck } from "lucide-react";
+import { ArrowRight, CheckCircle2, ShieldCheck, Truck } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ProductCard, ProductCardItem } from "@/components/ProductCard";
 import { RevealOnScroll } from "@/components/RevealOnScroll";
@@ -188,71 +188,48 @@ export default function HomePage() {
           key={heroIdx}
           className="relative z-10 flex flex-col justify-center min-h-[220px] md:min-h-[270px] max-w-xl animate-fade-up"
         >
-          {/* Intentional Subtle Translucent Readability Patch */}
-          <div className="rounded-3xl bg-white/78 backdrop-blur-md border border-white/80 p-5 md:p-7 shadow-sm">
-            <span className="inline-block px-3 py-1 rounded-full bg-[#EFF8E5] text-[#28630E] text-[11px] font-extrabold uppercase tracking-wider mb-2.5">
-              {activeHero.badge}
-            </span>
-            <h1 className="text-2xl sm:text-4xl md:text-5xl font-black leading-[1.1] tracking-tight">
-              <span className="block text-[#1E5C0A]">{activeHero.titleTop}</span>
-              <span className="block text-[#F27A0A]">{activeHero.titleBottom}</span>
-            </h1>
-            <p className="mt-2.5 text-xs sm:text-sm md:text-base text-[#1B2418] font-medium leading-relaxed max-w-md">
-              {activeHero.subtitle}
-            </p>
-            <div className="mt-4 flex flex-wrap items-center gap-2.5">
+          <span className="inline-block w-fit px-3 py-1 rounded-full bg-[#EFF8E5] text-[#28630E] text-[11px] font-extrabold uppercase tracking-wider mb-2.5">
+            {activeHero.badge}
+          </span>
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-black leading-[1.1] tracking-tight">
+            <span className="block text-[#1E5C0A]">{activeHero.titleTop}</span>
+            <span className="block text-[#F27A0A]">{activeHero.titleBottom}</span>
+          </h1>
+          <p className="mt-3 text-xs sm:text-sm md:text-base text-[#1B2418] font-medium leading-relaxed max-w-md">
+            {activeHero.subtitle}
+          </p>
+          <div className="mt-5 flex flex-wrap items-center gap-2.5">
+            <Link
+              href={activeHero.ctaHref}
+              className="inline-flex items-center gap-2 px-5 sm:px-6 py-2.5 sm:py-3 rounded-full bg-gradient-to-r from-[#4B9B18] to-[#2E730D] hover:brightness-105 text-white font-bold text-xs sm:text-sm shadow-md transition"
+            >
+              <span>{activeHero.ctaLabel}</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+            {!user && (
               <Link
-                href={activeHero.ctaHref}
-                className="inline-flex items-center gap-2 px-5 sm:px-6 py-2.5 sm:py-3 rounded-full bg-gradient-to-r from-[#4B9B18] to-[#2E730D] hover:brightness-105 text-white font-bold text-xs sm:text-sm shadow-md transition"
+                href={activeHero.secondaryHref}
+                className="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-full bg-white/95 border border-[#478D19]/35 text-[#28630E] font-bold text-xs sm:text-sm hover:bg-[#EFF8E5] transition"
               >
-                <span>{activeHero.ctaLabel}</span>
-                <ArrowRight className="w-4 h-4" />
+                {activeHero.secondaryLabel}
               </Link>
-              {!user && (
-                <Link
-                  href={activeHero.secondaryHref}
-                  className="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-full bg-white border border-[#478D19]/35 text-[#28630E] font-bold text-xs sm:text-sm hover:bg-[#EFF8E5] transition"
-                >
-                  {activeHero.secondaryLabel}
-                </Link>
-              )}
-            </div>
+            )}
           </div>
         </div>
 
-        {/* Slider Controls + Dots */}
-        <div className="relative z-10 flex items-center justify-between mt-4">
-          <button
-            type="button"
-            aria-label="Previous slide"
-            onClick={() => setHeroIdx((i) => (i - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)}
-            className="w-8 h-8 rounded-full bg-white/85 hover:bg-white border border-[#DCE8CF] flex items-center justify-center text-[#28630E] shadow-2xs cursor-pointer"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-
-          <div className="flex items-center justify-center gap-2">
-            {HERO_SLIDES.map((_, i) => (
-              <button
-                key={i}
-                type="button"
-                aria-label={`Banner ${i + 1}`}
-                onClick={() => setHeroIdx(i)}
-                className={`h-2 rounded-full transition-all cursor-pointer ${
-                  i === heroIdx ? "w-6 bg-[#478D19]" : "w-2 bg-gray-300"
-                }`}
-              />
-            ))}
-          </div>
-
-          <button
-            type="button"
-            aria-label="Next slide"
-            onClick={() => setHeroIdx((i) => (i + 1) % HERO_SLIDES.length)}
-            className="w-8 h-8 rounded-full bg-white/85 hover:bg-white border border-[#DCE8CF] flex items-center justify-center text-[#28630E] shadow-2xs cursor-pointer"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
+        {/* Centered Pagination Dots (no arrow marks) */}
+        <div className="relative z-10 flex items-center justify-center gap-2 mt-4">
+          {HERO_SLIDES.map((_, i) => (
+            <button
+              key={i}
+              type="button"
+              aria-label={`Banner ${i + 1}`}
+              onClick={() => setHeroIdx(i)}
+              className={`h-2 rounded-full transition-all cursor-pointer ${
+                i === heroIdx ? "w-6 bg-[#478D19]" : "w-2 bg-gray-300"
+              }`}
+            />
+          ))}
         </div>
       </section>
 
