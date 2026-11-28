@@ -78,23 +78,35 @@ export default function AccountPage() {
           </div>
         ) : (
           <>
-            {/* Profile Card matching image copy 15.png */}
+            {/* Profile Card matching image copy 33.png + image copy 30.png */}
             <Link
               href="/account/profile"
-              className="bg-gradient-to-r from-[#EFF8E5] via-[#F7FBF1] to-[#FFFFFF] rounded-3xl border border-[#DCE8CF] p-4 flex items-center justify-between shadow-xs hover:shadow-md transition overflow-hidden"
+              className="relative rounded-3xl border border-[#DCE8CF] p-5 flex items-center justify-between shadow-sm hover:shadow-md transition overflow-hidden min-h-[104px]"
             >
-              <div className="flex items-center gap-3.5">
-                <div className="w-14 h-14 rounded-full bg-white border-2 border-[#478D19]/30 flex items-center justify-center text-[#3D8B16] shadow-xs shrink-0">
+              <img
+                src="/images/splash-bottom.png"
+                alt=""
+                aria-hidden="true"
+                className="absolute inset-0 w-full h-full object-cover object-right pointer-events-none select-none"
+              />
+              <div className="absolute inset-0 bg-gradient-to-r from-white/95 via-white/80 to-white/10 pointer-events-none" />
+
+              <div className="relative z-10 flex items-center gap-3.5">
+                <div className="w-14 h-14 rounded-full bg-white border-2 border-[#478D19]/40 flex items-center justify-center text-[#3D8B16] shadow-xs shrink-0">
                   <User className="w-7 h-7" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h2 className="font-extrabold text-base text-[#1E5C0A]">{user.name}</h2>
+                    <h2 className="font-extrabold text-base md:text-lg text-[#1E5C0A]">
+                      {user.name}
+                    </h2>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-[#28630E] border border-[#DCE8CF]">
                       {user.accountType}
                     </span>
                   </div>
-                  <p className="text-xs text-gray-700 mt-0.5 font-medium">+91 {user.mobile}</p>
+                  <p className="text-xs md:text-sm text-gray-700 mt-0.5 font-semibold">
+                    +91 {user.mobile}
+                  </p>
                   {user.accountType === "B2B" && (
                     <p className="text-[11px] font-bold text-[#E78A2D] mt-0.5">
                       Business Status: {user.businessStatus}
@@ -102,11 +114,6 @@ export default function AccountPage() {
                   )}
                 </div>
               </div>
-              <img
-                src="/images/products/tomato.jpg"
-                alt=""
-                className="w-16 h-16 object-contain mix-blend-multiply shrink-0"
-              />
             </Link>
 
             {user.role === "ADMIN" && (

@@ -363,42 +363,59 @@ export function AppShell({
       {drawerOpen && (
         <div className="fixed inset-0 z-50 md:hidden flex">
           <div
-            className="fixed inset-0 bg-black/40"
+            className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[1px]"
             onClick={() => setDrawerOpen(false)}
           />
-          <div className="relative w-72 max-w-[85vw] bg-white h-full p-5 flex flex-col justify-between z-10 shadow-2xl">
+          <div className="relative z-50 w-72 max-w-[85vw] bg-white h-full p-5 flex flex-col justify-between shadow-2xl overflow-y-auto">
             <div>
               <div className="flex items-center justify-between pb-4 border-b border-[#E5EEDB]">
-                <div className="flex items-center gap-2">
+                <Link
+                  href="/home"
+                  onClick={() => setDrawerOpen(false)}
+                  className="flex items-center gap-2"
+                >
                   <img src="/images/logo.png" alt="THE VEGGIES" className="w-9 h-9 rounded-full" />
                   <span className="font-extrabold text-[#478D19]">THE VEGGIES</span>
-                </div>
+                </Link>
                 <button
                   type="button"
+                  aria-label="Close menu"
                   onClick={() => setDrawerOpen(false)}
-                  className="p-1 rounded-lg hover:bg-gray-100"
+                  className="p-1.5 rounded-lg hover:bg-gray-100 cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <div className="mt-4 space-y-1 text-sm font-medium">
+              <div className="mt-4 space-y-1 text-sm font-semibold">
                 {[
                   { href: "/home", label: "Home" },
-                  { href: "/categories", label: "Categories" },
+                  { href: "/categories", label: "All Categories" },
+                  { href: "/categories/leafy-vegetables", label: "Leafy Vegetables" },
+                  { href: "/categories/root-vegetables", label: "Root Vegetables" },
+                  { href: "/categories/exotic-vegetables", label: "Exotic Vegetables" },
                   { href: "/search", label: "Search Vegetables" },
                   { href: "/cart", label: "Your Cart" },
                   { href: "/orders", label: "My Orders" },
                   { href: "/account", label: "My Account" },
+                  ...(user
+                    ? []
+                    : [
+                        { href: "/login", label: "Login" },
+                        { href: "/register", label: "Create Account (B2C / B2B)" },
+                      ]),
                   ...(user?.role === "ADMIN" ? [{ href: "/admin", label: "Admin Dashboard" }] : []),
                 ].map((link) => (
-                  <Link
+                  <button
                     key={link.href}
-                    href={link.href}
-                    onClick={() => setDrawerOpen(false)}
-                    className="block px-3 py-2.5 rounded-xl hover:bg-[#EFF8E5] text-[#222222]"
+                    type="button"
+                    onClick={() => {
+                      setDrawerOpen(false);
+                      router.push(link.href);
+                    }}
+                    className="w-full text-left block px-3.5 py-2.5 rounded-xl hover:bg-[#EFF8E5] text-[#1B2418] cursor-pointer"
                   >
                     {link.label}
-                  </Link>
+                  </button>
                 ))}
               </div>
             </div>
