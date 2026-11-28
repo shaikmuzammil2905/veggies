@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
+  --background: #f6fbef;
   --foreground: #1b2418;
   --primary-green: #478d19;
   --dark-green: #28630e;
@@ -29,7 +29,12 @@ html {
 
 html,
 body {
-  background-color: #ffffff;
+  background-color: #f6fbef;
+  background-image: url("/images/site-bg.png");
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
   color: #1b2418;
   overflow-x: hidden;
   max-width: 100vw;

@@ -121,7 +121,17 @@ export function ProductCard({ product }: { product: ProductCardItem }) {
         ) : (
           <button
             type="button"
-            onClick={() => addToCart(product.id, 1, true)}
+            onClick={() =>
+              addToCart(product.id, 1, true, {
+                slug: product.slug,
+                name: product.name,
+                unit: product.unit,
+                effectivePrice: product.effectivePrice,
+                b2cPrice: product.b2cPrice,
+                primaryImage: product.primaryImage,
+                stock: product.stock,
+              })
+            }
             className="w-full py-2 rounded-full bg-gradient-to-r from-[#4B9B18] to-[#2E730D] hover:brightness-105 active:scale-[0.98] text-white text-xs md:text-sm font-bold shadow-xs transition cursor-pointer"
           >
             Add

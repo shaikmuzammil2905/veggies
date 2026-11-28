@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Check, ChevronLeft, Clock, Package, Truck } from "lucide-react";
+import { Check, ChevronLeft, Clock, FileText, Package, Truck } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { downloadOrderInvoicePdf, InvoiceOrderData } from "@/lib/invoice-pdf";
 
@@ -36,8 +36,21 @@ export default function TrackOrderPage() {
 
   useEffect(() => {
     fetch(`/api/orders/${params.id}`, { cache: "no-store" })
-      .then((r) => r.json())
-      .then((d) => setOrder(d.order || null))
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.order) {
+          setOrder(d.order);
+        } else if (typeof window !== "undefined") {
+          const saved = localStorage.getItem(`veggies_order_${params.id}`);
+          if (saved) setOrder(JSON.parse(saved));
+        }
+      })
+      .catch(() => {
+        if (typeof window !== "undefined") {
+          const saved = localStorage.getItem(`veggies_order_${params.id}`);
+          if (saved) setOrder(JSON.parse(saved));
+        }
+      })
       .finally(() => setLoading(false));
   }, [params.id]);
 
@@ -59,7 +72,7 @@ export default function TrackOrderPage() {
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
-          <h1 className="text-xl md:text-2xl font-extrabold text-[#1B2418]">Track Order</h1>
+          <h1 className="text-xl md:text-2xl font-extrabold text-[#1E5C0A]">Track Order</h1>
           <div className="w-9" />
         </div>
 
@@ -70,22 +83,23 @@ export default function TrackOrderPage() {
             <p className="font-bold text-gray-700">Order not found.</p>
           </div>
         ) : (
-          <div className="bg-white rounded-3xl border border-[#E5EEDB] p-5 md:p-7 shadow-xs space-y-6">
-            {/* Soft Green Order ID Bar matching image copy 13.png */}
-            <div className="rounded-2xl bg-[#F5FAEE] border border-[#DCE8CF] px-4 py-3 flex items-center justify-between gap-3">
+          <div className="space-y-4">
+            {/* Order ID Bar matching image copy 26.png */}
+            <div className="rounded-3xl bg-white border border-[#DCE8CF] px-5 py-3.5 flex items-center justify-between gap-3 shadow-xs">
               <p className="text-sm md:text-base font-extrabold text-[#1B2418]">
-                Order ID: {order.orderNumber}
+                Order ID: <span className="text-[#1E5C0A]">{order.orderNumber}</span>
               </p>
               <button
                 type="button"
                 onClick={() => downloadOrderInvoicePdf(order)}
-                className="px-3.5 py-1.5 rounded-xl bg-white border border-[#DCE8CF] text-xs font-bold text-[#1E5C0A] hover:bg-[#EFF8E5] cursor-pointer"
+                className="px-4 py-1.5 rounded-full bg-white border border-[#478D19] text-xs font-bold text-[#1E5C0A] hover:bg-[#EFF8E5] flex items-center gap-1.5 cursor-pointer"
               >
-                View Invoice
+                <FileText className="w-3.5 h-3.5" />
+                <span>View Details</span>
               </button>
             </div>
 
-            {/* Vertical Timeline */}
+            {/* Vertical Timeline with Individual Cards matching image copy 26.png */}
             <div className="space-y-0">
               {STAGES.map((stage, idx) => {
                 const completed = idx <= currentIdx;
@@ -94,20 +108,20 @@ export default function TrackOrderPage() {
                 const Icon = stage.icon;
 
                 return (
-                  <div key={stage.key} className="flex gap-4">
+                  <div key={stage.key} className="flex gap-4 items-stretch">
                     <div className="flex flex-col items-center">
                       <div
-                        className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+                        className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 shadow-xs ${
                           completed
                             ? "bg-[#478D19] text-white"
                             : "bg-gray-200 text-gray-400"
-                        } ${isCurrent ? "ring-4 ring-[#EFF8E5]" : ""}`}
+                        } ${isCurrent ? "ring-4 ring-[#DFF4C2]" : ""}`}
                       >
-                        {completed ? <Icon className="w-4 h-4" /> : <Clock className="w-4 h-4" />}
+                        {completed ? <Icon className="w-5 h-5" /> : <Clock className="w-5 h-5" />}
                       </div>
                       {idx < STAGES.length - 1 && (
                         <div
-                          className={`w-0.5 h-14 ${
+                          className={`w-1 flex-1 min-h-[24px] ${
                             idx < currentIdx ? "bg-[#478D19]" : "bg-gray-200"
                           }`}
                         />
@@ -115,22 +129,22 @@ export default function TrackOrderPage() {
                     </div>
 
                     <div
-                      className={`pb-5 flex-1 ${
+                      className={`flex-1 mb-3.5 rounded-3xl border px-5 py-3.5 shadow-2xs transition ${
                         isCurrent
-                          ? "bg-[#EFF8E5]/80 rounded-2xl px-3.5 py-2.5 -mt-1 mb-3"
-                          : ""
+                          ? "bg-[#EAF9D5] border-[#478D19]/40 shadow-sm"
+                          : "bg-white border-[#DCE8CF]"
                       }`}
                     >
                       <p
-                        className={`font-bold text-sm md:text-base ${
-                          completed ? "text-[#1B2418]" : "text-gray-400"
+                        className={`font-extrabold text-base ${
+                          completed ? "text-[#1E5C0A]" : "text-gray-500"
                         }`}
                       >
                         {stage.label}
                       </p>
                       {historyEntry ? (
                         <>
-                          <p className="text-xs text-gray-600 mt-0.5">
+                          <p className="text-xs text-gray-600 mt-0.5 font-medium">
                             {new Date(historyEntry.createdAt).toLocaleString("en-IN", {
                               weekday: "short",
                               day: "2-digit",
@@ -140,7 +154,7 @@ export default function TrackOrderPage() {
                             })}
                           </p>
                           {historyEntry.note && (
-                            <p className="text-xs text-[#28630E] mt-1 font-medium">
+                            <p className="text-xs text-[#28630E] mt-1 font-semibold">
                               {historyEntry.note}
                             </p>
                           )}
@@ -150,7 +164,9 @@ export default function TrackOrderPage() {
                           Expected by {order.deliveryDate}
                           {order.expectedDeliveryTime ? `, ${order.expectedDeliveryTime}` : ""}
                         </p>
-                      ) : null}
+                      ) : (
+                        <p className="text-xs text-gray-400 mt-0.5">Pending</p>
+                      )}
                     </div>
                   </div>
                 );

@@ -91,9 +91,9 @@ export function AppShell({
     : "Hyderabad - 500049";
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAFCF7] pb-20 md:pb-0">
+    <div className="min-h-screen flex flex-col bg-transparent pb-20 md:pb-0">
       {/* Desktop / Tablet Top Navbar */}
-      <header className="sticky top-0 z-40 bg-white border-b border-[#E5EEDB] shadow-xs">
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E5EEDB] shadow-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           {/* Left: Hamburger (mobile) + Logo */}
           <div className="flex items-center gap-2.5 shrink-0">
@@ -105,14 +105,20 @@ export function AppShell({
             >
               <Menu className="w-6 h-6" />
             </button>
-            <Link href="/home" className="flex items-center gap-2">
+            <Link href="/home" className="flex items-center gap-2.5">
               <img
                 src="/images/logo.png"
                 alt="THE VEGGIES"
-                className="w-9 h-9 md:w-11 md:h-11 rounded-full object-contain border border-[#478D19]/30 bg-white"
+                className="w-10 h-10 md:w-12 md:h-12 rounded-full object-contain border-2 border-[#478D19]/40 bg-white shadow-xs"
               />
-              <span className="font-extrabold text-base md:text-xl tracking-tight text-[#478D19]">
-                THE <span className="text-[#E78A2D]">VEGGIES</span>
+              <span className="font-black text-base md:text-xl tracking-tight">
+                <span className="text-[#3D8B16]">THE </span>
+                <span className="text-[#E78A2D]">VE</span>
+                <span className="text-[#3D8B16]">G</span>
+                <span className="text-[#793D82]">G</span>
+                <span className="text-[#E78A2D]">I</span>
+                <span className="text-[#793D82]">E</span>
+                <span className="text-[#E78A2D]">S</span>
               </span>
             </Link>
           </div>

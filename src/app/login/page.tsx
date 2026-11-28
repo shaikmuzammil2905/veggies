@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Lock, Mail } from "lucide-react";
+import { Lock, Mail, Smartphone } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 
 export default function LoginPage() {
@@ -96,29 +96,6 @@ export default function LoginPage() {
     }
   };
 
-  const handleDemoLogin = async (identifier: string, demoPassword: string) => {
-    setError("");
-    setLoading(true);
-    try {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifier, password: demoPassword }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        await refreshSession();
-        await refreshCart();
-        showToast(`Signed in as ${data.user?.name}!`);
-        router.push(data.user?.role === "ADMIN" ? "/admin" : "/home");
-      } else {
-        setError(data.error || "Demo login failed");
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleGoogleLogin = () => {
     showToast(
       "Google OAuth requires NEXT_PUBLIC_GOOGLE_CLIENT_ID in .env. Please use Mobile OTP or Email login.",
@@ -127,33 +104,37 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white flex flex-col justify-between items-center px-5 pt-8 pb-0">
-      <div className="w-full max-w-md mx-auto flex flex-col items-center animate-fade-up">
+    <div className="min-h-screen flex flex-col justify-between items-center px-5 pt-8 pb-0">
+      <div className="w-full max-w-md mx-auto flex flex-col items-center animate-fade-up bg-white/85 backdrop-blur-sm rounded-3xl p-6 shadow-sm border border-[#E5EEDB]">
         <Link href="/home" className="flex flex-col items-center">
-          <img src="/images/logo.png" alt="THE VEGGIES" className="w-24 h-24 object-contain" />
-          <span className="mt-1 font-black text-xl tracking-tight">
+          <img src="/images/logo.png" alt="THE VEGGIES" className="w-28 h-28 object-contain" />
+          <span className="mt-1 font-black text-2xl tracking-tight">
             <span className="text-[#3D8B16]">THE </span>
-            <span className="text-[#E78A2D]">VEG</span>
-            <span className="text-[#793D82]">GI</span>
-            <span className="text-[#E78A2D]">ES</span>
+            <span className="text-[#E78A2D]">VE</span>
+            <span className="text-[#3D8B16]">G</span>
+            <span className="text-[#793D82]">G</span>
+            <span className="text-[#E78A2D]">I</span>
+            <span className="text-[#793D82]">E</span>
+            <span className="text-[#E78A2D]">S</span>
           </span>
         </Link>
 
         <h1 className="mt-5 text-2xl font-extrabold text-[#1B2418]">Login to Your Account</h1>
 
-        {/* Segmented Toggle matching image copy 4.png */}
-        <div className="mt-5 w-full bg-[#F2F4F0] p-1 rounded-2xl grid grid-cols-2">
+        {/* Segmented Toggle matching image copy 24.png */}
+        <div className="mt-5 w-full bg-[#F2F4F0] p-1 rounded-full grid grid-cols-2">
           <button
             type="button"
             onClick={() => {
               setMode("OTP");
               setError("");
             }}
-            className={`py-2.5 rounded-xl text-sm font-bold transition cursor-pointer ${
+            className={`py-2.5 rounded-full text-sm font-bold flex items-center justify-center gap-2 transition cursor-pointer ${
               mode === "OTP" ? "bg-[#3D8B16] text-white shadow-sm" : "text-[#222222]"
             }`}
           >
-            Mobile (OTP)
+            <Smartphone className="w-4 h-4" />
+            <span>Mobile (OTP)</span>
           </button>
           <button
             type="button"
@@ -161,11 +142,12 @@ export default function LoginPage() {
               setMode("EMAIL");
               setError("");
             }}
-            className={`py-2.5 rounded-xl text-sm font-bold transition cursor-pointer ${
+            className={`py-2.5 rounded-full text-sm font-bold flex items-center justify-center gap-2 transition cursor-pointer ${
               mode === "EMAIL" ? "bg-[#3D8B16] text-white shadow-sm" : "text-[#222222]"
             }`}
           >
-            Email
+            <Mail className="w-4 h-4" />
+            <span>Email</span>
           </button>
         </div>
 
@@ -180,7 +162,7 @@ export default function LoginPage() {
             onSubmit={otpSent ? handleVerifyOtp : handleSendOtp}
             className="mt-5 w-full space-y-4"
           >
-            <div className="flex items-center border border-[#DCE8CF] rounded-2xl bg-[#FAFCF7] px-3.5 py-3.5 focus-within:ring-2 focus-within:ring-[#478D19]">
+            <div className="flex items-center border border-[#DCE8CF] rounded-full bg-white px-4 py-3.5 focus-within:ring-2 focus-within:ring-[#478D19]">
               <span className="text-sm font-bold text-[#222222] pr-3 border-r border-gray-300 flex items-center gap-1.5">
                 <span aria-hidden="true">🇮🇳</span> +91
               </span>
@@ -204,11 +186,11 @@ export default function LoginPage() {
                   value={otp}
                   onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
                   placeholder="Enter 6-digit OTP"
-                  className="w-full px-4 py-3 rounded-2xl border border-[#DCE8CF] bg-[#FAFCF7] text-sm tracking-widest font-bold focus:outline-none focus:ring-2 focus:ring-[#478D19]"
+                  className="w-full px-4 py-3 rounded-full border border-[#DCE8CF] bg-white text-sm tracking-widest font-bold text-center focus:outline-none focus:ring-2 focus:ring-[#478D19]"
                 />
                 {devOtpHint && (
-                  <p className="mt-1.5 text-xs text-[#478D19] font-medium">
-                    Dev OTP: <span className="font-mono font-bold">{devOtpHint}</span>
+                  <p className="mt-1.5 text-xs text-center text-[#478D19] font-medium">
+                    Verification OTP: <span className="font-mono font-bold">{devOtpHint}</span>
                   </p>
                 )}
               </div>
@@ -217,7 +199,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#4B9B18] to-[#2E730D] hover:brightness-105 text-white font-bold text-sm shadow-md transition disabled:opacity-60 cursor-pointer"
+              className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#4B9B18] to-[#2E730D] hover:brightness-105 text-white font-bold text-base shadow-md transition disabled:opacity-60 cursor-pointer"
             >
               {loading ? "Please wait..." : otpSent ? "Verify OTP & Login" : "Send OTP"}
             </button>
@@ -237,7 +219,7 @@ export default function LoginPage() {
           </form>
         ) : (
           <form onSubmit={handleEmailLogin} className="mt-5 w-full space-y-4">
-            <div className="flex items-center border border-[#DCE8CF] rounded-2xl bg-[#FAFCF7] px-3.5 py-3.5 focus-within:ring-2 focus-within:ring-[#478D19]">
+            <div className="flex items-center border border-[#DCE8CF] rounded-full bg-white px-4 py-3.5 focus-within:ring-2 focus-within:ring-[#478D19]">
               <Mail className="w-4 h-4 text-[#478D19] mr-2.5" />
               <input
                 type="text"
@@ -248,7 +230,7 @@ export default function LoginPage() {
                 className="flex-1 bg-transparent text-sm focus:outline-none"
               />
             </div>
-            <div className="flex items-center border border-[#DCE8CF] rounded-2xl bg-[#FAFCF7] px-3.5 py-3.5 focus-within:ring-2 focus-within:ring-[#478D19]">
+            <div className="flex items-center border border-[#DCE8CF] rounded-full bg-white px-4 py-3.5 focus-within:ring-2 focus-within:ring-[#478D19]">
               <Lock className="w-4 h-4 text-[#478D19] mr-2.5" />
               <input
                 type="password"
@@ -263,7 +245,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#4B9B18] to-[#2E730D] hover:brightness-105 text-white font-bold text-sm shadow-md transition disabled:opacity-60 cursor-pointer"
+              className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#4B9B18] to-[#2E730D] hover:brightness-105 text-white font-bold text-base shadow-md transition disabled:opacity-60 cursor-pointer"
             >
               {loading ? "Signing in..." : "Sign In"}
             </button>
@@ -279,7 +261,7 @@ export default function LoginPage() {
         <button
           type="button"
           onClick={handleGoogleLogin}
-          className="w-full py-3 rounded-2xl border border-gray-200 bg-white hover:bg-gray-50 flex items-center justify-center gap-2.5 text-sm font-semibold text-[#222222] shadow-xs transition cursor-pointer"
+          className="w-full py-3.5 rounded-full border border-gray-200 bg-white hover:bg-gray-50 flex items-center justify-center gap-2.5 text-sm font-semibold text-[#222222] shadow-xs transition cursor-pointer"
         >
           <span className="font-extrabold text-[#4285F4] text-base">G</span>
           <span>Continue with Google</span>
@@ -291,39 +273,6 @@ export default function LoginPage() {
             Create Account
           </Link>
         </p>
-
-        {/* Quick Demo Login Box */}
-        <div className="mt-5 w-full rounded-2xl bg-[#F5FAEE] border border-[#DCE8CF] p-3.5 space-y-2">
-          <p className="text-[11px] font-bold text-[#28630E] text-center uppercase tracking-wider">
-            Quick Demo Login
-          </p>
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => handleDemoLogin("ravi@example.com", "Veggies@123")}
-              className="py-2 px-2 rounded-xl bg-white border border-[#DCE8CF] text-[11px] font-bold text-[#1B2418] hover:bg-[#EFF8E5] cursor-pointer"
-            >
-              B2C User
-            </button>
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => handleDemoLogin("hotel@spicegarden.in", "Veggies@123")}
-              className="py-2 px-2 rounded-xl bg-white border border-[#DCE8CF] text-[11px] font-bold text-[#E78A2D] hover:bg-amber-50 cursor-pointer"
-            >
-              B2B Hotel
-            </button>
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => handleDemoLogin("admin@theveggies.in", "Admin@Veggies2026")}
-              className="py-2 px-2 rounded-xl bg-white border border-[#DCE8CF] text-[11px] font-bold text-[#793D82] hover:bg-purple-50 cursor-pointer"
-            >
-              Admin
-            </button>
-          </div>
-        </div>
       </div>
 
       <div className="w-full max-w-md mx-auto mt-6 pointer-events-none select-none">

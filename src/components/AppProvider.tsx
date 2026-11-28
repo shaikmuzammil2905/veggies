@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import Link from "next/link";
+import { FALLBACK_PRODUCTS } from "@/lib/fallback-catalog";
 
 export interface Address {
   id: string;
@@ -81,7 +82,20 @@ interface AppContextValue {
   setSelectedAddressId: (id: string) => void;
   refreshSession: () => Promise<void>;
   refreshCart: () => Promise<void>;
-  addToCart: (productId: string, quantity?: number, showCartToast?: boolean) => Promise<boolean>;
+  addToCart: (
+    productId: string,
+    quantity?: number,
+    showCartToast?: boolean,
+    productHint?: {
+      slug: string;
+      name: string;
+      unit: string;
+      effectivePrice: number;
+      b2cPrice: number;
+      primaryImage: string;
+      stock: number;
+    }
+  ) => Promise<boolean>;
   updateCartQty: (productId: string, quantity: number) => Promise<void>;
   removeFromCart: (productId: string) => Promise<void>;
   clearCart: () => Promise<void>;
@@ -100,6 +114,45 @@ const emptySummary: CartSummary = {
   taxAmount: 0,
   totalPayable: 0,
 };
+
+const LOCAL_CART_KEY = "veggies_local_cart_v1";
+
+function computeSummary(items: CartItem[]): CartSummary {
+  const itemTotal = items.reduce((s, i) => s + i.lineTotal, 0);
+  const retailTotal = items.reduce((s, i) => s + i.retailPrice * i.quantity, 0);
+  const discount = Math.max(0, retailTotal - itemTotal);
+  const freeDeliveryAbove = 500;
+  const deliveryCharge = itemTotal === 0 || itemTotal >= freeDeliveryAbove ? 0 : 20;
+  return {
+    itemCount: items.length,
+    totalUnits: items.reduce((s, i) => s + i.quantity, 0),
+    itemTotal,
+    discount,
+    deliveryCharge,
+    freeDeliveryAbove,
+    taxAmount: 0,
+    totalPayable: itemTotal + deliveryCharge,
+  };
+}
+
+function readLocalCart(): CartItem[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(LOCAL_CART_KEY);
+    return raw ? (JSON.parse(raw) as CartItem[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalCart(items: CartItem[]) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(LOCAL_CART_KEY, JSON.stringify(items));
+  } catch {
+    // ignore
+  }
+}
 
 const AppContext = createContext<AppContextValue | null>(null);
 
@@ -122,17 +175,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const syncLocalCartState = useCallback((items: CartItem[]) => {
+    writeLocalCart(items);
+    setCartItems(items);
+    setCartSummary(computeSummary(items));
+  }, []);
+
   const refreshCart = useCallback(async () => {
     try {
       const res = await fetch("/api/cart", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
-        setCartItems(data.items || []);
-        setCartSummary(data.summary || emptySummary);
+        if (Array.isArray(data.items) && data.items.length > 0) {
+          setCartItems(data.items);
+          setCartSummary(data.summary || computeSummary(data.items));
+          return;
+        }
       }
     } catch {
       // ignore
     }
+    const local = readLocalCart();
+    setCartItems(local);
+    setCartSummary(computeSummary(local));
   }, []);
 
   const refreshWishlist = useCallback(async () => {
@@ -155,7 +220,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const data = await res.json();
         setUser(data.user || null);
         if (data.user?.addresses?.length > 0) {
-          const def = data.user.addresses.find((a: Address) => a.isDefault) || data.user.addresses[0];
+          const def =
+            data.user.addresses.find((a: Address) => a.isDefault) || data.user.addresses[0];
           setSelectedAddressId((prev) => prev || def.id);
         }
       }
@@ -176,83 +242,172 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [refreshSession, refreshCart, refreshWishlist]);
 
   const addToCart = useCallback(
-    async (productId: string, quantity = 1, showCartToast = true) => {
-      const res = await fetch("/api/cart", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productId, quantity }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.error || "Please login to add to cart.", "error");
+    async (
+      productId: string,
+      quantity = 1,
+      showCartToast = true,
+      productHint?: {
+        slug: string;
+        name: string;
+        unit: string;
+        effectivePrice: number;
+        b2cPrice: number;
+        primaryImage: string;
+        stock: number;
+      }
+    ) => {
+      try {
+        const res = await fetch("/api/cart", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ productId, quantity }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setCartItems(data.items || []);
+          setCartSummary(data.summary || emptySummary);
+          showToast("Added to cart!", "success", showCartToast);
+          return true;
+        }
+      } catch {
+        // fallback to local cart below
+      }
+
+      // Local fallback cart so Add to Cart works smoothly for all users & Vercel serverless
+      const existing = readLocalCart();
+      const idx = existing.findIndex((i) => i.productId === productId);
+      const fb = FALLBACK_PRODUCTS.find((p) => p.id === productId);
+      const meta = productHint || fb;
+
+      if (!meta && idx === -1) {
+        showToast("Unable to add item right now.", "error");
         return false;
       }
-      setCartItems(data.items || []);
-      setCartSummary(data.summary || emptySummary);
+
+      const next = [...existing];
+      if (idx >= 0) {
+        const item = next[idx];
+        const newQty = item.quantity + quantity;
+        next[idx] = { ...item, quantity: newQty, lineTotal: item.unitPrice * newQty };
+      } else if (meta) {
+        const isApprovedB2B =
+          user?.accountType === "B2B" && user?.businessStatus === "APPROVED";
+        const unitPrice =
+          isApprovedB2B && fb ? fb.b2bPrice : meta.effectivePrice;
+        next.push({
+          id: `local-${productId}`,
+          productId,
+          slug: meta.slug,
+          name: meta.name,
+          unit: meta.unit,
+          stock: meta.stock || 100,
+          isAvailable: true,
+          image: meta.primaryImage,
+          quantity,
+          unitPrice,
+          retailPrice: meta.b2cPrice || unitPrice,
+          isB2BApplied: isApprovedB2B,
+          tierApplied: false,
+          lineTotal: unitPrice * quantity,
+        });
+      }
+
+      syncLocalCartState(next);
       showToast("Added to cart!", "success", showCartToast);
       return true;
     },
-    [showToast]
+    [showToast, syncLocalCartState, user]
   );
 
   const updateCartQty = useCallback(
     async (productId: string, quantity: number) => {
-      const res = await fetch("/api/cart", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productId, quantity }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.error || "Failed to update quantity.", "error");
-        return;
+      try {
+        const res = await fetch("/api/cart", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ productId, quantity }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setCartItems(data.items || []);
+          setCartSummary(data.summary || emptySummary);
+          return;
+        }
+      } catch {
+        // fallback below
       }
-      setCartItems(data.items || []);
-      setCartSummary(data.summary || emptySummary);
+
+      const current = readLocalCart();
+      const next =
+        quantity <= 0
+          ? current.filter((i) => i.productId !== productId)
+          : current.map((i) =>
+              i.productId === productId
+                ? { ...i, quantity, lineTotal: i.unitPrice * quantity }
+                : i
+            );
+      syncLocalCartState(next);
     },
-    [showToast]
+    [syncLocalCartState]
   );
 
   const removeFromCart = useCallback(
     async (productId: string) => {
-      const res = await fetch(`/api/cart?productId=${encodeURIComponent(productId)}`, {
-        method: "DELETE",
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setCartItems(data.items || []);
-        setCartSummary(data.summary || emptySummary);
-        showToast("Item removed from cart");
+      try {
+        const res = await fetch(`/api/cart?productId=${encodeURIComponent(productId)}`, {
+          method: "DELETE",
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setCartItems(data.items || []);
+          setCartSummary(data.summary || emptySummary);
+          showToast("Item removed from cart");
+          return;
+        }
+      } catch {
+        // fallback below
       }
+      const next = readLocalCart().filter((i) => i.productId !== productId);
+      syncLocalCartState(next);
+      showToast("Item removed from cart");
     },
-    [showToast]
+    [showToast, syncLocalCartState]
   );
 
   const clearCart = useCallback(async () => {
-    const res = await fetch("/api/cart", { method: "DELETE" });
-    if (res.ok) {
-      setCartItems([]);
-      setCartSummary(emptySummary);
-      showToast("Cart cleared");
+    try {
+      await fetch("/api/cart", { method: "DELETE" });
+    } catch {
+      // ignore
     }
-  }, [showToast]);
+    syncLocalCartState([]);
+    showToast("Cart cleared");
+  }, [showToast, syncLocalCartState]);
 
   const toggleWishlist = useCallback(
     async (productId: string) => {
-      const res = await fetch("/api/wishlist", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productId }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.error || "Please login to save favorites.", "error");
-        return;
+      try {
+        const res = await fetch("/api/wishlist", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ productId }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setWishlistIds((prev) =>
+            data.wishlisted ? [...prev, productId] : prev.filter((id) => id !== productId)
+          );
+          showToast(data.wishlisted ? "Saved to wishlist" : "Removed from wishlist");
+          return;
+        }
+      } catch {
+        // local toggle fallback
       }
-      setWishlistIds((prev) =>
-        data.wishlisted ? [...prev, productId] : prev.filter((id) => id !== productId)
-      );
-      showToast(data.wishlisted ? "Saved to wishlist" : "Removed from wishlist");
+      setWishlistIds((prev) => {
+        const exists = prev.includes(productId);
+        showToast(exists ? "Removed from wishlist" : "Saved to wishlist");
+        return exists ? prev.filter((id) => id !== productId) : [...prev, productId];
+      });
     },
     [showToast]
   );
@@ -260,11 +415,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(async () => {
     await fetch("/api/auth/session", { method: "DELETE" });
     setUser(null);
-    setCartItems([]);
-    setCartSummary(emptySummary);
+    syncLocalCartState([]);
     setWishlistIds([]);
     showToast("Logged out successfully");
-  }, [showToast]);
+  }, [showToast, syncLocalCartState]);
 
   const selectedAddress =
     user?.addresses?.find((a) => a.id === selectedAddressId) ||

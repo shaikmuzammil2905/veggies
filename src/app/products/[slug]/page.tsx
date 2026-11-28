@@ -99,7 +99,15 @@ export default function ProductDetailPage() {
   };
 
   const handleAdd = async () => {
-    const ok = await addToCart(product.id, quantity, false);
+    const ok = await addToCart(product.id, quantity, false, {
+      slug: product.slug,
+      name: product.name,
+      unit: product.unit,
+      effectivePrice: product.effectivePrice,
+      b2cPrice: product.b2cPrice,
+      primaryImage: product.primaryImage,
+      stock: product.stock,
+    });
     if (ok) setAddedModal(true);
   };
 

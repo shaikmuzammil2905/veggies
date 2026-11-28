@@ -13,8 +13,21 @@ export default function OrderSuccessPage() {
 
   useEffect(() => {
     fetch(`/api/orders/${params.id}`)
-      .then((r) => r.json())
-      .then((d) => setOrder(d.order || null))
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.order) {
+          setOrder(d.order);
+        } else if (typeof window !== "undefined") {
+          const saved = localStorage.getItem(`veggies_order_${params.id}`);
+          if (saved) setOrder(JSON.parse(saved));
+        }
+      })
+      .catch(() => {
+        if (typeof window !== "undefined") {
+          const saved = localStorage.getItem(`veggies_order_${params.id}`);
+          if (saved) setOrder(JSON.parse(saved));
+        }
+      })
       .finally(() => setLoading(false));
   }, [params.id]);
 

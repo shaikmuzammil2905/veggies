@@ -7,6 +7,7 @@ import { AppShell } from "@/components/AppShell";
 import { ProductCard, ProductCardItem } from "@/components/ProductCard";
 import { RevealOnScroll } from "@/components/RevealOnScroll";
 import { useApp } from "@/components/AppProvider";
+import { FALLBACK_CATEGORIES, FALLBACK_PRODUCTS } from "@/lib/fallback-catalog";
 
 interface CategoryItem {
   id: string;
@@ -22,24 +23,18 @@ const HERO_SLIDES = [
     titleBottom: "Delivered Tomorrow.",
     subtitle: "Farm-fresh vegetables for your home, restaurant, hotel and catering needs.",
     image: "/images/hero-bg.png",
-    isFullBg: true,
-    bg: "bg-[#EFF8E5]",
   },
   {
     titleTop: "Wholesale B2B,",
     titleBottom: "Retail B2C Rates.",
     subtitle: "Dedicated bulk pricing for restaurants & hotels with next-day morning delivery.",
-    image: "/images/onboarding-crate.jpg",
-    isFullBg: false,
-    bg: "bg-[radial-gradient(circle_at_top_right,#FFE8CC_0%,#FFF7ED_55%,#FFFFFF_100%)]",
+    image: "/images/hero-bg-2.png",
   },
   {
     titleTop: "Hand-Sorted,",
     titleBottom: "Quality Assured.",
     subtitle: "Hygienic farm produce packed fresh every evening for early morning arrival.",
-    image: "/images/hero-basket.jpg",
-    isFullBg: false,
-    bg: "bg-[radial-gradient(circle_at_top_right,#DDF4BD_0%,#F6FCEB_55%,#FFFFFF_100%)]",
+    image: "/images/hero-bg-3.png",
   },
 ];
 
@@ -54,13 +49,20 @@ const PASTEL_BG = [
 
 export default function HomePage() {
   const { user } = useApp();
-  const [categories, setCategories] = useState<CategoryItem[]>([]);
-  const [featured, setFeatured] = useState<ProductCardItem[]>([]);
-  const [bestSellers, setBestSellers] = useState<ProductCardItem[]>([]);
-  const [specials, setSpecials] = useState<ProductCardItem[]>([]);
-  const [freshArrivals, setFreshArrivals] = useState<ProductCardItem[]>([]);
+  const [categories, setCategories] = useState<CategoryItem[]>(FALLBACK_CATEGORIES);
+  const [featured, setFeatured] = useState<ProductCardItem[]>(
+    FALLBACK_PRODUCTS.filter((p) => p.isFeatured).slice(0, 6)
+  );
+  const [bestSellers, setBestSellers] = useState<ProductCardItem[]>(
+    FALLBACK_PRODUCTS.filter((p) => p.isBestSeller).slice(0, 6)
+  );
+  const [specials, setSpecials] = useState<ProductCardItem[]>(
+    FALLBACK_PRODUCTS.filter((p) => p.isTodaySpecial).slice(0, 4)
+  );
+  const [freshArrivals, setFreshArrivals] = useState<ProductCardItem[]>(
+    FALLBACK_PRODUCTS.filter((p) => p.isFreshArrival).slice(0, 4)
+  );
   const [heroIdx, setHeroIdx] = useState(0);
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -75,19 +77,21 @@ export default function HomePage() {
       fetch("/api/products").then((r) => r.json()),
     ])
       .then(([catRes, prodRes]) => {
-        setCategories(catRes.categories || []);
+        if (catRes.categories?.length) setCategories(catRes.categories);
         const all: (ProductCardItem & {
           isFeatured?: boolean;
           isBestSeller?: boolean;
           isTodaySpecial?: boolean;
           isFreshArrival?: boolean;
         })[] = prodRes.products || [];
-        setFeatured(all.filter((p) => p.isFeatured).slice(0, 6));
-        setBestSellers(all.filter((p) => p.isBestSeller).slice(0, 6));
-        setSpecials(all.filter((p) => p.isTodaySpecial).slice(0, 4));
-        setFreshArrivals(all.filter((p) => p.isFreshArrival).slice(0, 4));
+        if (all.length > 0) {
+          setFeatured(all.filter((p) => p.isFeatured).slice(0, 6));
+          setBestSellers(all.filter((p) => p.isBestSeller).slice(0, 6));
+          setSpecials(all.filter((p) => p.isTodaySpecial).slice(0, 4));
+          setFreshArrivals(all.filter((p) => p.isFreshArrival).slice(0, 4));
+        }
       })
-      .finally(() => setLoading(false));
+      .catch(() => {});
   }, [user]);
 
   const activeHero = HERO_SLIDES[heroIdx];
@@ -114,61 +118,44 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* Bright Dynamic Multi-Image Hero Slider matching image copy 6.png & image copy 17.png */}
-      <section
-        className={`relative rounded-3xl ${activeHero.bg} border border-[#DCE8CF] p-5 md:p-10 shadow-sm overflow-hidden transition-all duration-500`}
-      >
-        {activeHero.isFullBg && (
-          <>
-            <img
-              src={activeHero.image}
-              alt="Fresh Vegetables Hero Banner"
-              className="absolute inset-0 w-full h-full object-cover object-right pointer-events-none select-none"
-            />
-            <div className="absolute inset-0 bg-gradient-to-r from-white/90 via-white/65 to-transparent md:from-white/85 md:via-white/45 md:to-transparent pointer-events-none" />
-          </>
-        )}
+      {/* Bright Dynamic 3-Image Hero Slider (image copy 17, 18, 19) */}
+      <section className="relative rounded-3xl bg-[#EFF8E5] border border-[#DCE8CF] p-5 md:p-10 shadow-sm overflow-hidden">
+        <img
+          key={`img-${heroIdx}`}
+          src={activeHero.image}
+          alt={`${activeHero.titleTop} ${activeHero.titleBottom}`}
+          className="absolute inset-0 w-full h-full object-cover object-right pointer-events-none select-none transition-opacity duration-500"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-white/90 via-white/65 to-transparent md:from-white/85 md:via-white/45 md:to-transparent pointer-events-none" />
 
         <div
           key={heroIdx}
-          className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-6 animate-fade-up min-h-[210px] md:min-h-[250px]"
+          className="relative z-10 flex flex-col justify-center min-h-[210px] md:min-h-[260px] max-w-xl animate-fade-up"
         >
-          <div className="max-w-xl">
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-black leading-[1.1] tracking-tight">
-              <span className="block text-[#1E5C0A]">{activeHero.titleTop}</span>
-              <span className="block text-[#F27A0A]">{activeHero.titleBottom}</span>
-            </h1>
-            <p className="mt-3 text-sm md:text-base text-[#1B2418] font-medium leading-relaxed max-w-md">
-              {activeHero.subtitle}
-            </p>
-            <div className="mt-5 flex flex-wrap items-center gap-3">
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-black leading-[1.1] tracking-tight">
+            <span className="block text-[#1E5C0A]">{activeHero.titleTop}</span>
+            <span className="block text-[#F27A0A]">{activeHero.titleBottom}</span>
+          </h1>
+          <p className="mt-3 text-sm md:text-base text-[#1B2418] font-medium leading-relaxed max-w-md">
+            {activeHero.subtitle}
+          </p>
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <Link
+              href="/categories"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#4B9B18] to-[#2E730D] hover:brightness-105 text-white font-bold text-sm shadow-md transition"
+            >
+              <span>Order Now</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+            {!user && (
               <Link
-                href="/categories"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#4B9B18] to-[#2E730D] hover:brightness-105 text-white font-bold text-sm shadow-md transition"
+                href="/register?type=B2B"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-white/95 border border-[#478D19]/30 text-[#28630E] font-bold text-sm hover:bg-[#EFF8E5] transition"
               >
-                <span>Order Now</span>
-                <ArrowRight className="w-4 h-4" />
+                B2B Bulk Account
               </Link>
-              {!user && (
-                <Link
-                  href="/register?type=B2B"
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-white/95 border border-[#478D19]/30 text-[#28630E] font-bold text-sm hover:bg-[#EFF8E5] transition"
-                >
-                  B2B Bulk Account
-                </Link>
-              )}
-            </div>
+            )}
           </div>
-
-          {!activeHero.isFullBg && (
-            <div className="w-full md:w-[360px] shrink-0">
-              <img
-                src={activeHero.image}
-                alt={`${activeHero.titleTop} ${activeHero.titleBottom}`}
-                className="w-full h-44 md:h-60 object-contain mix-blend-multiply"
-              />
-            </div>
-          )}
         </div>
 
         {/* Slider Controls + Dots */}
@@ -177,7 +164,7 @@ export default function HomePage() {
             type="button"
             aria-label="Previous slide"
             onClick={() => setHeroIdx((i) => (i - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)}
-            className="w-8 h-8 rounded-full bg-white/80 hover:bg-white border border-[#DCE8CF] flex items-center justify-center text-[#28630E] shadow-2xs cursor-pointer"
+            className="w-8 h-8 rounded-full bg-white/85 hover:bg-white border border-[#DCE8CF] flex items-center justify-center text-[#28630E] shadow-2xs cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -200,14 +187,14 @@ export default function HomePage() {
             type="button"
             aria-label="Next slide"
             onClick={() => setHeroIdx((i) => (i + 1) % HERO_SLIDES.length)}
-            className="w-8 h-8 rounded-full bg-white/80 hover:bg-white border border-[#DCE8CF] flex items-center justify-center text-[#28630E] shadow-2xs cursor-pointer"
+            className="w-8 h-8 rounded-full bg-white/85 hover:bg-white border border-[#DCE8CF] flex items-center justify-center text-[#28630E] shadow-2xs cursor-pointer"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
       </section>
 
-      {/* Shop by Category matching image copy 6.png */}
+      {/* Shop by Category — renders instantly */}
       <RevealOnScroll className="mt-7">
         <div className="flex items-center justify-between mb-3.5">
           <h2 className="text-lg md:text-xl font-extrabold text-[#1B2418]">
@@ -255,19 +242,11 @@ export default function HomePage() {
             Browse All <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
-        {loading ? (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4">
-            {[1, 2, 3, 4, 5, 6].map((n) => (
-              <div key={n} className="h-60 rounded-3xl bg-gray-100 animate-pulse" />
-            ))}
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4">
-            {featured.map((p) => (
-              <ProductCard key={p.id} product={p} />
-            ))}
-          </div>
-        )}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4">
+          {featured.map((p) => (
+            <ProductCard key={p.id} product={p} />
+          ))}
+        </div>
       </RevealOnScroll>
 
       {/* Today's Specials */}
@@ -318,12 +297,12 @@ export default function HomePage() {
       )}
 
       {/* Why Choose THE VEGGIES */}
-      <RevealOnScroll className="mt-10 rounded-3xl bg-[#FAFCF7] border border-[#E5EEDB] p-5 md:p-8">
+      <RevealOnScroll className="mt-10 rounded-3xl bg-white/90 border border-[#E5EEDB] p-5 md:p-8 shadow-xs">
         <h2 className="text-lg md:text-xl font-extrabold text-[#1B2418] text-center mb-6">
           Why Choose THE VEGGIES?
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-white border border-[#E5EEDB]">
+          <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-[#FAFCF7] border border-[#E5EEDB]">
             <div className="w-10 h-10 rounded-xl bg-[#EFF8E5] text-[#478D19] flex items-center justify-center shrink-0">
               <CheckCircle2 className="w-5 h-5" />
             </div>
@@ -334,7 +313,7 @@ export default function HomePage() {
               </p>
             </div>
           </div>
-          <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-white border border-[#E5EEDB]">
+          <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-[#FAFCF7] border border-[#E5EEDB]">
             <div className="w-10 h-10 rounded-xl bg-[#EFF8E5] text-[#478D19] flex items-center justify-center shrink-0">
               <Truck className="w-5 h-5" />
             </div>
@@ -345,7 +324,7 @@ export default function HomePage() {
               </p>
             </div>
           </div>
-          <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-white border border-[#E5EEDB]">
+          <div className="flex items-start gap-3.5 p-4 rounded-2xl bg-[#FAFCF7] border border-[#E5EEDB]">
             <div className="w-10 h-10 rounded-xl bg-[#EFF8E5] text-[#478D19] flex items-center justify-center shrink-0">
               <ShieldCheck className="w-5 h-5" />
             </div>
