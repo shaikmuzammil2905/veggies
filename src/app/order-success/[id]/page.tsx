@@ -58,9 +58,9 @@ export default function OrderSuccessPage() {
 
         {/* Heading */}
         <h1 className="success-heading">
-          Order Placed
+          Order Successfully
           <br />
-          Successfully!
+          Placed!
         </h1>
 
         {/* Order ID Pill */}
@@ -70,18 +70,25 @@ export default function OrderSuccessPage() {
 
         {/* Description */}
         <p className="success-message">
-          Your order has been placed and will be confirmed.
+          Thank you for shopping with The Veggies. Your order has been received successfully.
         </p>
 
-        <h2 className="order-date">{order?.deliveryDate || "Next-Day Delivery"}.</h2>
+        {order && (
+          <div className="mt-3 w-full rounded-2xl bg-white/90 border border-[#DCE8CF] px-4 py-2.5 text-xs text-gray-700 flex items-center justify-between">
+            <span>
+              {order.items?.length || 1} item(s) · <strong>₹{order.totalAmount}</strong>
+            </span>
+            <span className="font-bold text-[#1E5C0A]">{order.deliveryDate}</span>
+          </div>
+        )}
 
         <div className="leaf-divider">
           <span /> 🌿 <span />
         </div>
 
         {/* Buttons */}
-        <Link href={`/track/${params.id}`} className="track-btn">
-          <span>Track Order</span>
+        <Link href={`/track/${order?.orderNumber || params.id}`} className="track-btn">
+          <span>Track My Order</span>
           <ArrowRight className="w-5 h-5" />
         </Link>
 

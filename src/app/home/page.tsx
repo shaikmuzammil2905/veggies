@@ -19,24 +19,66 @@ interface CategoryItem {
 
 const HERO_SLIDES = [
   {
+    id: "slide-1",
+    badge: "Farm-to-Kitchen Freshness",
     titleTop: "Fresh Today,",
     titleBottom: "Delivered Tomorrow.",
     subtitle: "Farm-fresh vegetables for your home, restaurant, hotel and catering needs.",
+    ctaLabel: "Order Now",
+    ctaHref: "/categories",
+    secondaryLabel: "B2B Bulk Account",
+    secondaryHref: "/register?type=B2B",
     image: "/images/hero-bg.png",
+    mobileImage: "/images/hero-bg.png",
+    active: true,
+    order: 1,
   },
   {
+    id: "slide-2",
+    badge: "B2B Wholesale & B2C Retail",
     titleTop: "Wholesale B2B,",
     titleBottom: "Retail B2C Rates.",
     subtitle: "Dedicated bulk pricing for restaurants & hotels with next-day morning delivery.",
+    ctaLabel: "Explore Catalogue",
+    ctaHref: "/search",
+    secondaryLabel: "View Categories",
+    secondaryHref: "/categories",
     image: "/images/hero-bg-2.png",
+    mobileImage: "/images/hero-bg-2.png",
+    active: true,
+    order: 2,
   },
   {
+    id: "slide-3",
+    badge: "Triple-Sorted Produce",
     titleTop: "Hand-Sorted,",
     titleBottom: "Quality Assured.",
     subtitle: "Hygienic farm produce packed fresh every evening for early morning arrival.",
+    ctaLabel: "Shop Leafy Greens",
+    ctaHref: "/categories/leafy-vegetables",
+    secondaryLabel: "Track Order",
+    secondaryHref: "/orders",
     image: "/images/hero-bg-3.png",
+    mobileImage: "/images/hero-bg-3.png",
+    active: true,
+    order: 3,
   },
-];
+  {
+    id: "slide-4",
+    badge: "Next-Day Morning Slots",
+    titleTop: "Direct From Farms,",
+    titleBottom: "Zero Middlemen.",
+    subtitle: "Crisp, chemical-safe vegetables delivered to your doorstep or kitchen dock.",
+    ctaLabel: "Browse Specials",
+    ctaHref: "/categories/exotic-vegetables",
+    secondaryLabel: "My Account",
+    secondaryHref: "/account",
+    image: "/images/splash-bottom.png",
+    mobileImage: "/images/splash-bottom.png",
+    active: true,
+    order: 4,
+  },
+].filter((s) => s.active).sort((a, b) => a.order - b.order);
 
 const PASTEL_BG = [
   "bg-[#FAFDF4]",
@@ -63,6 +105,7 @@ export default function HomePage() {
     FALLBACK_PRODUCTS.filter((p) => p.isFreshArrival).slice(0, 4)
   );
   const [heroIdx, setHeroIdx] = useState(0);
+  const [touchStartX, setTouchStartX] = useState<number | null>(null);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -118,43 +161,62 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* Bright Dynamic 3-Image Hero Slider (image copy 17, 18, 19) */}
-      <section className="relative rounded-3xl bg-[#EFF8E5] border border-[#DCE8CF] p-5 md:p-10 shadow-sm overflow-hidden">
+      {/* Bright Dynamic 4-Banner Hero Slider with Subtle Readability Patch & Mobile Swipe */}
+      <section
+        onTouchStart={(e) => setTouchStartX(e.touches[0].clientX)}
+        onTouchEnd={(e) => {
+          if (touchStartX === null) return;
+          const diff = touchStartX - e.changedTouches[0].clientX;
+          if (diff > 45) setHeroIdx((i) => (i + 1) % HERO_SLIDES.length);
+          if (diff < -45) setHeroIdx((i) => (i - 1 + HERO_SLIDES.length) % HERO_SLIDES.length);
+          setTouchStartX(null);
+        }}
+        className="relative rounded-3xl bg-[#EFF8E5] border border-[#DCE8CF] p-4 sm:p-6 md:p-10 shadow-sm overflow-hidden"
+      >
         <img
           key={`img-${heroIdx}`}
           src={activeHero.image}
           alt={`${activeHero.titleTop} ${activeHero.titleBottom}`}
+          onError={(e) => {
+            e.currentTarget.src = "/images/hero-bg.png";
+          }}
           className="absolute inset-0 w-full h-full object-cover object-right pointer-events-none select-none transition-opacity duration-500"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-white/90 via-white/65 to-transparent md:from-white/85 md:via-white/45 md:to-transparent pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-r from-white/75 via-white/35 to-transparent pointer-events-none" />
 
         <div
           key={heroIdx}
-          className="relative z-10 flex flex-col justify-center min-h-[210px] md:min-h-[260px] max-w-xl animate-fade-up"
+          className="relative z-10 flex flex-col justify-center min-h-[220px] md:min-h-[270px] max-w-xl animate-fade-up"
         >
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-black leading-[1.1] tracking-tight">
-            <span className="block text-[#1E5C0A]">{activeHero.titleTop}</span>
-            <span className="block text-[#F27A0A]">{activeHero.titleBottom}</span>
-          </h1>
-          <p className="mt-3 text-sm md:text-base text-[#1B2418] font-medium leading-relaxed max-w-md">
-            {activeHero.subtitle}
-          </p>
-          <div className="mt-5 flex flex-wrap items-center gap-3">
-            <Link
-              href="/categories"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-[#4B9B18] to-[#2E730D] hover:brightness-105 text-white font-bold text-sm shadow-md transition"
-            >
-              <span>Order Now</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-            {!user && (
+          {/* Intentional Subtle Translucent Readability Patch */}
+          <div className="rounded-3xl bg-white/78 backdrop-blur-md border border-white/80 p-5 md:p-7 shadow-sm">
+            <span className="inline-block px-3 py-1 rounded-full bg-[#EFF8E5] text-[#28630E] text-[11px] font-extrabold uppercase tracking-wider mb-2.5">
+              {activeHero.badge}
+            </span>
+            <h1 className="text-2xl sm:text-4xl md:text-5xl font-black leading-[1.1] tracking-tight">
+              <span className="block text-[#1E5C0A]">{activeHero.titleTop}</span>
+              <span className="block text-[#F27A0A]">{activeHero.titleBottom}</span>
+            </h1>
+            <p className="mt-2.5 text-xs sm:text-sm md:text-base text-[#1B2418] font-medium leading-relaxed max-w-md">
+              {activeHero.subtitle}
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-2.5">
               <Link
-                href="/register?type=B2B"
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-white/95 border border-[#478D19]/30 text-[#28630E] font-bold text-sm hover:bg-[#EFF8E5] transition"
+                href={activeHero.ctaHref}
+                className="inline-flex items-center gap-2 px-5 sm:px-6 py-2.5 sm:py-3 rounded-full bg-gradient-to-r from-[#4B9B18] to-[#2E730D] hover:brightness-105 text-white font-bold text-xs sm:text-sm shadow-md transition"
               >
-                B2B Bulk Account
+                <span>{activeHero.ctaLabel}</span>
+                <ArrowRight className="w-4 h-4" />
               </Link>
-            )}
+              {!user && (
+                <Link
+                  href={activeHero.secondaryHref}
+                  className="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-full bg-white border border-[#478D19]/35 text-[#28630E] font-bold text-xs sm:text-sm hover:bg-[#EFF8E5] transition"
+                >
+                  {activeHero.secondaryLabel}
+                </Link>
+              )}
+            </div>
           </div>
         </div>
 

@@ -412,6 +412,43 @@ export default function CheckoutPage() {
           </div>
         </section>
 
+        {/* Section 4: Order Summary before Place Order */}
+        <section className="bg-white rounded-3xl border border-[#DCE8CF] p-4 md:p-5 space-y-3 shadow-xs">
+          <div className="flex items-center justify-between">
+            <h2 className="font-extrabold text-base text-[#1B2418]">Order Summary</h2>
+            <span className="text-xs font-semibold text-gray-500">
+              {user ? `${user.name} · +91 ${user.mobile}` : "Guest Checkout"}
+            </span>
+          </div>
+          <div className="divide-y divide-[#E5EEDB] text-xs md:text-sm">
+            {cartItems.map((item) => (
+              <div key={item.id} className="py-2 flex items-center justify-between gap-2">
+                <span className="text-gray-700 font-medium">
+                  {item.name} × {item.quantity} {item.unit}{" "}
+                  <span className="text-gray-400">(₹{item.unitPrice}/{item.unit})</span>
+                </span>
+                <span className="font-bold text-[#1B2418]">₹{item.lineTotal}</span>
+              </div>
+            ))}
+          </div>
+          <div className="pt-2.5 border-t border-[#E5EEDB] space-y-1.5 text-sm">
+            <div className="flex justify-between text-gray-600">
+              <span>Subtotal</span>
+              <span className="font-semibold text-[#1B2418]">₹{cartSummary.itemTotal}</span>
+            </div>
+            <div className="flex justify-between text-gray-600">
+              <span>Delivery Charges</span>
+              <span className="font-semibold text-[#478D19]">
+                {deliveryCharge === 0 ? "FREE" : `₹${deliveryCharge}`}
+              </span>
+            </div>
+            <div className="rounded-2xl bg-[#FFF6E9] px-3.5 py-2.5 flex justify-between text-base font-black text-[#1B2418]">
+              <span>Total Payable</span>
+              <span>₹{totalPayable}</span>
+            </div>
+          </div>
+        </section>
+
         {/* Place Order Pill CTA */}
         <button
           type="button"

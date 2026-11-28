@@ -162,7 +162,9 @@ export default function AdminPage() {
     b2bPrice: "",
     stock: "100",
     description: "",
-    imageUrl: "/images/products/tomato.svg",
+    imageUrl: "/images/products/tomato.jpg",
+    imageUrl2: "",
+    imageUrl3: "",
     isFeatured: true,
     isAvailable: true,
   });
@@ -280,6 +282,9 @@ export default function AdminPage() {
 
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
+    const images = [prodForm.imageUrl, prodForm.imageUrl2, prodForm.imageUrl3]
+      .map((u) => u.trim())
+      .filter(Boolean);
     const method = editingProduct ? "PATCH" : "POST";
     const res = await fetch("/api/admin/products", {
       method,
@@ -287,6 +292,7 @@ export default function AdminPage() {
       body: JSON.stringify({
         ...(editingProduct ? { id: editingProduct.id } : {}),
         ...prodForm,
+        images,
       }),
     });
     if (res.ok) {
@@ -300,7 +306,9 @@ export default function AdminPage() {
         b2bPrice: "",
         stock: "100",
         description: "",
-        imageUrl: "/images/products/tomato.svg",
+        imageUrl: "/images/products/tomato.jpg",
+        imageUrl2: "",
+        imageUrl3: "",
         isFeatured: true,
         isAvailable: true,
       });
@@ -649,20 +657,32 @@ export default function AdminPage() {
                   className="px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm"
                 />
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <input
-                  placeholder="Image URL (e.g. /images/products/tomato.svg)"
+                  placeholder="Image 1 (Primary URL)"
                   value={prodForm.imageUrl}
                   onChange={(e) => setProdForm({ ...prodForm, imageUrl: e.target.value })}
                   className="px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm"
                 />
                 <input
-                  placeholder="Description"
-                  value={prodForm.description}
-                  onChange={(e) => setProdForm({ ...prodForm, description: e.target.value })}
+                  placeholder="Image 2 URL (Optional)"
+                  value={prodForm.imageUrl2}
+                  onChange={(e) => setProdForm({ ...prodForm, imageUrl2: e.target.value })}
+                  className="px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm"
+                />
+                <input
+                  placeholder="Image 3 URL (Optional)"
+                  value={prodForm.imageUrl3}
+                  onChange={(e) => setProdForm({ ...prodForm, imageUrl3: e.target.value })}
                   className="px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm"
                 />
               </div>
+              <input
+                placeholder="Product Description"
+                value={prodForm.description}
+                onChange={(e) => setProdForm({ ...prodForm, description: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm"
+              />
               <div className="flex items-center gap-4 text-xs font-semibold">
                 <label className="flex items-center gap-1.5">
                   <input
@@ -726,7 +746,9 @@ export default function AdminPage() {
                               b2bPrice: String(p.b2bPrice),
                               stock: String(p.stock),
                               description: p.description,
-                              imageUrl: p.images[0]?.url || "/images/products/tomato.svg",
+                              imageUrl: p.images[0]?.url || "/images/products/tomato.jpg",
+                              imageUrl2: p.images[1]?.url || "",
+                              imageUrl3: p.images[2]?.url || "",
                               isFeatured: p.isFeatured,
                               isAvailable: p.isAvailable,
                             });
@@ -832,8 +854,9 @@ export default function AdminPage() {
                 className="px-3.5 py-2 rounded-xl border border-[#DCE8CF] bg-white text-sm"
               >
                 <option value="ALL">All Statuses</option>
-                <option value="PLACED">Placed</option>
+                <option value="PLACED">Order Placed</option>
                 <option value="CONFIRMED">Confirmed</option>
+                <option value="PROCESSING">Processing</option>
                 <option value="PACKED">Packed</option>
                 <option value="OUT_FOR_DELIVERY">Out for Delivery</option>
                 <option value="DELIVERED">Delivered</option>
@@ -856,8 +879,9 @@ export default function AdminPage() {
                     }
                     className="px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm"
                   >
-                    <option value="PLACED">Placed</option>
+                    <option value="PLACED">Order Placed</option>
                     <option value="CONFIRMED">Confirmed</option>
+                    <option value="PROCESSING">Processing</option>
                     <option value="PACKED">Packed</option>
                     <option value="OUT_FOR_DELIVERY">Out for Delivery</option>
                     <option value="DELIVERED">Delivered</option>

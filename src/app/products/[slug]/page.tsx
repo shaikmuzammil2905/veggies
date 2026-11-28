@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import {
   CheckCircle2,
   ChevronLeft,
+  ChevronRight,
   Heart,
   Leaf,
   Minus,
@@ -14,6 +15,7 @@ import {
   ShieldCheck,
   ShoppingCart,
   X,
+  ZoomIn,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useApp } from "@/components/AppProvider";
@@ -45,6 +47,8 @@ export default function ProductDetailPage() {
   const [product, setProduct] = useState<ProductDetail | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
+  const [touchStartX, setTouchStartX] = useState<number | null>(null);
+  const [zoomOpen, setZoomOpen] = useState(false);
   const [addedModal, setAddedModal] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -82,7 +86,10 @@ export default function ProductDetailPage() {
 
   const isWishlisted = wishlistIds.includes(product.id);
   const images =
-    product.images.length > 0 ? product.images : [{ id: "0", url: product.primaryImage }];
+    product.images && product.images.length > 0
+      ? product.images
+      : [{ id: "0", url: product.primaryImage }];
+  const currentImgUrl = images[activeImageIdx]?.url || product.primaryImage;
   const outOfStock = !product.isAvailable || product.stock <= 0;
 
   const handleShare = async () => {
@@ -145,33 +152,96 @@ export default function ProductDetailPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-white rounded-3xl border border-[#E5EEDB] p-4 md:p-8 shadow-xs">
-          {/* Image Gallery */}
+          {/* Interactive Multi-Image Gallery with Swipe & Zoom */}
           <div className="flex flex-col items-center">
-            <div className="w-full aspect-square max-h-80 rounded-2xl bg-[#FAFCF7] flex items-center justify-center p-4 overflow-hidden">
+            <div
+              onTouchStart={(e) => setTouchStartX(e.touches[0].clientX)}
+              onTouchEnd={(e) => {
+                if (touchStartX === null || images.length <= 1) return;
+                const diff = touchStartX - e.changedTouches[0].clientX;
+                if (diff > 40) setActiveImageIdx((i) => (i + 1) % images.length);
+                if (diff < -40) setActiveImageIdx((i) => (i - 1 + images.length) % images.length);
+                setTouchStartX(null);
+              }}
+              className="relative w-full aspect-square max-h-80 rounded-2xl bg-[#FAFCF7] border border-[#E5EEDB]/60 flex items-center justify-center p-4 overflow-hidden group"
+            >
               <img
-                src={images[activeImageIdx]?.url || product.primaryImage}
+                key={currentImgUrl}
+                src={currentImgUrl}
                 alt={product.name}
-                className="w-full h-full object-contain"
+                onError={(e) => {
+                  e.currentTarget.src = "/images/products/tomato.jpg";
+                }}
+                onClick={() => setZoomOpen(true)}
+                className="w-full h-full object-contain mix-blend-multiply cursor-zoom-in transition-transform duration-300 group-hover:scale-105"
               />
+              <button
+                type="button"
+                aria-label="Zoom image"
+                onClick={() => setZoomOpen(true)}
+                className="absolute bottom-3 right-3 w-8 h-8 rounded-full bg-white/90 border border-[#DCE8CF] flex items-center justify-center text-[#28630E] shadow-xs cursor-pointer"
+              >
+                <ZoomIn className="w-4 h-4" />
+              </button>
+
+              {images.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Previous image"
+                    onClick={() =>
+                      setActiveImageIdx((i) => (i - 1 + images.length) % images.length)
+                    }
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 border border-[#DCE8CF] flex items-center justify-center text-[#28630E] shadow-xs cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next image"
+                    onClick={() => setActiveImageIdx((i) => (i + 1) % images.length)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 border border-[#DCE8CF] flex items-center justify-center text-[#28630E] shadow-xs cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </>
+              )}
             </div>
-            <div className="flex items-center gap-2 mt-3">
-              {images.map((img, i) => (
-                <button
-                  key={img.id}
-                  type="button"
-                  onClick={() => setActiveImageIdx(i)}
-                  className={`h-2 rounded-full transition-all ${
-                    i === activeImageIdx ? "w-6 bg-[#478D19]" : "w-2 bg-gray-300"
-                  }`}
-                />
-              ))}
-            </div>
+
+            {/* Thumbnail Strip (activates automatically when multiple images exist) */}
+            {images.length > 1 && (
+              <div className="flex items-center justify-center gap-2.5 mt-3.5 flex-wrap">
+                {images.map((img, i) => (
+                  <button
+                    key={img.id || i}
+                    type="button"
+                    onClick={() => setActiveImageIdx(i)}
+                    className={`w-16 h-16 rounded-xl p-1.5 border-2 bg-[#FAFCF7] transition cursor-pointer overflow-hidden ${
+                      i === activeImageIdx
+                        ? "border-[#478D19] ring-2 ring-[#EFF8E5]"
+                        : "border-gray-200 hover:border-[#478D19]/40"
+                    }`}
+                  >
+                    <img
+                      src={img.url}
+                      alt={`${product.name} view ${i + 1}`}
+                      className="w-full h-full object-contain mix-blend-multiply"
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
-          {/* Product Info matching image copy 9.png */}
+          {/* Product Info */}
           <div className="flex flex-col justify-between space-y-5">
             <div>
-              <h1 className="text-2xl md:text-3xl font-black text-[#1B2418]">{product.name}</h1>
+              <span className="text-xs font-bold uppercase tracking-wider text-[#478D19]">
+                {product.category.name}
+              </span>
+              <h1 className="mt-1 text-2xl md:text-3xl font-black text-[#1B2418]">
+                {product.name}
+              </h1>
 
               {/* Side-by-side Individual & Business Price */}
               <div className="mt-4 grid grid-cols-2 gap-3">
@@ -268,6 +338,30 @@ export default function ProductDetailPage() {
           </div>
         </div>
       </div>
+
+      {/* Image Zoom Lightbox */}
+      {zoomOpen && (
+        <div
+          onClick={() => setZoomOpen(false)}
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 cursor-zoom-out"
+        >
+          <div className="relative bg-white rounded-3xl max-w-xl w-full p-4 animate-modal-up">
+            <button
+              type="button"
+              aria-label="Close zoom"
+              onClick={() => setZoomOpen(false)}
+              className="absolute top-3 right-3 p-2 rounded-full bg-gray-100 hover:bg-gray-200 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <img
+              src={currentImgUrl}
+              alt={product.name}
+              className="w-full max-h-[70vh] object-contain"
+            />
+          </div>
+        </div>
+      )}
 
       {/* Added to Cart Popup */}
       {addedModal && (

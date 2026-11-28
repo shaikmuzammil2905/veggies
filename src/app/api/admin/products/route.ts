@@ -102,7 +102,18 @@ export async function PATCH(req: NextRequest) {
       include: { category: true, images: true, bulkTiers: true },
     });
 
-    if (body.imageUrl) {
+    if (Array.isArray(body.images) && body.images.length > 0) {
+      await prisma.productImage.deleteMany({ where: { productId: id } });
+      await prisma.productImage.createMany({
+        data: (body.images as string[])
+          .filter((u) => Boolean(u && u.trim()))
+          .map((url, idx) => ({
+            productId: id,
+            url: url.trim(),
+            displayOrder: idx,
+          })),
+      });
+    } else if (body.imageUrl) {
       await prisma.productImage.deleteMany({ where: { productId: id } });
       await prisma.productImage.create({
         data: { productId: id, url: String(body.imageUrl), displayOrder: 0 },

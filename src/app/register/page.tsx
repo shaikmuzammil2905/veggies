@@ -3,7 +3,7 @@
 import React, { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CheckCircle2, Store, User } from "lucide-react";
+import { CheckCircle2, Eye, EyeOff, Store, User } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 
 function RegisterFormContent() {
@@ -14,12 +14,16 @@ function RegisterFormContent() {
   const initialType = params.get("type") === "B2B" ? "B2B" : "B2C";
   const [step, setStep] = useState<1 | 2>(params.get("type") ? 2 : 1);
   const [accountType, setAccountType] = useState<"B2C" | "B2B">(initialType);
+  const [regMethod, setRegMethod] = useState<"MOBILE" | "EMAIL">("MOBILE");
+  const [showPassword, setShowPassword] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(true);
 
   const [form, setForm] = useState({
     fullName: "",
     mobile: params.get("mobile") || "",
     email: "",
     password: "",
+    confirmPassword: "",
     businessName: "",
     businessType: "Restaurant",
     contactPerson: "",
@@ -35,10 +39,37 @@ function RegisterFormContent() {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [successMsg, setSuccessMsg] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+
+    if (!/^[6-9]\d{9}$/.test(form.mobile.trim())) {
+      setError("Please enter a valid 10-digit Indian mobile number.");
+      return;
+    }
+    if (regMethod === "EMAIL" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+    if (form.password.length < 6) {
+      setError("Password must be at least 6 characters long.");
+      return;
+    }
+    if (form.password !== form.confirmPassword) {
+      setError("Passwords do not match. Please re-enter carefully.");
+      return;
+    }
+    if (!acceptedTerms) {
+      setError("Please accept the Terms & Privacy Policy to continue.");
+      return;
+    }
+
     setLoading(true);
     try {
       const res = await fetch("/api/auth/register", {
@@ -49,7 +80,7 @@ function RegisterFormContent() {
           fullName: form.fullName || form.contactPerson || form.businessName,
           mobile: form.mobile,
           email: form.email || undefined,
-          password: form.password || undefined,
+          password: form.password,
           businessName: form.businessName,
           businessType: form.businessType,
           contactPerson: form.contactPerson,
@@ -67,25 +98,28 @@ function RegisterFormContent() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Registration failed");
+        setError(data.error || "Registration failed. Please check your details.");
       } else {
         await refreshSession();
         await refreshCart();
-        showToast(
+        const msg =
           accountType === "B2B"
-            ? "Business account created! Pending admin approval for B2B rates."
-            : "Account created! Welcome to THE VEGGIES."
-        );
-        router.push("/home");
+            ? "Business account created! Welcome to THE VEGGIES."
+            : "Account created successfully! Welcome to THE VEGGIES.";
+        setSuccessMsg(msg);
+        showToast(msg);
+        setTimeout(() => router.push("/home"), 700);
       }
+    } catch {
+      setError("Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-white flex flex-col justify-between items-center px-5 py-8">
-      <div className="w-full max-w-md mx-auto flex flex-col items-center animate-fade-up">
+    <div className="min-h-screen flex flex-col justify-between items-center px-5 py-8">
+      <div className="w-full max-w-md mx-auto flex flex-col items-center animate-fade-up bg-white/90 backdrop-blur-sm rounded-3xl p-6 shadow-sm border border-[#E5EEDB]">
         <Link href="/home" className="flex flex-col items-center">
           <img src="/images/logo.png" alt="THE VEGGIES" className="w-28 h-28 object-contain" />
           <span className="mt-1 font-black text-2xl tracking-tight">
@@ -99,8 +133,8 @@ function RegisterFormContent() {
           </span>
         </Link>
 
-        <h1 className="mt-5 text-3xl font-extrabold text-[#1B2418]">Create Account</h1>
-        <p className="text-base text-gray-600 mt-1">
+        <h1 className="mt-4 text-2xl sm:text-3xl font-extrabold text-[#1B2418]">Create Account</h1>
+        <p className="text-sm sm:text-base text-gray-600 mt-1">
           {step === 1
             ? "Choose your account type"
             : accountType === "B2B"
@@ -178,10 +212,37 @@ function RegisterFormContent() {
             </p>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="mt-5 w-full space-y-3.5">
+          <form onSubmit={handleSubmit} className="mt-4 w-full space-y-3.5">
+            {/* Mobile | Email Registration Toggle */}
+            <div className="w-full bg-[#F2F4F0] p-1 rounded-full grid grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setRegMethod("MOBILE")}
+                className={`py-2 rounded-full text-xs font-bold transition cursor-pointer ${
+                  regMethod === "MOBILE" ? "bg-[#3D8B16] text-white shadow-xs" : "text-[#222222]"
+                }`}
+              >
+                Mobile Signup
+              </button>
+              <button
+                type="button"
+                onClick={() => setRegMethod("EMAIL")}
+                className={`py-2 rounded-full text-xs font-bold transition cursor-pointer ${
+                  regMethod === "EMAIL" ? "bg-[#3D8B16] text-white shadow-xs" : "text-[#222222]"
+                }`}
+              >
+                Email Signup
+              </button>
+            </div>
+
             {error && (
               <div className="px-4 py-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
                 {error}
+              </div>
+            )}
+            {successMsg && (
+              <div className="px-4 py-2.5 rounded-xl bg-green-50 border border-green-200 text-green-800 text-xs font-medium">
+                {successMsg}
               </div>
             )}
 
@@ -195,7 +256,7 @@ function RegisterFormContent() {
                       value={form.businessName}
                       onChange={(e) => setForm({ ...form, businessName: e.target.value })}
                       placeholder="Spice Garden Restaurant"
-                      className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-[#DCE8CF] bg-[#FAFCF7] text-sm"
+                      className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-[#DCE8CF] bg-white text-sm"
                     />
                   </div>
                   <div>
@@ -203,7 +264,7 @@ function RegisterFormContent() {
                     <select
                       value={form.businessType}
                       onChange={(e) => setForm({ ...form, businessType: e.target.value })}
-                      className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-[#DCE8CF] bg-[#FAFCF7] text-sm"
+                      className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-[#DCE8CF] bg-white text-sm"
                     >
                       <option value="Restaurant">Restaurant</option>
                       <option value="Hotel">Hotel</option>
@@ -222,16 +283,18 @@ function RegisterFormContent() {
                       value={form.contactPerson}
                       onChange={(e) => setForm({ ...form, contactPerson: e.target.value })}
                       placeholder="Full name"
-                      className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-[#DCE8CF] bg-[#FAFCF7] text-sm"
+                      className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-[#DCE8CF] bg-white text-sm"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-gray-600">GST Number (Optional)</label>
+                    <label className="text-xs font-semibold text-gray-600">
+                      GST Number (Optional)
+                    </label>
                     <input
                       value={form.gstNumber}
                       onChange={(e) => setForm({ ...form, gstNumber: e.target.value })}
                       placeholder="36AABCS1429B1Z5"
-                      className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-[#DCE8CF] bg-[#FAFCF7] text-sm uppercase"
+                      className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-[#DCE8CF] bg-white text-sm uppercase"
                     />
                   </div>
                 </div>
@@ -243,7 +306,7 @@ function RegisterFormContent() {
                     value={form.businessAddress}
                     onChange={(e) => setForm({ ...form, businessAddress: e.target.value })}
                     placeholder="Plot / Building, Road, City"
-                    className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-[#DCE8CF] bg-[#FAFCF7] text-sm"
+                    className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-[#DCE8CF] bg-white text-sm"
                   />
                 </div>
               </>
@@ -255,7 +318,7 @@ function RegisterFormContent() {
                   value={form.fullName}
                   onChange={(e) => setForm({ ...form, fullName: e.target.value })}
                   placeholder="Ravi Kumar"
-                  className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-[#DCE8CF] bg-[#FAFCF7] text-sm"
+                  className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-[#DCE8CF] bg-white text-sm"
                 />
               </div>
             )}
@@ -270,32 +333,59 @@ function RegisterFormContent() {
                   value={form.mobile}
                   onChange={(e) => setForm({ ...form, mobile: e.target.value.replace(/\D/g, "") })}
                   placeholder="10-digit mobile"
-                  className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-[#DCE8CF] bg-[#FAFCF7] text-sm"
+                  className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-[#DCE8CF] bg-white text-sm"
                 />
               </div>
               <div>
-                <label className="text-xs font-semibold text-gray-600">Email</label>
+                <label className="text-xs font-semibold text-gray-600">
+                  Email {regMethod === "EMAIL" ? "*" : "(Optional)"}
+                </label>
                 <input
                   type="email"
+                  required={regMethod === "EMAIL"}
                   value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
                   placeholder="you@example.com"
-                  className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-[#DCE8CF] bg-[#FAFCF7] text-sm"
+                  className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-[#DCE8CF] bg-white text-sm"
                 />
               </div>
             </div>
 
-            <div>
-              <label className="text-xs font-semibold text-gray-600">Password *</label>
-              <input
-                required
-                type="password"
-                minLength={6}
-                value={form.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
-                placeholder="Minimum 6 characters"
-                className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-[#DCE8CF] bg-[#FAFCF7] text-sm"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-semibold text-gray-600">Password *</label>
+                <div className="mt-1 flex items-center border border-[#DCE8CF] rounded-xl bg-white px-3">
+                  <input
+                    required
+                    type={showPassword ? "text" : "password"}
+                    minLength={6}
+                    value={form.password}
+                    onChange={(e) => setForm({ ...form, password: e.target.value })}
+                    placeholder="Min 6 chars"
+                    className="w-full py-2.5 bg-transparent text-sm focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Toggle password visibility"
+                    onClick={() => setShowPassword((s) => !s)}
+                    className="text-gray-500 p-1 cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-gray-600">Confirm Password *</label>
+                <input
+                  required
+                  type={showPassword ? "text" : "password"}
+                  minLength={6}
+                  value={form.confirmPassword}
+                  onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
+                  placeholder="Re-enter password"
+                  className="mt-1 w-full px-3.5 py-2.5 rounded-xl border border-[#DCE8CF] bg-white text-sm"
+                />
+              </div>
             </div>
 
             <div className="pt-2 border-t border-[#E5EEDB]">
@@ -306,31 +396,41 @@ function RegisterFormContent() {
                   value={form.houseNo}
                   onChange={(e) => setForm({ ...form, houseNo: e.target.value })}
                   placeholder="House / Flat No *"
-                  className="px-3 py-2 rounded-xl border border-[#DCE8CF] bg-[#FAFCF7] text-sm"
+                  className="px-3 py-2 rounded-xl border border-[#DCE8CF] bg-white text-sm"
                 />
                 <input
                   required
                   value={form.street}
                   onChange={(e) => setForm({ ...form, street: e.target.value })}
                   placeholder="Street / Building *"
-                  className="px-3 py-2 rounded-xl border border-[#DCE8CF] bg-[#FAFCF7] text-sm"
+                  className="px-3 py-2 rounded-xl border border-[#DCE8CF] bg-white text-sm"
                 />
                 <input
                   required
                   value={form.area}
                   onChange={(e) => setForm({ ...form, area: e.target.value })}
                   placeholder="Area (e.g. Miyapur) *"
-                  className="px-3 py-2 rounded-xl border border-[#DCE8CF] bg-[#FAFCF7] text-sm"
+                  className="px-3 py-2 rounded-xl border border-[#DCE8CF] bg-white text-sm"
                 />
                 <input
                   required
                   value={form.pincode}
                   onChange={(e) => setForm({ ...form, pincode: e.target.value })}
                   placeholder="PIN Code *"
-                  className="px-3 py-2 rounded-xl border border-[#DCE8CF] bg-[#FAFCF7] text-sm"
+                  className="px-3 py-2 rounded-xl border border-[#DCE8CF] bg-white text-sm"
                 />
               </div>
             </div>
+
+            <label className="flex items-center gap-2 text-xs text-gray-600 cursor-pointer pt-1">
+              <input
+                type="checkbox"
+                checked={acceptedTerms}
+                onChange={(e) => setAcceptedTerms(e.target.checked)}
+                className="accent-[#478D19] w-4 h-4"
+              />
+              <span>I agree to THE VEGGIES Terms of Service &amp; Privacy Policy.</span>
+            </label>
 
             <div className="flex gap-3 pt-2">
               <button
@@ -345,7 +445,7 @@ function RegisterFormContent() {
                 disabled={loading}
                 className="flex-1 py-3 rounded-full bg-gradient-to-r from-[#4B9B18] to-[#2E730D] text-white font-bold text-sm shadow-md transition disabled:opacity-60 cursor-pointer"
               >
-                {loading ? "Creating Account..." : "Create Account"}
+                {loading ? "Please wait..." : "Create Account"}
               </button>
             </div>
           </form>

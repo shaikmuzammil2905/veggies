@@ -21,8 +21,9 @@ interface OrderTrackData extends InvoiceOrderData {
 }
 
 const STAGES = [
-  { key: "PLACED", label: "Placed", icon: Check },
+  { key: "PLACED", label: "Order Placed", icon: Check },
   { key: "CONFIRMED", label: "Confirmed", icon: Check },
+  { key: "PROCESSING", label: "Processing", icon: Package },
   { key: "PACKED", label: "Packed", icon: Package },
   { key: "OUT_FOR_DELIVERY", label: "Out for Delivery", icon: Truck },
   { key: "DELIVERED", label: "Delivered", icon: Check },
@@ -85,18 +86,43 @@ export default function TrackOrderPage() {
         ) : (
           <div className="space-y-4">
             {/* Order ID Bar matching image copy 26.png */}
-            <div className="rounded-3xl bg-white border border-[#DCE8CF] px-5 py-3.5 flex items-center justify-between gap-3 shadow-xs">
-              <p className="text-sm md:text-base font-extrabold text-[#1B2418]">
-                Order ID: <span className="text-[#1E5C0A]">{order.orderNumber}</span>
-              </p>
-              <button
-                type="button"
-                onClick={() => downloadOrderInvoicePdf(order)}
-                className="px-4 py-1.5 rounded-full bg-white border border-[#478D19] text-xs font-bold text-[#1E5C0A] hover:bg-[#EFF8E5] flex items-center gap-1.5 cursor-pointer"
-              >
-                <FileText className="w-3.5 h-3.5" />
-                <span>View Details</span>
-              </button>
+            <div className="rounded-3xl bg-white border border-[#DCE8CF] px-5 py-4 space-y-3 shadow-xs">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm md:text-base font-extrabold text-[#1B2418]">
+                    Order ID: <span className="text-[#1E5C0A]">{order.orderNumber}</span>
+                  </p>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Placed on{" "}
+                    {new Date(order.createdAt).toLocaleDateString("en-IN", {
+                      day: "2-digit",
+                      month: "short",
+                      year: "numeric",
+                    })}{" "}
+                    · Total: <strong>₹{order.totalAmount}</strong>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => downloadOrderInvoicePdf(order)}
+                  className="px-4 py-1.5 rounded-full bg-white border border-[#478D19] text-xs font-bold text-[#1E5C0A] hover:bg-[#EFF8E5] flex items-center gap-1.5 cursor-pointer"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>View Details</span>
+                </button>
+              </div>
+              {order.items && order.items.length > 0 && (
+                <div className="pt-2.5 border-t border-[#E5EEDB] flex flex-wrap gap-2">
+                  {order.items.map((item, i) => (
+                    <span
+                      key={i}
+                      className="text-xs px-2.5 py-1 rounded-full bg-[#F5FAEE] border border-[#DCE8CF] text-[#1B2418] font-medium"
+                    >
+                      {item.productName} × {item.quantity} {item.unit}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Vertical Timeline with Individual Cards matching image copy 26.png */}

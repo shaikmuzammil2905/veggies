@@ -82,7 +82,11 @@ export const FALLBACK_PRODUCTS = [
     isTodaySpecial: true,
     badges: "Farm Fresh,No Chemicals,Quality Assured",
     primaryImage: "/images/products/tomato.jpg",
-    images: [{ id: "img-1", url: "/images/products/tomato.jpg", displayOrder: 0 }],
+    images: [
+      { id: "img-1", url: "/images/products/tomato.jpg", displayOrder: 0 },
+      { id: "img-1b", url: "/images/onboarding-crate.jpg", displayOrder: 1 },
+      { id: "img-1c", url: "/images/hero-basket.jpg", displayOrder: 2 },
+    ],
     bulkTiers: [
       { id: "t-1", minQty: 25, pricePerUnit: 26 },
       { id: "t-2", minQty: 50, pricePerUnit: 24 },
@@ -108,7 +112,11 @@ export const FALLBACK_PRODUCTS = [
     isTodaySpecial: false,
     badges: "Farm Fresh,No Chemicals,Quality Assured",
     primaryImage: "/images/products/onion.jpg",
-    images: [{ id: "img-2", url: "/images/products/onion.jpg", displayOrder: 0 }],
+    images: [
+      { id: "img-2", url: "/images/products/onion.jpg", displayOrder: 0 },
+      { id: "img-2b", url: "/images/categories/root.jpg", displayOrder: 1 },
+      { id: "img-2c", url: "/images/hero-basket.jpg", displayOrder: 2 },
+    ],
     bulkTiers: [{ id: "t-3", minQty: 25, pricePerUnit: 22 }],
   },
   {
@@ -131,7 +139,11 @@ export const FALLBACK_PRODUCTS = [
     isTodaySpecial: false,
     badges: "Farm Fresh,No Chemicals,Quality Assured",
     primaryImage: "/images/products/potato.jpg",
-    images: [{ id: "img-3", url: "/images/products/potato.jpg", displayOrder: 0 }],
+    images: [
+      { id: "img-3", url: "/images/products/potato.jpg", displayOrder: 0 },
+      { id: "img-3b", url: "/images/categories/root.jpg", displayOrder: 1 },
+      { id: "img-3c", url: "/images/hero-basket.jpg", displayOrder: 2 },
+    ],
     bulkTiers: [{ id: "t-4", minQty: 50, pricePerUnit: 20 }],
   },
   {
@@ -154,7 +166,11 @@ export const FALLBACK_PRODUCTS = [
     isTodaySpecial: false,
     badges: "Farm Fresh,No Chemicals,Quality Assured",
     primaryImage: "/images/categories/leafy.jpg",
-    images: [{ id: "img-4", url: "/images/categories/leafy.jpg", displayOrder: 0 }],
+    images: [
+      { id: "img-4", url: "/images/categories/leafy.jpg", displayOrder: 0 },
+      { id: "img-4b", url: "/images/products/coriander.jpg", displayOrder: 1 },
+      { id: "img-4c", url: "/images/onboarding-crate.jpg", displayOrder: 2 },
+    ],
     bulkTiers: [],
   },
   {
@@ -177,7 +193,11 @@ export const FALLBACK_PRODUCTS = [
     isTodaySpecial: true,
     badges: "Farm Fresh,No Chemicals,Quality Assured",
     primaryImage: "/images/products/coriander.jpg",
-    images: [{ id: "img-5", url: "/images/products/coriander.jpg", displayOrder: 0 }],
+    images: [
+      { id: "img-5", url: "/images/products/coriander.jpg", displayOrder: 0 },
+      { id: "img-5b", url: "/images/categories/leafy.jpg", displayOrder: 1 },
+      { id: "img-5c", url: "/images/vegetable-basket.png", displayOrder: 2 },
+    ],
     bulkTiers: [],
   },
   {
@@ -292,7 +312,11 @@ export const FALLBACK_PRODUCTS = [
     isTodaySpecial: true,
     badges: "Farm Fresh,No Chemicals,Quality Assured",
     primaryImage: "/images/categories/exotic.jpg",
-    images: [{ id: "img-10", url: "/images/categories/exotic.jpg", displayOrder: 0 }],
+    images: [
+      { id: "img-10", url: "/images/categories/exotic.jpg", displayOrder: 0 },
+      { id: "img-10b", url: "/images/hero-basket.jpg", displayOrder: 1 },
+      { id: "img-10c", url: "/images/vegetable-basket.png", displayOrder: 2 },
+    ],
     bulkTiers: [],
   },
   {
