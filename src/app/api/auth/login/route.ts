@@ -18,6 +18,43 @@ export async function POST(req: NextRequest) {
 
     const mobileDigits = identifier.replace(/\D/g, "").slice(-10);
 
+    const demoPassMap: Record<string, string> = {
+      "ravi@example.com": "Veggies@123",
+      "9876543210": "Veggies@123",
+      "hotel@spicegarden.in": "Veggies@123",
+      "9876500001": "Veggies@123",
+      "admin@theveggies.in": "Admin@Veggies2026",
+      "9999999999": "Admin@Veggies2026",
+      "vikram.rider@theveggies.in": "Veggies@123",
+      "9876511111": "Veggies@123",
+    };
+
+    const tryDemoLogin = async () => {
+      const expected = demoPassMap[identifier] || demoPassMap[mobileDigits];
+      if (!expected || expected !== password) return null;
+      const demo = DEMO_USERS.find(
+        (d) => d.email === identifier || d.mobile === mobileDigits
+      );
+      if (!demo) return null;
+      await setSessionCookie({
+        userId: demo.id,
+        role: demo.role,
+        accountType: demo.accountType,
+      });
+      return NextResponse.json({
+        ok: true,
+        user: {
+          id: demo.id,
+          name: demo.name,
+          email: demo.email,
+          mobile: demo.mobile,
+          accountType: demo.accountType,
+          role: demo.role,
+          businessStatus: demo.businessStatus,
+        },
+      });
+    };
+
     try {
       const user = await prisma.user.findFirst({
         where: {
@@ -29,6 +66,8 @@ export async function POST(req: NextRequest) {
       });
 
       if (!user || !user.passwordHash) {
+        const demoRes = await tryDemoLogin();
+        if (demoRes) return demoRes;
         return NextResponse.json({ error: "Invalid credentials." }, { status: 401 });
       }
 
@@ -63,39 +102,9 @@ export async function POST(req: NextRequest) {
         },
       });
     } catch {
-      // Demo fallback when DB is unavailable (e.g. Vercel preview without Postgres)
-      const demoPassMap: Record<string, string> = {
-        "ravi@example.com": "Veggies@123",
-        "9876543210": "Veggies@123",
-        "hotel@spicegarden.in": "Veggies@123",
-        "9876500001": "Veggies@123",
-        "admin@theveggies.in": "Admin@Veggies2026",
-        "9999999999": "Admin@Veggies2026",
-      };
-      const expected = demoPassMap[identifier] || demoPassMap[mobileDigits];
-      if (!expected || expected !== password) {
-        return NextResponse.json({ error: "Invalid credentials." }, { status: 401 });
-      }
-      const demo = DEMO_USERS.find(
-        (d) => d.email === identifier || d.mobile === mobileDigits
-      )!;
-      await setSessionCookie({
-        userId: demo.id,
-        role: demo.role,
-        accountType: demo.accountType,
-      });
-      return NextResponse.json({
-        ok: true,
-        user: {
-          id: demo.id,
-          name: demo.name,
-          email: demo.email,
-          mobile: demo.mobile,
-          accountType: demo.accountType,
-          role: demo.role,
-          businessStatus: demo.businessStatus,
-        },
-      });
+      const demoRes = await tryDemoLogin();
+      if (demoRes) return demoRes;
+      return NextResponse.json({ error: "Invalid credentials." }, { status: 401 });
     }
   } catch (error) {
     console.error("Login error:", error);

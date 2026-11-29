@@ -127,23 +127,6 @@ export default function RiderLoginPage() {
             <ArrowRight className="w-4 h-4" />
           </button>
 
-          <div className="bg-[#F2FAF1] border border-[#D4EED3] rounded-2xl p-3.5 text-xs space-y-2">
-            <div className="font-bold text-[#075B20]">Demo Approved Rider Account</div>
-            <div className="text-gray-700 flex items-center justify-between gap-2">
-              <span>Mobile: <b>9876511111</b> • Pass: <b>Veggies@123</b></span>
-              <button
-                type="button"
-                onClick={() => {
-                  setIdentifier("9876511111");
-                  setPassword("Veggies@123");
-                }}
-                className="px-2.5 py-1 rounded-lg bg-[#087C2C] text-white font-semibold shrink-0 hover:bg-[#075B20]"
-              >
-                Fill Demo
-              </button>
-            </div>
-          </div>
-
           <div className="pt-2 text-center text-xs text-gray-600 space-y-2">
             <div>
               Want to deliver for The Veggies?{" "}

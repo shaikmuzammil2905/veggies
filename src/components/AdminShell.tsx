@@ -47,10 +47,14 @@ export const ADMIN_NAV_ITEMS = [
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, loadingUser, logout } = useApp();
+  const { user, loadingUser, logout, refreshSession, showToast } = useApp();
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [adminIdentifier, setAdminIdentifier] = useState("");
+  const [adminPassword, setAdminPassword] = useState("");
+  const [adminLoginLoading, setAdminLoginLoading] = useState(false);
+  const [adminLoginError, setAdminLoginError] = useState("");
 
   useEffect(() => {
     if (!user || user.role !== "ADMIN") return;
@@ -71,29 +75,112 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     );
   }
 
+  const handleAdminLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAdminLoginError("");
+    setAdminLoginLoading(true);
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          identifier: adminIdentifier.trim(),
+          password: adminPassword,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Invalid admin credentials");
+      }
+      if (data.user?.role !== "ADMIN") {
+        throw new Error("This account does not have Admin access.");
+      }
+      await refreshSession();
+      showToast("Signed in to Admin Panel");
+    } catch (err) {
+      setAdminLoginError(err instanceof Error ? err.message : "Login failed");
+    } finally {
+      setAdminLoginLoading(false);
+    }
+  };
+
   if (!user || user.role !== "ADMIN") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FAFCF7] p-6">
-        <div className="bg-white rounded-3xl border border-[#E5EEDB] p-8 max-w-md w-full text-center space-y-4 shadow-sm">
-          <ShieldCheck className="w-12 h-12 text-[#478D19] mx-auto" />
-          <h1 className="text-xl font-extrabold text-[#1B2418]">Admin Access Required</h1>
-          <p className="text-sm text-gray-600">
-            Please sign in with an authorized THE VEGGIES Admin account to access the Admin Panel.
-          </p>
-          <div className="flex gap-3 justify-center">
-            <Link
-              href="/login"
-              className="px-5 py-2.5 rounded-full bg-[#478D19] text-white text-sm font-bold"
-            >
-              Admin Login
-            </Link>
-            <Link
-              href="/home"
-              className="px-5 py-2.5 rounded-full border border-gray-200 text-sm font-bold"
-            >
-              Customer Store
-            </Link>
+      <div className="min-h-screen flex items-center justify-center bg-[#FAFCF7] p-4 sm:p-6">
+        <div className="bg-white rounded-3xl border border-[#E5EEDB] max-w-md w-full overflow-hidden shadow-lg">
+          <div className="bg-gradient-to-r from-[#2D6114] to-[#478D19] p-6 text-white text-center">
+            <div className="w-14 h-14 mx-auto rounded-full bg-white p-1.5 shadow mb-3 flex items-center justify-center">
+              <img
+                src="/images/logo.png"
+                alt="The Veggies"
+                className="w-full h-full object-contain rounded-full"
+              />
+            </div>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-xs font-semibold mb-1.5">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              Authorized Access Only
+            </div>
+            <h1 className="text-xl font-extrabold">Admin Panel Login</h1>
+            <p className="text-xs text-emerald-100 mt-1">
+              Sign in with your THE VEGGIES Admin credentials
+            </p>
           </div>
+
+          <form onSubmit={handleAdminLogin} className="p-6 space-y-4">
+            {user && user.role !== "ADMIN" && (
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs">
+                Currently signed in as <b>{user.name}</b> ({user.role}). Sign in below with an Admin account to switch.
+              </div>
+            )}
+
+            {adminLoginError && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+                {adminLoginError}
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                Admin Email or Mobile
+              </label>
+              <input
+                type="text"
+                required
+                value={adminIdentifier}
+                onChange={(e) => setAdminIdentifier(e.target.value)}
+                placeholder="admin@theveggies.in or 9999999999"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:border-[#478D19] outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                Admin Password
+              </label>
+              <input
+                type="password"
+                required
+                value={adminPassword}
+                onChange={(e) => setAdminPassword(e.target.value)}
+                placeholder="Enter admin password"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:border-[#478D19] outline-none"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={adminLoginLoading}
+              className="w-full py-3 rounded-xl bg-[#478D19] hover:bg-[#387113] text-white text-sm font-bold shadow-sm transition disabled:opacity-60"
+            >
+              {adminLoginLoading ? "Signing in..." : "Sign In to Admin Panel"}
+            </button>
+
+            <div className="text-center pt-1">
+              <Link href="/home" className="text-xs font-semibold text-gray-500 hover:text-[#478D19]">
+                ← Back to Customer Store
+              </Link>
+            </div>
+          </form>
         </div>
       </div>
     );
