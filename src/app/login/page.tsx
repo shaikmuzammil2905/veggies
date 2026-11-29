@@ -55,7 +55,13 @@ export default function LoginPage() {
         await refreshSession();
         await refreshCart();
         showToast("Signed in successfully!");
-        router.push(data.user?.role === "ADMIN" ? "/admin" : "/home");
+        router.push(
+          data.user?.role === "ADMIN"
+            ? "/admin"
+            : data.user?.role === "RIDER"
+            ? "/rider/dashboard"
+            : "/home"
+        );
       }
     } catch {
       setError("Something went wrong. Please try again.");

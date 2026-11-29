@@ -875,6 +875,114 @@ async function main() {
     });
   }
 
+  // 7. Seed Rider accounts & assignments
+  const rider1 = await prisma.user.upsert({
+    where: { mobile: "9876511111" },
+    update: {},
+    create: {
+      name: "Vikram Singh",
+      email: "vikram.rider@theveggies.in",
+      mobile: "9876511111",
+      passwordHash: customerHash,
+      accountType: "B2C",
+      role: "RIDER",
+      businessStatus: "NONE",
+      riderProfile: {
+        create: {
+          riderCode: "RDR-101",
+          approvalStatus: "APPROVED",
+          isOnline: true,
+          vehicleType: "Electric Scooter",
+          vehicleNumber: "TS09EV4421",
+          vehicleModel: "Ather 450X",
+          licenseNumber: "TS0920220045123",
+          upiId: "vikram@upi",
+          currentLat: 17.4948,
+          currentLng: 78.3996,
+          lastLocationAt: new Date(),
+        },
+      },
+    },
+    include: { riderProfile: true },
+  });
+
+  await prisma.user.upsert({
+    where: { mobile: "9876522222" },
+    update: {},
+    create: {
+      name: "Raju Kumar",
+      email: "raju.rider@theveggies.in",
+      mobile: "9876522222",
+      passwordHash: customerHash,
+      accountType: "B2C",
+      role: "RIDER",
+      businessStatus: "NONE",
+      riderProfile: {
+        create: {
+          riderCode: "RDR-102",
+          approvalStatus: "PENDING",
+          isOnline: false,
+          vehicleType: "Bike",
+          vehicleNumber: "TS08AB1188",
+          vehicleModel: "Hero Splendor",
+        },
+      },
+    },
+  });
+
+  if (rider1.riderProfile) {
+    const activeOrd = await prisma.order.findUnique({ where: { orderNumber: "TVG842931" } });
+    if (activeOrd) {
+      await prisma.riderAssignment.upsert({
+        where: { orderId: activeOrd.id },
+        update: {},
+        create: {
+          orderId: activeOrd.id,
+          riderId: rider1.riderProfile.id,
+          status: "ON_THE_WAY",
+          pickupLocation: "The Veggies Hub, Miyapur, Hyderabad",
+          deliveryOtp: "4829",
+          qrVerified: true,
+          pickedUpAt: new Date(),
+        },
+      });
+    }
+
+    const deliveredOrd = await prisma.order.findUnique({ where: { orderNumber: "TVG841702" } });
+    if (deliveredOrd) {
+      await prisma.riderAssignment.upsert({
+        where: { orderId: deliveredOrd.id },
+        update: {},
+        create: {
+          orderId: deliveredOrd.id,
+          riderId: rider1.riderProfile.id,
+          status: "DELIVERED",
+          pickupLocation: "The Veggies Hub, Miyapur, Hyderabad",
+          deliveryOtp: "9104",
+          qrVerified: true,
+          pickedUpAt: new Date(Date.now() - 86400000),
+          deliveredAt: new Date(Date.now() - 82800000),
+        },
+      });
+
+      const existingEarn = await prisma.riderEarning.count({
+        where: { riderId: rider1.riderProfile.id },
+      });
+      if (existingEarn === 0) {
+        await prisma.riderEarning.create({
+          data: {
+            riderId: rider1.riderProfile.id,
+            orderId: deliveredOrd.id,
+            orderNumber: deliveredOrd.orderNumber,
+            amount: 85,
+            incentive: 20,
+            settlementStatus: "PAID",
+          },
+        });
+      }
+    }
+  }
+
   console.log("Seed completed successfully!");
 }
 

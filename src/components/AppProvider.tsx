@@ -25,7 +25,7 @@ export interface UserSession {
   email?: string | null;
   mobile: string;
   accountType: "B2C" | "B2B";
-  role: "CUSTOMER" | "ADMIN";
+  role: "CUSTOMER" | "ADMIN" | "RIDER";
   businessStatus: "NONE" | "PENDING" | "APPROVED" | "REJECTED";
   businessProfile?: {
     businessName: string;
@@ -34,6 +34,23 @@ export interface UserSession {
     gstNumber?: string | null;
     businessAddress: string;
     allowPayLater: boolean;
+  } | null;
+  riderProfile?: {
+    id: string;
+    riderCode: string;
+    approvalStatus: string;
+    isOnline: boolean;
+    vehicleType: string;
+    vehicleNumber: string;
+    vehicleModel?: string | null;
+    aadhaarNumber?: string | null;
+    licenseNumber?: string | null;
+    bankAccountName?: string | null;
+    bankAccountNo?: string | null;
+    ifscCode?: string | null;
+    upiId?: string | null;
+    currentLat?: number | null;
+    currentLng?: number | null;
   } | null;
   addresses: Address[];
 }

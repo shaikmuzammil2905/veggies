@@ -1,0 +1,397 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CheckCircle2,
+  MapPin,
+  Navigation,
+  Package,
+  Phone,
+  QrCode,
+  ShieldCheck,
+  Truck,
+} from "lucide-react";
+import RiderShell from "@/components/RiderShell";
+import { useApp } from "@/components/AppProvider";
+
+interface AssignmentDetail {
+  id: string;
+  status: string;
+  pickupCode: string | null;
+  deliveryOtp: string | null;
+  failureReason: string | null;
+  remarks: string | null;
+  order: {
+    id: string;
+    orderNumber: string;
+    total: number;
+    paymentMethod: string;
+    paymentStatus: string;
+    deliverySlot: string;
+    deliveryAddressSnapshot: string;
+    items: Array<{
+      id: string;
+      productName: string;
+      quantity: number;
+      unit: string;
+      totalPrice: number;
+    }>;
+    user: { id: string; name: string; mobile: string };
+  };
+}
+
+export default function RiderOrderDetailPage() {
+  const params = useParams<{ id: string }>();
+  const { showToast } = useApp();
+  const [assignment, setAssignment] = useState<AssignmentDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [updating, setUpdating] = useState(false);
+
+  const [qrInput, setQrInput] = useState("");
+  const [otpInput, setOtpInput] = useState("");
+  const [failOpen, setFailOpen] = useState(false);
+  const [failReason, setFailReason] = useState("Customer Unavailable");
+  const [failRemarks, setFailRemarks] = useState("");
+
+  const loadOrder = useCallback(async () => {
+    if (!params?.id) return;
+    try {
+      const res = await fetch(`/api/rider/orders/${params.id}`);
+      if (res.ok) {
+        const data = await res.json();
+        setAssignment(data.assignment);
+        if (data.assignment?.pickupCode) setQrInput(data.assignment.pickupCode);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [params?.id]);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      void loadOrder();
+    }, 0);
+    return () => clearTimeout(t);
+  }, [loadOrder]);
+
+  const updateStatus = async (payload: Record<string, string>) => {
+    if (!assignment) return;
+    setUpdating(true);
+    try {
+      const res = await fetch(`/api/rider/orders/${assignment.order.orderNumber}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Update failed");
+      showToast(`Status updated to ${payload.status.replaceAll("_", " ")}`);
+      setFailOpen(false);
+      await loadOrder();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to update", "error");
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  const parseAddress = (snap: string) => {
+    try {
+      const p = JSON.parse(snap);
+      return [p.addressLine1, p.addressLine2, p.area, p.city, p.pincode]
+        .filter(Boolean)
+        .join(", ");
+    } catch {
+      return snap;
+    }
+  };
+
+  return (
+    <RiderShell title={assignment ? `Order #${assignment.order.orderNumber}` : "Order Details"}>
+      <div className="max-w-3xl mx-auto px-3.5 sm:px-6 py-4 space-y-4">
+        <Link
+          href="/rider/orders"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#075B20] hover:underline"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Back to Orders
+        </Link>
+
+        {loading ? (
+          <div className="bg-white rounded-3xl p-8 text-center text-sm text-gray-500 border border-[#DCEFD9]">
+            Loading order details...
+          </div>
+        ) : !assignment ? (
+          <div className="bg-white rounded-3xl p-8 text-center text-sm text-gray-600 border border-[#DCEFD9]">
+            Order assignment not found.
+          </div>
+        ) : (
+          <>
+            {/* Status Header Card */}
+            <div className="bg-white rounded-3xl p-5 border border-[#DCEFD9] shadow-sm space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-gray-500">Order Reference</div>
+                  <h1 className="text-xl font-extrabold text-[#0F2418]">
+                    #{assignment.order.orderNumber}
+                  </h1>
+                </div>
+                <span className="px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-[#E6F6E8] text-[#087C2C]">
+                  {assignment.status.replaceAll("_", " ")}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2 border-t border-gray-100 text-xs">
+                <div>
+                  <div className="text-gray-500">Order Total</div>
+                  <div className="font-extrabold text-sm text-[#075B20]">
+                    ₹{assignment.order.total.toFixed(0)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-gray-500">Payment</div>
+                  <div className="font-bold text-[#0F2418]">
+                    {assignment.order.paymentMethod} ({assignment.order.paymentStatus})
+                  </div>
+                </div>
+                <div>
+                  <div className="text-gray-500">Delivery Slot</div>
+                  <div className="font-bold text-[#0F2418]">{assignment.order.deliverySlot}</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Customer & Drop Location */}
+            <div className="bg-white rounded-3xl p-5 border border-[#DCEFD9] shadow-sm space-y-3">
+              <h2 className="font-extrabold text-sm text-[#075B20] uppercase tracking-wider">
+                Customer & Drop Address
+              </h2>
+              <div className="space-y-1">
+                <div className="font-bold text-base text-[#0F2418]">
+                  {assignment.order.user.name}
+                </div>
+                <div className="text-xs text-gray-600 flex items-start gap-1.5">
+                  <MapPin className="w-4 h-4 text-[#087C2C] shrink-0 mt-0.5" />
+                  <span>{parseAddress(assignment.order.deliveryAddressSnapshot)}</span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 pt-2">
+                <a
+                  href={`tel:${assignment.order.user.mobile}`}
+                  className="py-2.5 px-3 rounded-xl bg-[#EAF7E9] text-[#075B20] font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-[#D5EDD3]"
+                >
+                  <Phone className="w-4 h-4" />
+                  Call {assignment.order.user.mobile}
+                </a>
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                    parseAddress(assignment.order.deliveryAddressSnapshot)
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="py-2.5 px-3 rounded-xl bg-[#087C2C] text-white font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-[#075B20]"
+                >
+                  <Navigation className="w-4 h-4" />
+                  Open Google Maps
+                </a>
+              </div>
+            </div>
+
+            {/* Order Items */}
+            <div className="bg-white rounded-3xl p-5 border border-[#DCEFD9] shadow-sm space-y-3">
+              <h2 className="font-extrabold text-sm text-[#075B20] uppercase tracking-wider flex items-center gap-1.5">
+                <Package className="w-4 h-4" />
+                Items to Deliver ({assignment.order.items.length})
+              </h2>
+              <div className="divide-y divide-gray-100">
+                {assignment.order.items.map((item) => (
+                  <div
+                    key={item.id}
+                    className="py-2.5 flex items-center justify-between text-sm"
+                  >
+                    <div>
+                      <div className="font-bold text-[#0F2418]">{item.productName}</div>
+                      <div className="text-xs text-gray-500">
+                        Qty: {item.quantity} × {item.unit}
+                      </div>
+                    </div>
+                    <div className="font-bold text-[#075B20]">
+                      ₹{item.totalPrice.toFixed(0)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Step-by-step Delivery Action Panel */}
+            {assignment.status !== "DELIVERED" && assignment.status !== "FAILED" && (
+              <div className="bg-white rounded-3xl p-5 border-2 border-[#087C2C]/30 shadow-sm space-y-4">
+                <h2 className="font-extrabold text-sm text-[#075B20] uppercase tracking-wider">
+                  Next Delivery Action
+                </h2>
+
+                {assignment.status === "ASSIGNED" && (
+                  <button
+                    disabled={updating}
+                    onClick={() => updateStatus({ status: "REACHED_PICKUP" })}
+                    className="w-full py-3.5 rounded-xl bg-[#087C2C] hover:bg-[#075B20] text-white font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-60"
+                  >
+                    <MapPin className="w-4 h-4" />
+                    Mark Reached Pickup Hub
+                  </button>
+                )}
+
+                {assignment.status === "REACHED_PICKUP" && (
+                  <div className="space-y-3">
+                    <div className="text-xs text-gray-600 bg-[#F2FAF1] p-3 rounded-xl border border-[#D4EED3]">
+                      Verify hub crate QR / pickup code before leaving. Expected code:{" "}
+                      <b className="text-[#075B20]">{assignment.pickupCode}</b>
+                    </div>
+                    <input
+                      value={qrInput}
+                      onChange={(e) => setQrInput(e.target.value)}
+                      placeholder="Enter Pickup QR Code"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm font-bold uppercase focus:border-[#087C2C] outline-none"
+                    />
+                    <button
+                      disabled={updating}
+                      onClick={() => updateStatus({ status: "PICKED_UP", qrCode: qrInput })}
+                      className="w-full py-3.5 rounded-xl bg-[#087C2C] hover:bg-[#075B20] text-white font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-60"
+                    >
+                      <QrCode className="w-4 h-4" />
+                      Verify QR & Confirm Pickup
+                    </button>
+                  </div>
+                )}
+
+                {assignment.status === "PICKED_UP" && (
+                  <button
+                    disabled={updating}
+                    onClick={() => updateStatus({ status: "ON_THE_WAY" })}
+                    className="w-full py-3.5 rounded-xl bg-[#087C2C] hover:bg-[#075B20] text-white font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-60"
+                  >
+                    <Truck className="w-4 h-4" />
+                    Start Delivery (On the Way)
+                  </button>
+                )}
+
+                {assignment.status === "ON_THE_WAY" && (
+                  <div className="space-y-3">
+                    <div className="text-xs text-gray-600 bg-[#F2FAF1] p-3 rounded-xl border border-[#D4EED3]">
+                      Ask customer for their 4-digit Delivery OTP to complete handover.
+                      {assignment.deliveryOtp && (
+                        <span>
+                          {" "}
+                          (Demo OTP: <b className="text-[#075B20]">{assignment.deliveryOtp}</b>)
+                        </span>
+                      )}
+                    </div>
+                    <input
+                      value={otpInput}
+                      onChange={(e) => setOtpInput(e.target.value)}
+                      placeholder="Enter 4-digit Delivery OTP"
+                      maxLength={6}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm font-bold tracking-widest focus:border-[#087C2C] outline-none"
+                    />
+                    <button
+                      disabled={updating || !otpInput.trim()}
+                      onClick={() =>
+                        updateStatus({ status: "DELIVERED", deliveryOtp: otpInput.trim() })
+                      }
+                      className="w-full py-3.5 rounded-xl bg-[#087C2C] hover:bg-[#075B20] text-white font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-60"
+                    >
+                      <ShieldCheck className="w-4 h-4" />
+                      Verify OTP & Mark Delivered
+                    </button>
+                  </div>
+                )}
+
+                {/* Failed Delivery Trigger */}
+                <div className="pt-2 border-t border-gray-100">
+                  {!failOpen ? (
+                    <button
+                      type="button"
+                      onClick={() => setFailOpen(true)}
+                      className="w-full py-2.5 rounded-xl border border-red-200 text-red-600 font-bold text-xs hover:bg-red-50 flex items-center justify-center gap-1.5"
+                    >
+                      <AlertTriangle className="w-4 h-4" />
+                      Report Failed Delivery
+                    </button>
+                  ) : (
+                    <div className="space-y-2.5 bg-red-50/60 p-3.5 rounded-2xl border border-red-200">
+                      <div className="text-xs font-bold text-red-700">Failed Delivery Report</div>
+                      <select
+                        value={failReason}
+                        onChange={(e) => setFailReason(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-red-200 text-xs bg-white"
+                      >
+                        <option value="Customer Unavailable">Customer Unavailable</option>
+                        <option value="Phone Unreachable">Phone Unreachable</option>
+                        <option value="Wrong / Incomplete Address">Wrong / Incomplete Address</option>
+                        <option value="Customer Refused Order">Customer Refused Order</option>
+                      </select>
+                      <textarea
+                        rows={2}
+                        value={failRemarks}
+                        onChange={(e) => setFailRemarks(e.target.value)}
+                        placeholder="Add remarks..."
+                        className="w-full px-3 py-2 rounded-xl border border-red-200 text-xs bg-white"
+                      />
+                      <div className="flex gap-2">
+                        <button
+                          disabled={updating}
+                          onClick={() =>
+                            updateStatus({
+                              status: "FAILED",
+                              failureReason: failReason,
+                              remarks: failRemarks,
+                            })
+                          }
+                          className="flex-1 py-2.5 rounded-xl bg-red-600 text-white font-bold text-xs hover:bg-red-700"
+                        >
+                          Submit Failed
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setFailOpen(false)}
+                          className="px-4 py-2.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-600"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {assignment.status === "DELIVERED" && (
+              <div className="bg-[#E6F6E8] border border-[#B6E2BA] rounded-3xl p-5 flex items-center gap-3 text-[#075B20]">
+                <CheckCircle2 className="w-8 h-8 shrink-0 text-[#087C2C]" />
+                <div>
+                  <div className="font-extrabold text-sm">Order Delivered Successfully</div>
+                  <div className="text-xs text-[#196E30]">
+                    Delivery fee + incentive has been credited to your Rider Earnings.
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {assignment.status === "FAILED" && (
+              <div className="bg-red-50 border border-red-200 rounded-3xl p-5 text-red-800 space-y-1">
+                <div className="font-extrabold text-sm">Marked as Failed Delivery</div>
+                <div className="text-xs">Reason: {assignment.failureReason}</div>
+                {assignment.remarks && <div className="text-xs">Remarks: {assignment.remarks}</div>}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </RiderShell>
+  );
+}

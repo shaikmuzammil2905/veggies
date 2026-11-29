@@ -26,6 +26,64 @@ model User {
   wishlistItems   WishlistItem[]
   orders          Order[]
   notifications   Notification[]
+  riderProfile    RiderProfile?
+}
+
+model RiderProfile {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  riderCode       String   @unique
+  approvalStatus  String   @default("PENDING") // PENDING | APPROVED | REJECTED | SUSPENDED
+  isOnline        Boolean  @default(false)
+  vehicleType     String   @default("Bike")
+  vehicleNumber   String
+  vehicleModel    String?
+  aadhaarNumber   String?
+  licenseNumber   String?
+  bankAccountName String?
+  bankAccountNo   String?
+  ifscCode        String?
+  upiId           String?
+  currentLat      Float?
+  currentLng      Float?
+  lastLocationAt  DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignments RiderAssignment[]
+  earnings    RiderEarning[]
+}
+
+model RiderAssignment {
+  id             String    @id @default(cuid())
+  orderId        String    @unique
+  riderId        String
+  status         String    @default("ASSIGNED") // ASSIGNED | REACHED_PICKUP | PICKED_UP | ON_THE_WAY | DELIVERED | FAILED
+  pickupLocation String    @default("The Veggies Hub, Miyapur, Hyderabad")
+  deliveryOtp    String?
+  qrVerified     Boolean   @default(false)
+  failureReason  String?
+  remarks        String?
+  assignedAt     DateTime  @default(now())
+  pickedUpAt     DateTime?
+  deliveredAt    DateTime?
+
+  order Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  rider RiderProfile @relation(fields: [riderId], references: [id], onDelete: Cascade)
+}
+
+model RiderEarning {
+  id               String   @id @default(cuid())
+  riderId          String
+  orderId          String
+  orderNumber      String
+  amount           Float    @default(65)
+  incentive        Float    @default(0)
+  settlementStatus String   @default("PENDING") // PENDING | PAID
+  createdAt        DateTime @default(now())
+
+  rider RiderProfile @relation(fields: [riderId], references: [id], onDelete: Cascade)
 }
 
 model BusinessProfile {
@@ -200,11 +258,12 @@ model Order {
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 
-  user          User                 @relation(fields: [userId], references: [id])
-  items         OrderItem[]
-  statusHistory OrderStatusHistory[]
-  payment       Payment?
-  invoice       Invoice?
+  user            User                 @relation(fields: [userId], references: [id])
+  items           OrderItem[]
+  statusHistory   OrderStatusHistory[]
+  payment         Payment?
+  invoice         Invoice?
+  riderAssignment RiderAssignment?
 }
 
 model OrderItem {

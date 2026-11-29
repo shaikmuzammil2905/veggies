@@ -100,6 +100,38 @@ export const DEMO_USERS = [
     businessProfile: null,
     addresses: [],
   },
+  {
+    id: "demo-rider",
+    name: "Vikram Singh",
+    email: "vikram.rider@theveggies.in",
+    mobile: "9876511111",
+    accountType: "B2C" as const,
+    role: "RIDER" as const,
+    businessStatus: "NONE" as const,
+    isBlocked: false,
+    createdAt: new Date("2026-11-01T00:00:00Z"),
+    businessProfile: null,
+    addresses: [],
+    riderProfile: {
+      id: "demo-rider-prof",
+      userId: "demo-rider",
+      riderCode: "RDR-101",
+      approvalStatus: "APPROVED",
+      isOnline: true,
+      vehicleType: "Electric Scooter",
+      vehicleNumber: "TS09EV4421",
+      vehicleModel: "Ather 450X",
+      aadhaarNumber: "XXXX-XXXX-4512",
+      licenseNumber: "TS0920220045123",
+      bankAccountName: "Vikram Singh",
+      bankAccountNo: "XXXXXX4421",
+      ifscCode: "HDFC0001234",
+      upiId: "vikram@upi",
+      currentLat: 17.4948,
+      currentLng: 78.3996,
+      lastLocationAt: new Date(),
+    },
+  },
 ];
 
 export async function signSessionToken(payload: SessionPayload): Promise<string> {
@@ -163,6 +195,7 @@ export async function getCurrentUser() {
         isBlocked: true,
         createdAt: true,
         businessProfile: true,
+        riderProfile: true,
         addresses: {
           orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
         },
@@ -180,6 +213,14 @@ export async function getCurrentUser() {
 export async function requireAdmin() {
   const user = await getCurrentUser();
   if (!user || user.role !== "ADMIN") {
+    return null;
+  }
+  return user;
+}
+
+export async function requireRider() {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "RIDER") {
     return null;
   }
   return user;
