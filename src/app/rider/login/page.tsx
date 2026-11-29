@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Bike, Eye, EyeOff, Lock, Phone } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Lock, Truck, User, X } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 
 export default function RiderLoginPage() {
@@ -15,10 +15,11 @@ export default function RiderLoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [showForgot, setShowForgot] = useState(false);
 
   useEffect(() => {
     if (user?.role === "RIDER") {
-      router.replace("/rider/dashboard");
+      router.replace("/partner/dashboard");
     }
   }, [user, router]);
 
@@ -34,16 +35,16 @@ export default function RiderLoginPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || "Invalid credentials");
+        throw new Error(data.error || "Invalid username or password.");
       }
       if (data.user?.role !== "RIDER") {
-        throw new Error("This account is not registered as a Rider.");
+        throw new Error("This account does not have Partner access.");
       }
       await refreshSession();
-      showToast("Welcome back, Rider!");
-      router.push("/rider/dashboard");
+      showToast("Signed in to Partner Panel!");
+      router.push("/partner/dashboard");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Login failed");
+      setError(err instanceof Error ? err.message : "Login failed. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -61,12 +62,12 @@ export default function RiderLoginPage() {
             />
           </div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-xs font-semibold mb-2">
-            <Bike className="w-3.5 h-3.5" />
-            Delivery Partner Portal
+            <Truck className="w-3.5 h-3.5" />
+            THE VEGGIES Partner Portal
           </div>
-          <h1 className="text-2xl font-extrabold tracking-tight">Rider Login</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight">Partner Login</h1>
           <p className="text-emerald-100 text-xs mt-1">
-            Sign in to view assigned deliveries & earnings
+            Sign in with credentials provided by THE VEGGIES Admin
           </p>
         </div>
 
@@ -79,25 +80,32 @@ export default function RiderLoginPage() {
 
           <div>
             <label className="block text-xs font-bold text-gray-700 mb-1.5">
-              Mobile Number or Email
+              Username / Mobile / Email
             </label>
             <div className="relative">
-              <Phone className="w-4 h-4 text-[#087C2C] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <User className="w-4 h-4 text-[#087C2C] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 required
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="e.g. 9876511111"
+                placeholder="Enter partner username or mobile"
                 className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 focus:border-[#087C2C] focus:ring-2 focus:ring-[#087C2C]/15 outline-none text-sm"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1.5">
-              Password
-            </label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-xs font-bold text-gray-700">Password</label>
+              <button
+                type="button"
+                onClick={() => setShowForgot(true)}
+                className="text-xs font-semibold text-[#087C2C] hover:underline"
+              >
+                Forgot Password?
+              </button>
+            </div>
             <div className="relative">
               <Lock className="w-4 h-4 text-[#087C2C] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
@@ -105,7 +113,7 @@ export default function RiderLoginPage() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter password"
+                placeholder="Enter your password"
                 className="w-full pl-10 pr-11 py-3 rounded-xl border border-gray-200 focus:border-[#087C2C] focus:ring-2 focus:ring-[#087C2C]/15 outline-none text-sm"
               />
               <button
@@ -123,25 +131,43 @@ export default function RiderLoginPage() {
             disabled={loading}
             className="w-full py-3.5 rounded-xl bg-[#087C2C] hover:bg-[#075B20] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md transition disabled:opacity-60"
           >
-            {loading ? "Signing in..." : "Sign In to Rider Panel"}
+            {loading ? "Signing in..." : "Login to Partner Panel"}
             <ArrowRight className="w-4 h-4" />
           </button>
 
-          <div className="pt-2 text-center text-xs text-gray-600 space-y-2">
-            <div>
-              Want to deliver for The Veggies?{" "}
-              <Link href="/rider/register" className="font-bold text-[#087C2C] hover:underline">
-                Register as Rider
-              </Link>
-            </div>
-            <div>
-              <Link href="/login" className="text-gray-500 hover:text-[#087C2C]">
-                ← Back to Customer / Admin Login
-              </Link>
-            </div>
+          <div className="pt-2 text-center text-xs text-gray-500">
+            <Link href="/login" className="hover:text-[#087C2C] font-semibold">
+              ← Back to Login
+            </Link>
           </div>
         </form>
       </div>
+
+      {showForgot && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-3 shadow-2xl relative">
+            <button
+              type="button"
+              onClick={() => setShowForgot(false)}
+              className="absolute top-4 right-4 p-1 rounded-full hover:bg-gray-100"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <h2 className="font-extrabold text-base text-[#0F2418]">Partner Password Reset</h2>
+            <p className="text-xs text-gray-600 leading-relaxed">
+              Partner accounts are managed by <b>THE VEGGIES Admin</b>. Please contact your
+              operations manager or Admin to reset your Partner password.
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowForgot(false)}
+              className="w-full py-2.5 rounded-xl bg-[#087C2C] text-white text-xs font-bold"
+            >
+              Got It
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

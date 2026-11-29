@@ -2,16 +2,18 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { DEMO_USERS, setSessionCookie } from "@/lib/auth";
+import { getFallbackStore } from "@/lib/fallback-operations";
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const identifier = String(body.identifier || body.email || "").trim().toLowerCase();
+    const rawIdentifier = String(body.identifier || body.username || body.email || "").trim();
+    const identifier = rawIdentifier.toLowerCase();
     const password = String(body.password || "");
 
     if (!identifier || !password) {
       return NextResponse.json(
-        { error: "Email/mobile and password are required." },
+        { error: "Username/mobile and password are required." },
         { status: 400 }
       );
     }
@@ -27,13 +29,59 @@ export async function POST(req: NextRequest) {
       "9999999999": "Admin@Veggies2026",
       "vikram.rider@theveggies.in": "Veggies@123",
       "9876511111": "Veggies@123",
+      "rdr-101": "Veggies@123",
+      "vikram": "Veggies@123",
     };
 
-    const tryDemoLogin = async () => {
+    const tryFallbackLogin = async () => {
+      // 1. Check dynamic Admin-created Partners in fallback store
+      const store = getFallbackStore();
+      const matchedRider = store.riders.find(
+        (r) =>
+          r.riderCode.toLowerCase() === identifier ||
+          r.user.mobile === mobileDigits ||
+          (r.user.email && r.user.email.toLowerCase() === identifier) ||
+          (r.username && r.username.toLowerCase() === identifier)
+      );
+
+      if (matchedRider && matchedRider.passwordPlain && matchedRider.passwordPlain === password) {
+        if (matchedRider.approvalStatus !== "APPROVED" || matchedRider.user.isBlocked) {
+          return NextResponse.json(
+            { error: "Your Partner account is inactive. Please contact THE VEGGIES Admin." },
+            { status: 403 }
+          );
+        }
+        await setSessionCookie({
+          userId: matchedRider.userId,
+          role: "RIDER",
+          accountType: "B2C",
+        });
+        return NextResponse.json({
+          ok: true,
+          user: {
+            id: matchedRider.userId,
+            name: matchedRider.user.name,
+            email: matchedRider.user.email,
+            mobile: matchedRider.user.mobile,
+            accountType: "B2C",
+            role: "RIDER",
+            businessStatus: "NONE",
+          },
+        });
+      }
+
+      // 2. Check static DEMO_USERS
       const expected = demoPassMap[identifier] || demoPassMap[mobileDigits];
       if (!expected || expected !== password) return null;
       const demo = DEMO_USERS.find(
-        (d) => d.email === identifier || d.mobile === mobileDigits
+        (d) =>
+          d.email === identifier ||
+          d.mobile === mobileDigits ||
+          (d.role === "RIDER" &&
+            "riderProfile" in d &&
+            d.riderProfile &&
+            (d.riderProfile.riderCode.toLowerCase() === identifier ||
+              identifier === "vikram"))
       );
       if (!demo) return null;
       await setSessionCookie({
@@ -61,19 +109,29 @@ export async function POST(req: NextRequest) {
           OR: [
             { email: identifier },
             ...(mobileDigits.length === 10 ? [{ mobile: mobileDigits }] : []),
+            { riderProfile: { is: { riderCode: rawIdentifier.toUpperCase() } } },
+            { riderProfile: { is: { riderCode: rawIdentifier } } },
           ],
         },
+        include: { riderProfile: true },
       });
 
       if (!user || !user.passwordHash) {
-        const demoRes = await tryDemoLogin();
-        if (demoRes) return demoRes;
+        const fb = await tryFallbackLogin();
+        if (fb) return fb;
         return NextResponse.json({ error: "Invalid credentials." }, { status: 401 });
       }
 
       if (user.isBlocked) {
         return NextResponse.json(
           { error: "Your account is blocked. Please contact THE VEGGIES support." },
+          { status: 403 }
+        );
+      }
+
+      if (user.role === "RIDER" && user.riderProfile && user.riderProfile.approvalStatus !== "APPROVED") {
+        return NextResponse.json(
+          { error: "Your Partner account is inactive or pending Admin approval." },
           { status: 403 }
         );
       }
@@ -102,12 +160,12 @@ export async function POST(req: NextRequest) {
         },
       });
     } catch {
-      const demoRes = await tryDemoLogin();
-      if (demoRes) return demoRes;
+      const fb = await tryFallbackLogin();
+      if (fb) return fb;
       return NextResponse.json({ error: "Invalid credentials." }, { status: 401 });
     }
   } catch (error) {
-    console.error("Login error:", error);
-    return NextResponse.json({ error: "Login failed." }, { status: 500 });
+    console.error("POST /api/auth/login error:", error);
+    return NextResponse.json({ error: "Failed to sign in." }, { status: 500 });
   }
 }

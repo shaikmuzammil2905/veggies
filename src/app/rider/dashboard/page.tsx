@@ -306,7 +306,7 @@ export default function RiderDashboardPage() {
                 return (
                   <Link
                     key={item.id}
-                    href={`/rider/orders/${item.order.orderNumber}`}
+                    href={`/partner/orders/${item.order.orderNumber}`}
                     className="block bg-white rounded-2xl p-4 border border-[#DCEFD9] shadow-sm hover:border-[#087C2C] transition"
                   >
                     <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-gray-100">
@@ -321,40 +321,45 @@ export default function RiderDashboardPage() {
                               : "bg-amber-100 text-amber-800"
                           }`}
                         >
-                          {isPickupStage ? "Pick Up" : "Drop"}
+                          {item.status.replaceAll("_", " ")}
                         </span>
                       </div>
-                      <span className="inline-flex items-center gap-1 text-xs font-bold text-[#087C2C]">
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-[#087C2C] whitespace-nowrap">
                         <Clock className="w-3.5 h-3.5" />
-                        {item.order.deliverySlot || "Express"}
+                        ₹{item.order.total.toFixed(0)} · {item.order.paymentMethod}
                       </span>
                     </div>
 
-                    <div className="pt-3 flex items-start justify-between gap-3">
-                      <div className="space-y-1 min-w-0">
-                        <div className="text-sm font-bold text-[#0F2418] flex items-center gap-1.5">
-                          <MapPin className="w-3.5 h-3.5 text-[#087C2C] shrink-0" />
-                          <span className="truncate">
-                            {isPickupStage
-                              ? "The Veggies Central Hub → " + item.order.user.name
-                              : `${item.order.user.name} (${addr})`}
-                          </span>
-                        </div>
-                        <div className="text-xs text-gray-500 truncate pl-5">
-                          {itemCount} items • {item.order.paymentMethod} • Status:{" "}
-                          <span className="font-semibold text-[#075B20]">
-                            {item.status.replaceAll("_", " ")}
-                          </span>
-                        </div>
+                    <div className="pt-3 space-y-2 text-xs">
+                      <div className="bg-[#F6FBF5] rounded-xl p-2.5 border border-[#E2F2E1]">
+                        <span className="font-extrabold text-[#075B20] uppercase text-[10px]">
+                          Pick Up From:
+                        </span>{" "}
+                        <span className="font-semibold text-[#0F2418]">
+                          The Veggies Store, Miyapur Hub
+                        </span>
                       </div>
-
-                      <div className="text-right shrink-0">
-                        <div className="text-base font-extrabold text-[#075B20]">
-                          ₹{item.order.total.toFixed(0)}
-                        </div>
-                        <div className="text-[11px] font-semibold text-[#087C2C] flex items-center justify-end">
+                      <div className="bg-[#FFFDF5] rounded-xl p-2.5 border border-[#F5DAA0]/60">
+                        <span className="font-extrabold text-amber-800 uppercase text-[10px]">
+                          Deliver To:
+                        </span>{" "}
+                        <span className="font-bold text-[#0F2418]">
+                          {item.order.user.name} (+91 {item.order.user.mobile})
+                        </span>
+                        <div className="text-gray-600 mt-0.5 truncate">{addr}</div>
+                      </div>
+                      <div className="flex items-center justify-between pt-0.5 text-gray-600">
+                        <span className="truncate">
+                          <b>{itemCount} items:</b>{" "}
+                          {item.order.items
+                            .slice(0, 2)
+                            .map((i) => `${i.quantity}× ${i.productName}`)
+                            .join(", ")}
+                          {item.order.items.length > 2 ? "..." : ""}
+                        </span>
+                        <span className="font-bold text-[#087C2C] flex items-center shrink-0">
                           Open <ChevronRight className="w-3.5 h-3.5" />
-                        </div>
+                        </span>
                       </div>
                     </div>
                   </Link>

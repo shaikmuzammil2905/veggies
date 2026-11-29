@@ -115,6 +115,8 @@ const g = globalThis as unknown as {
       id: string;
       userId: string;
       riderCode: string;
+      username?: string;
+      passwordPlain?: string;
       approvalStatus: "PENDING" | "APPROVED" | "REJECTED" | "SUSPENDED";
       isOnline: boolean;
       vehicleType: string;

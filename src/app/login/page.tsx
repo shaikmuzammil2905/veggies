@@ -59,7 +59,7 @@ export default function LoginPage() {
           data.user?.role === "ADMIN"
             ? "/admin"
             : data.user?.role === "RIDER"
-            ? "/rider/dashboard"
+            ? "/partner/dashboard"
             : "/home"
         );
       }
@@ -230,6 +230,15 @@ export default function LoginPage() {
             Create Account
           </Link>
         </p>
+
+        <div className="mt-4 pt-4 border-t border-[#E5EEDB] w-full text-center">
+          <Link
+            href="/partner/login"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-[#EFF8E5] text-[#28630E] text-xs font-bold hover:bg-[#E0F2CE] transition"
+          >
+            Partner Login →
+          </Link>
+        </div>
       </div>
 
       <div className="w-full max-w-md mx-auto mt-6 pointer-events-none select-none overflow-hidden rounded-t-3xl">

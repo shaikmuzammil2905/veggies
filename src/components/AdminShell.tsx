@@ -34,7 +34,7 @@ export const ADMIN_NAV_ITEMS = [
   { href: "/admin/products", label: "Products", icon: ShoppingBag },
   { href: "/admin/categories", label: "Categories", icon: Package },
   { href: "/admin/users", label: "Users", icon: Users },
-  { href: "/admin/riders", label: "Rider Management", icon: Bike },
+  { href: "/admin/riders", label: "Partners / Riders", icon: Bike },
   { href: "/admin/invoices", label: "Invoices", icon: FileText },
   { href: "/admin/payments", label: "Payments", icon: CreditCard },
   { href: "/admin/delivery", label: "Delivery Management", icon: Truck },

@@ -226,7 +226,48 @@ export async function getCurrentUser() {
       };
     }
   }
-  return demo;
+  if (demo) return demo;
+
+  const fallbackPartner = getFallbackStore().riders.find((r) => r.userId === session.userId);
+  if (fallbackPartner) {
+    return {
+      id: fallbackPartner.userId,
+      name: fallbackPartner.user.name,
+      email: fallbackPartner.user.email || "",
+      mobile: fallbackPartner.user.mobile,
+      accountType: "B2C" as const,
+      role: "RIDER" as const,
+      businessStatus: "NONE" as const,
+      isBlocked: fallbackPartner.user.isBlocked,
+      createdAt: new Date(),
+      businessProfile: null,
+      addresses: [],
+      riderProfile: {
+        id: fallbackPartner.id,
+        userId: fallbackPartner.userId,
+        riderCode: fallbackPartner.riderCode,
+        approvalStatus: fallbackPartner.approvalStatus,
+        isOnline: fallbackPartner.isOnline,
+        vehicleType: fallbackPartner.vehicleType,
+        vehicleNumber: fallbackPartner.vehicleNumber,
+        vehicleModel: fallbackPartner.vehicleModel,
+        aadhaarNumber: null,
+        licenseNumber: fallbackPartner.licenseNumber,
+        bankAccountName: null,
+        bankAccountNo: null,
+        ifscCode: null,
+        upiId: fallbackPartner.upiId,
+        currentLat: fallbackPartner.currentLat,
+        currentLng: fallbackPartner.currentLng,
+        lastLocationAt: fallbackPartner.lastLocationAt
+          ? new Date(fallbackPartner.lastLocationAt)
+          : null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    };
+  }
+  return null;
 }
 
 export async function requireAdmin() {

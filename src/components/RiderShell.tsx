@@ -24,11 +24,11 @@ interface RiderShellProps {
 }
 
 const NAV_ITEMS = [
-  { href: "/rider/dashboard", label: "Home", icon: Home },
-  { href: "/rider/orders", label: "Orders", icon: Package },
-  { href: "/rider/map", label: "Map", icon: MapPin },
-  { href: "/rider/history", label: "History", icon: Clock },
-  { href: "/rider/profile", label: "Profile", icon: User },
+  { href: "/partner/dashboard", label: "Home", icon: Home },
+  { href: "/partner/orders", label: "Orders", icon: Package },
+  { href: "/partner/map", label: "Map", icon: MapPin },
+  { href: "/partner/history", label: "History", icon: Clock },
+  { href: "/partner/profile", label: "Profile", icon: User },
 ];
 
 export default function RiderShell({ children, title }: RiderShellProps) {
@@ -204,9 +204,9 @@ export default function RiderShell({ children, title }: RiderShellProps) {
             alt="The Veggies"
             className="w-11 h-11 rounded-full bg-white object-contain p-0.5 shrink-0"
           />
-          <div className="min-w-0">
+            <div className="min-w-0">
             <div className="font-bold text-base leading-tight truncate">The Veggies</div>
-            <div className="text-xs text-emerald-200 font-medium">Rider Panel</div>
+            <div className="text-xs text-emerald-200 font-medium">Partner Panel</div>
           </div>
         </div>
 
@@ -308,7 +308,7 @@ export default function RiderShell({ children, title }: RiderShellProps) {
                   {title || "The Veggies"}
                 </div>
                 <div className="text-[11px] font-semibold text-[#1E8E3E] leading-tight">
-                  Rider Panel
+                  Partner Panel
                 </div>
               </div>
             </Link>

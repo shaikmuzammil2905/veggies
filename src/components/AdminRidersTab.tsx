@@ -1,18 +1,26 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Bike, CheckCircle2, MapPin, Send, XCircle } from "lucide-react";
+import {
+  CheckCircle2,
+  Edit3,
+  KeyRound,
+  MapPin,
+  Plus,
+  Send,
+  Truck,
+  X,
+  XCircle,
+} from "lucide-react";
 import { useApp } from "./AppProvider";
 
-interface RiderRow {
+interface PartnerRow {
   id: string;
   riderCode: string;
   approvalStatus: string;
   isOnline: boolean;
   vehicleType: string;
   vehicleNumber: string;
-  vehicleModel?: string | null;
-  licenseNumber?: string | null;
   currentLat?: number | null;
   currentLng?: number | null;
   user: { id: string; name: string; mobile: string; email?: string | null; isBlocked: boolean };
@@ -30,44 +38,144 @@ interface UnassignedOrder {
 
 export function AdminRidersTab() {
   const { showToast } = useApp();
-  const [riders, setRiders] = useState<RiderRow[]>([]);
+  const [partners, setPartners] = useState<PartnerRow[]>([]);
   const [unassigned, setUnassigned] = useState<UnassignedOrder[]>([]);
   const [selectedOrder, setSelectedOrder] = useState("");
-  const [selectedRider, setSelectedRider] = useState("");
+  const [selectedPartner, setSelectedPartner] = useState("");
   const [filter, setFilter] = useState<"ALL" | "PENDING" | "APPROVED" | "ONLINE">("ALL");
+
+  // Create Partner Modal
+  const [createOpen, setCreateOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [createdCreds, setCreatedCreds] = useState<{
+    username: string;
+    mobile: string;
+    password: string;
+  } | null>(null);
+  const [createForm, setCreateForm] = useState({
+    name: "",
+    username: "",
+    password: "",
+    mobile: "",
+    email: "",
+    vehicleType: "Bike",
+    vehicleNumber: "",
+    status: "ACTIVE",
+  });
+
+  // Edit Partner Modal
+  const [editingPartner, setEditingPartner] = useState<PartnerRow | null>(null);
+  const [editForm, setEditForm] = useState({
+    name: "",
+    mobile: "",
+    email: "",
+    vehicleType: "",
+    vehicleNumber: "",
+    approvalStatus: "APPROVED",
+  });
+
+  // Reset Password Modal
+  const [resetTarget, setResetTarget] = useState<PartnerRow | null>(null);
+  const [newPassword, setNewPassword] = useState("");
 
   const load = useCallback(async () => {
     const res = await fetch("/api/admin/riders");
     if (res.ok) {
       const data = await res.json();
-      setRiders(data.riders || []);
+      setPartners(data.riders || []);
       setUnassigned(data.unassignedOrders || []);
       if (data.unassignedOrders?.length > 0 && !selectedOrder) {
         setSelectedOrder(data.unassignedOrders[0].id);
       }
-      const approvedOnline = (data.riders || []).find(
-        (r: RiderRow) => r.approvalStatus === "APPROVED"
+      const approved = (data.riders || []).find(
+        (r: PartnerRow) => r.approvalStatus === "APPROVED"
       );
-      if (approvedOnline && !selectedRider) {
-        setSelectedRider(approvedOnline.id);
+      if (approved && !selectedPartner) {
+        setSelectedPartner(approved.id);
       }
     }
-  }, [selectedOrder, selectedRider]);
+  }, [selectedOrder, selectedPartner]);
 
   useEffect(() => {
     const t = setTimeout(() => void load(), 0);
     return () => clearTimeout(t);
   }, [load]);
 
-  const updateRider = async (riderId: string, approvalStatus: string) => {
+  const updateStatus = async (riderId: string, approvalStatus: string) => {
     const res = await fetch("/api/admin/riders", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ riderId, approvalStatus }),
     });
     if (res.ok) {
-      showToast(`Rider ${approvalStatus.toLowerCase()}!`);
+      showToast(approvalStatus === "APPROVED" ? "Partner activated!" : "Partner deactivated!");
       load();
+    }
+  };
+
+  const handleCreatePartner = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreating(true);
+    try {
+      const res = await fetch("/api/admin/riders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "CREATE_PARTNER", ...createForm }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || "Failed to create partner", "error");
+        return;
+      }
+      setCreatedCreds(data.credentials);
+      setCreateForm({
+        name: "",
+        username: "",
+        password: "",
+        mobile: "",
+        email: "",
+        vehicleType: "Bike",
+        vehicleNumber: "",
+        status: "ACTIVE",
+      });
+      showToast("Partner account created!");
+      load();
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingPartner) return;
+    const res = await fetch("/api/admin/riders", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ riderId: editingPartner.id, ...editForm }),
+    });
+    if (res.ok) {
+      showToast("Partner details updated!");
+      setEditingPartner(null);
+      load();
+    } else {
+      showToast("Failed to update partner", "error");
+    }
+  };
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetTarget || !newPassword.trim()) return;
+    const res = await fetch("/api/admin/riders", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ riderId: resetTarget.id, newPassword: newPassword.trim() }),
+    });
+    if (res.ok) {
+      showToast("Partner password reset successfully!");
+      setResetTarget(null);
+      setNewPassword("");
+    } else {
+      showToast("Failed to reset password", "error");
     }
   };
 
@@ -76,18 +184,18 @@ export function AdminRidersTab() {
     const res = await fetch("/api/admin/riders", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ orderId: selectedOrder, riderId: selectedRider }),
+      body: JSON.stringify({ orderId: selectedOrder, riderId: selectedPartner }),
     });
     const data = await res.json();
     if (res.ok) {
-      showToast("Order assigned to rider!");
+      showToast("Order assigned to Partner!");
       load();
     } else {
       showToast(data.error || "Failed to assign order", "error");
     }
   };
 
-  const visibleRiders = riders.filter((r) => {
+  const visiblePartners = partners.filter((r) => {
     if (filter === "PENDING") return r.approvalStatus === "PENDING";
     if (filter === "APPROVED") return r.approvalStatus === "APPROVED";
     if (filter === "ONLINE") return r.isOnline;
@@ -98,10 +206,20 @@ export function AdminRidersTab() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-extrabold text-[#1B2418] flex items-center gap-2">
-          <Bike className="w-6 h-6 text-[#478D19]" /> Rider Management
+          <Truck className="w-6 h-6 text-[#478D19]" /> Partners / Riders
         </h1>
-        <div className="flex flex-wrap gap-2">
-          {(["ALL", "PENDING", "APPROVED", "ONLINE"] as const).map((f) => (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setCreatedCreds(null);
+              setCreateOpen(true);
+            }}
+            className="px-4 py-2 rounded-full bg-[#478D19] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm hover:bg-[#387113] cursor-pointer"
+          >
+            <Plus className="w-4 h-4" /> Create Partner
+          </button>
+          {(["ALL", "APPROVED", "PENDING", "ONLINE"] as const).map((f) => (
             <button
               key={f}
               type="button"
@@ -110,18 +228,18 @@ export function AdminRidersTab() {
                 filter === f ? "bg-[#478D19] text-white" : "bg-white border border-[#DCE8CF]"
               }`}
             >
-              {f}
+              {f === "APPROVED" ? "ACTIVE" : f}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Assign Order to Rider */}
+      {/* Assign Order to Partner */}
       <form
         onSubmit={assignOrder}
         className="bg-white rounded-2xl border border-[#E5EEDB] p-5 space-y-3 shadow-xs"
       >
-        <h2 className="font-bold text-sm text-[#1E5C0A]">Assign Order to Approved Rider</h2>
+        <h2 className="font-bold text-sm text-[#1E5C0A]">Assign Order to Active Partner</h2>
         {unassigned.length === 0 ? (
           <p className="text-xs text-gray-500">All active orders are currently assigned.</p>
         ) : (
@@ -133,16 +251,16 @@ export function AdminRidersTab() {
             >
               {unassigned.map((o) => (
                 <option key={o.id} value={o.id}>
-                  {o.orderNumber} · {o.user.name} (₹{o.totalAmount})
+                  #{o.orderNumber} · {o.user.name} (₹{o.totalAmount})
                 </option>
               ))}
             </select>
             <select
-              value={selectedRider}
-              onChange={(e) => setSelectedRider(e.target.value)}
+              value={selectedPartner}
+              onChange={(e) => setSelectedPartner(e.target.value)}
               className="px-3 py-2.5 rounded-xl border border-[#DCE8CF] text-xs"
             >
-              {riders
+              {partners
                 .filter((r) => r.approvalStatus === "APPROVED")
                 .map((r) => (
                   <option key={r.id} value={r.id}>
@@ -160,28 +278,29 @@ export function AdminRidersTab() {
         )}
       </form>
 
-      {/* Riders Table */}
+      {/* Partners Table */}
       <div className="bg-white rounded-2xl border border-[#E5EEDB] overflow-x-auto shadow-xs">
         <table className="w-full text-xs text-left">
           <thead className="bg-[#FAFCF7] text-gray-600">
             <tr>
-              <th className="p-3">Rider</th>
+              <th className="p-3">Partner</th>
               <th className="p-3">Vehicle</th>
               <th className="p-3">Status</th>
-              <th className="p-3">Live GPS</th>
-              <th className="p-3">Deliveries / Earnings</th>
+              <th className="p-3">Orders</th>
+              <th className="p-3">GPS</th>
               <th className="p-3">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#E5EEDB]">
-            {visibleRiders.map((r) => {
-              const totalEarn = r.earnings.reduce((s, e) => s + e.amount + e.incentive, 0);
+            {visiblePartners.map((r) => {
+              const completed = r.assignments.filter((a) => a.status === "DELIVERED").length;
+              const pending = r.assignments.length - completed;
               return (
                 <tr key={r.id}>
                   <td className="p-3">
                     <p className="font-bold text-[#1B2418]">{r.user.name}</p>
                     <p className="text-[11px] text-gray-500">
-                      {r.riderCode} · +91 {r.user.mobile}
+                      Username: <b>{r.riderCode}</b> · +91 {r.user.mobile}
                     </p>
                   </td>
                   <td className="p-3">
@@ -198,10 +317,16 @@ export function AdminRidersTab() {
                           : "bg-red-100 text-red-700"
                       }`}
                     >
-                      {r.approvalStatus}
+                      {r.approvalStatus === "APPROVED" ? "ACTIVE" : r.approvalStatus}
                     </span>
                     <p className="text-[10px] font-semibold">
                       {r.isOnline ? "🟢 Online" : "⚪ Offline"}
+                    </p>
+                  </td>
+                  <td className="p-3">
+                    <p className="font-bold">{r.assignments.length} total</p>
+                    <p className="text-[11px] text-gray-500">
+                      {completed} done · {pending} pending
                     </p>
                   </td>
                   <td className="p-3">
@@ -212,42 +337,55 @@ export function AdminRidersTab() {
                         rel="noreferrer"
                         className="text-[#478D19] font-bold flex items-center gap-1 hover:underline"
                       >
-                        <MapPin className="w-3.5 h-3.5" /> Track GPS
+                        <MapPin className="w-3.5 h-3.5" /> Track
                       </a>
                     ) : (
-                      <span className="text-gray-400">No GPS ping</span>
+                      <span className="text-gray-400">–</span>
                     )}
-                  </td>
-                  <td className="p-3">
-                    <p className="font-bold">{r.assignments.length} assigned</p>
-                    <p className="text-[11px] text-[#478D19] font-semibold">₹{totalEarn}</p>
                   </td>
                   <td className="p-3 flex flex-wrap gap-1.5">
-                    {r.approvalStatus !== "APPROVED" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingPartner(r);
+                        setEditForm({
+                          name: r.user.name,
+                          mobile: r.user.mobile,
+                          email: r.user.email || "",
+                          vehicleType: r.vehicleType,
+                          vehicleNumber: r.vehicleNumber,
+                          approvalStatus: r.approvalStatus,
+                        });
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-[#EFF8E5] text-[#28630E] font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Edit3 className="w-3 h-3" /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setResetTarget(r);
+                        setNewPassword("");
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      <KeyRound className="w-3 h-3" /> Reset Pass
+                    </button>
+                    {r.approvalStatus !== "APPROVED" ? (
                       <button
                         type="button"
-                        onClick={() => updateRider(r.id, "APPROVED")}
+                        onClick={() => updateStatus(r.id, "APPROVED")}
                         className="px-2.5 py-1 rounded-lg bg-[#478D19] text-white font-bold flex items-center gap-1 cursor-pointer"
                       >
-                        <CheckCircle2 className="w-3 h-3" /> Approve
+                        <CheckCircle2 className="w-3 h-3" /> Activate
                       </button>
-                    )}
-                    {r.approvalStatus === "PENDING" && (
+                    ) : (
                       <button
                         type="button"
-                        onClick={() => updateRider(r.id, "REJECTED")}
-                        className="px-2.5 py-1 rounded-lg bg-red-100 text-red-700 font-bold flex items-center gap-1 cursor-pointer"
+                        onClick={() => updateStatus(r.id, "SUSPENDED")}
+                        className="px-2.5 py-1 rounded-lg border border-red-200 text-red-600 font-bold flex items-center gap-1 cursor-pointer"
                       >
-                        <XCircle className="w-3 h-3" /> Reject
-                      </button>
-                    )}
-                    {r.approvalStatus === "APPROVED" && (
-                      <button
-                        type="button"
-                        onClick={() => updateRider(r.id, "SUSPENDED")}
-                        className="px-2.5 py-1 rounded-lg border border-red-200 text-red-600 font-bold cursor-pointer"
-                      >
-                        Suspend
+                        <XCircle className="w-3 h-3" /> Deactivate
                       </button>
                     )}
                   </td>
@@ -257,6 +395,242 @@ export function AdminRidersTab() {
           </tbody>
         </table>
       </div>
+
+      {/* Create Partner Modal */}
+      {createOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-2 border-b border-[#E5EEDB]">
+              <h3 className="font-extrabold text-base text-[#1E5C0A]">Create Partner Account</h3>
+              <button
+                type="button"
+                onClick={() => setCreateOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-gray-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {createdCreds ? (
+              <div className="space-y-3">
+                <div className="p-4 rounded-2xl bg-[#EFF8E5] border border-[#CFE8B8] space-y-1.5 text-xs">
+                  <div className="font-extrabold text-[#1E5C0A] text-sm">
+                    Partner Credentials Ready
+                  </div>
+                  <div>
+                    Share these credentials with the Partner to sign in at <b>/partner/login</b>:
+                  </div>
+                  <div className="pt-1 font-mono bg-white p-3 rounded-xl border border-[#DCE8CF] space-y-1">
+                    <div>Username: <b>{createdCreds.username}</b></div>
+                    <div>Mobile: <b>{createdCreds.mobile}</b></div>
+                    <div>Password: <b>{createdCreds.password}</b></div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCreateOpen(false)}
+                  className="w-full py-2.5 rounded-xl bg-[#478D19] text-white text-xs font-bold"
+                >
+                  Done
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleCreatePartner} className="space-y-3">
+                <input
+                  required
+                  placeholder="Partner Full Name *"
+                  value={createForm.name}
+                  onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
+                  className="w-full px-3 py-2.5 rounded-xl border border-[#DCE8CF] text-sm"
+                />
+                <div className="grid grid-cols-2 gap-2.5">
+                  <input
+                    required
+                    placeholder="Username (e.g. RDR-105) *"
+                    value={createForm.username}
+                    onChange={(e) => setCreateForm({ ...createForm, username: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl border border-[#DCE8CF] text-sm"
+                  />
+                  <input
+                    required
+                    type="text"
+                    minLength={6}
+                    placeholder="Password *"
+                    value={createForm.password}
+                    onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl border border-[#DCE8CF] text-sm"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <input
+                    required
+                    placeholder="Mobile (10 digits) *"
+                    value={createForm.mobile}
+                    onChange={(e) => setCreateForm({ ...createForm, mobile: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl border border-[#DCE8CF] text-sm"
+                  />
+                  <input
+                    type="email"
+                    placeholder="Email (Optional)"
+                    value={createForm.email}
+                    onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl border border-[#DCE8CF] text-sm"
+                  />
+                </div>
+                <div className="grid grid-cols-3 gap-2.5">
+                  <input
+                    placeholder="Vehicle Type"
+                    value={createForm.vehicleType}
+                    onChange={(e) => setCreateForm({ ...createForm, vehicleType: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl border border-[#DCE8CF] text-sm"
+                  />
+                  <input
+                    placeholder="Vehicle No."
+                    value={createForm.vehicleNumber}
+                    onChange={(e) => setCreateForm({ ...createForm, vehicleNumber: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl border border-[#DCE8CF] text-sm"
+                  />
+                  <select
+                    value={createForm.status}
+                    onChange={(e) => setCreateForm({ ...createForm, status: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl border border-[#DCE8CF] text-sm bg-white"
+                  >
+                    <option value="ACTIVE">Active</option>
+                    <option value="INACTIVE">Inactive</option>
+                  </select>
+                </div>
+                <button
+                  type="submit"
+                  disabled={creating}
+                  className="w-full py-3 rounded-xl bg-[#478D19] text-white text-xs font-bold hover:bg-[#387113] disabled:opacity-60"
+                >
+                  {creating ? "Creating Partner..." : "Create Partner & Generate Credentials"}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Edit Partner Modal */}
+      {editingPartner && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveEdit}
+            className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3.5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-[#E5EEDB]">
+              <h3 className="font-extrabold text-base text-[#1E5C0A]">
+                Edit Partner: {editingPartner.riderCode}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingPartner(null)}
+                className="p-1.5 rounded-lg hover:bg-gray-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <input
+              required
+              placeholder="Partner Name"
+              value={editForm.name}
+              onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+              className="w-full px-3 py-2.5 rounded-xl border border-[#DCE8CF] text-sm"
+            />
+            <div className="grid grid-cols-2 gap-2.5">
+              <input
+                required
+                placeholder="Mobile"
+                value={editForm.mobile}
+                onChange={(e) => setEditForm({ ...editForm, mobile: e.target.value })}
+                className="w-full px-3 py-2.5 rounded-xl border border-[#DCE8CF] text-sm"
+              />
+              <input
+                placeholder="Email"
+                value={editForm.email}
+                onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                className="w-full px-3 py-2.5 rounded-xl border border-[#DCE8CF] text-sm"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <input
+                placeholder="Vehicle Type"
+                value={editForm.vehicleType}
+                onChange={(e) => setEditForm({ ...editForm, vehicleType: e.target.value })}
+                className="w-full px-3 py-2.5 rounded-xl border border-[#DCE8CF] text-sm"
+              />
+              <input
+                placeholder="Vehicle No."
+                value={editForm.vehicleNumber}
+                onChange={(e) => setEditForm({ ...editForm, vehicleNumber: e.target.value })}
+                className="w-full px-3 py-2.5 rounded-xl border border-[#DCE8CF] text-sm"
+              />
+            </div>
+            <select
+              value={editForm.approvalStatus}
+              onChange={(e) => setEditForm({ ...editForm, approvalStatus: e.target.value })}
+              className="w-full px-3 py-2.5 rounded-xl border border-[#DCE8CF] text-sm bg-white"
+            >
+              <option value="APPROVED">Active</option>
+              <option value="SUSPENDED">Inactive</option>
+            </select>
+            <div className="flex gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingPartner(null)}
+                className="flex-1 py-2.5 rounded-xl border border-gray-200 text-xs font-bold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="flex-1 py-2.5 rounded-xl bg-[#478D19] text-white text-xs font-bold"
+              >
+                Save Changes
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Reset Password Modal */}
+      {resetTarget && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleResetPassword}
+            className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-3.5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-[#E5EEDB]">
+              <h3 className="font-extrabold text-base text-[#1E5C0A]">
+                Reset Password · {resetTarget.user.name}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setResetTarget(null)}
+                className="p-1.5 rounded-lg hover:bg-gray-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <input
+              required
+              type="text"
+              minLength={6}
+              placeholder="Enter New Password (min 6 chars)"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              className="w-full px-3 py-2.5 rounded-xl border border-[#DCE8CF] text-sm"
+            />
+            <button
+              type="submit"
+              className="w-full py-2.5 rounded-xl bg-[#478D19] text-white text-xs font-bold"
+            >
+              Update Partner Password
+            </button>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
