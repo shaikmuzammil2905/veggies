@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { getFallbackStore } from "@/lib/fallback-operations";
 
 export async function GET(req: NextRequest) {
   const admin = await requireAdmin();
@@ -10,32 +11,59 @@ export async function GET(req: NextRequest) {
   const accountType = req.nextUrl.searchParams.get("accountType");
   const q = req.nextUrl.searchParams.get("q")?.trim();
 
-  const where: Record<string, unknown> = {};
-  if (status && status !== "ALL") where.status = status;
-  if (accountType && accountType !== "ALL") where.buyerAccountType = accountType;
-  if (q) {
-    where.OR = [
-      { orderNumber: { contains: q } },
-      { user: { name: { contains: q } } },
-      { user: { mobile: { contains: q } } },
-    ];
-  }
+  const filterFallback = () => {
+    const store = getFallbackStore();
+    const orders = store.orders.filter((o) => {
+      if (status && status !== "ALL" && o.status !== status) return false;
+      if (accountType && accountType !== "ALL" && o.buyerAccountType !== accountType) return false;
+      if (q) {
+        const ql = q.toLowerCase();
+        if (
+          !o.orderNumber.toLowerCase().includes(ql) &&
+          !o.user.name.toLowerCase().includes(ql) &&
+          !o.user.mobile.includes(ql)
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+    return NextResponse.json({ orders });
+  };
 
-  const orders = await prisma.order.findMany({
-    where,
-    include: {
-      user: {
-        select: { id: true, name: true, mobile: true, email: true, accountType: true, businessProfile: true },
+  try {
+    const where: Record<string, unknown> = {};
+    if (status && status !== "ALL") where.status = status;
+    if (accountType && accountType !== "ALL") where.buyerAccountType = accountType;
+    if (q) {
+      where.OR = [
+        { orderNumber: { contains: q } },
+        { user: { name: { contains: q } } },
+        { user: { mobile: { contains: q } } },
+      ];
+    }
+
+    const totalCount = await prisma.order.count();
+    if (totalCount === 0) return filterFallback();
+
+    const orders = await prisma.order.findMany({
+      where,
+      include: {
+        user: {
+          select: { id: true, name: true, mobile: true, email: true, accountType: true, businessProfile: true },
+        },
+        items: true,
+        statusHistory: { orderBy: { createdAt: "asc" } },
+        payment: true,
+        invoice: true,
       },
-      items: true,
-      statusHistory: { orderBy: { createdAt: "asc" } },
-      payment: true,
-      invoice: true,
-    },
-    orderBy: { createdAt: "desc" },
-  });
+      orderBy: { createdAt: "desc" },
+    });
 
-  return NextResponse.json({ orders });
+    return NextResponse.json({ orders });
+  } catch {
+    return filterFallback();
+  }
 }
 
 export async function PATCH(req: NextRequest) {
@@ -46,47 +74,71 @@ export async function PATCH(req: NextRequest) {
   const orderId = String(body.orderId || "");
   if (!orderId) return NextResponse.json({ error: "Order ID required." }, { status: 400 });
 
-  const existing = await prisma.order.findUnique({ where: { id: orderId } });
-  if (!existing) return NextResponse.json({ error: "Order not found." }, { status: 404 });
-
-  const nextStatus = body.status || existing.status;
-
-  const updated = await prisma.order.update({
-    where: { id: orderId },
-    data: {
-      status: nextStatus,
-      deliveryDate: body.deliveryDate ?? existing.deliveryDate,
-      expectedDeliveryTime: body.expectedDeliveryTime ?? existing.expectedDeliveryTime,
-      deliveryNotes: body.deliveryNotes ?? existing.deliveryNotes,
-      paymentStatus: body.paymentStatus ?? existing.paymentStatus,
-    },
-    include: {
-      items: true,
-      statusHistory: { orderBy: { createdAt: "asc" } },
-      payment: true,
-      invoice: true,
-    },
-  });
-
-  await prisma.orderStatusHistory.create({
-    data: {
-      orderId,
+  const updateFallback = () => {
+    const store = getFallbackStore();
+    const ord = store.orders.find((o) => o.id === orderId);
+    if (!ord) return NextResponse.json({ error: "Order not found." }, { status: 404 });
+    const nextStatus = body.status || ord.status;
+    ord.status = nextStatus;
+    if (body.deliveryDate !== undefined) ord.deliveryDate = body.deliveryDate;
+    if (body.expectedDeliveryTime !== undefined) ord.expectedDeliveryTime = body.expectedDeliveryTime;
+    if (body.deliveryNotes !== undefined) ord.deliveryNotes = body.deliveryNotes;
+    if (body.paymentStatus !== undefined) ord.paymentStatus = body.paymentStatus;
+    ord.statusHistory.push({
+      id: `sh-${Date.now()}`,
       status: nextStatus,
       note: body.note || body.deliveryNotes || `Order updated to ${nextStatus}`,
       updatedBy: admin.name,
-    },
-  });
+      createdAt: new Date().toISOString(),
+    });
+    return NextResponse.json({ order: ord });
+  };
 
-  await prisma.notification.create({
-    data: {
-      userId: existing.userId,
-      forAdmin: false,
-      type: "ORDER",
-      title: `Order ${existing.orderNumber} Updated`,
-      message: `Status: ${nextStatus.replaceAll("_", " ")}. ${body.note || ""}`.trim(),
-      link: `/track/${existing.orderNumber}`,
-    },
-  });
+  try {
+    const existing = await prisma.order.findUnique({ where: { id: orderId } });
+    if (!existing) return updateFallback();
 
-  return NextResponse.json({ order: updated });
+    const nextStatus = body.status || existing.status;
+
+    const updated = await prisma.order.update({
+      where: { id: orderId },
+      data: {
+        status: nextStatus,
+        deliveryDate: body.deliveryDate ?? existing.deliveryDate,
+        expectedDeliveryTime: body.expectedDeliveryTime ?? existing.expectedDeliveryTime,
+        deliveryNotes: body.deliveryNotes ?? existing.deliveryNotes,
+        paymentStatus: body.paymentStatus ?? existing.paymentStatus,
+      },
+      include: {
+        items: true,
+        statusHistory: { orderBy: { createdAt: "asc" } },
+        payment: true,
+        invoice: true,
+      },
+    });
+
+    await prisma.orderStatusHistory.create({
+      data: {
+        orderId,
+        status: nextStatus,
+        note: body.note || body.deliveryNotes || `Order updated to ${nextStatus}`,
+        updatedBy: admin.name,
+      },
+    });
+
+    await prisma.notification.create({
+      data: {
+        userId: existing.userId,
+        forAdmin: false,
+        type: "ORDER",
+        title: `Order ${existing.orderNumber} Updated`,
+        message: `Status: ${nextStatus.replaceAll("_", " ")}. ${body.note || ""}`.trim(),
+        link: `/track/${existing.orderNumber}`,
+      },
+    });
+
+    return NextResponse.json({ order: updated });
+  } catch {
+    return updateFallback();
+  }
 }

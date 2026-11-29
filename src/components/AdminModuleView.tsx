@@ -507,19 +507,22 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
       {/* DASHBOARD matching image copy 38.png */}
       {section === "dashboard" && (
         <div className="space-y-5 animate-fade-up">
-          {/* Green Welcome Banner */}
-          <div className="relative rounded-3xl bg-gradient-to-r from-[#2D7A12] via-[#478D19] to-[#6AB823] text-white p-5 md:p-7 overflow-hidden shadow-md flex items-center justify-between gap-4">
-            <div className="relative z-10 max-w-md">
-              <h1 className="text-xl sm:text-2xl md:text-3xl font-black">Welcome Admin 👋</h1>
-              <p className="text-xs sm:text-sm text-white/90 mt-1.5 leading-relaxed">
+          {/* Green Welcome Banner with Fresh Produce Background */}
+          <div className="relative rounded-3xl border border-[#C6E8C5] min-h-[140px] sm:min-h-[168px] p-5 md:p-7 overflow-hidden shadow-md flex items-center justify-between gap-4">
+            <img
+              src="/images/admin-hero-bg.png"
+              alt="Fresh Vegetables"
+              className="absolute inset-0 w-full h-full object-cover object-right"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#EBF8E8]/95 via-[#EBF8E8]/85 to-transparent" />
+            <div className="relative z-10 max-w-[70%] sm:max-w-md">
+              <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-[#075B20]">
+                Welcome Admin 👋
+              </h1>
+              <p className="text-xs sm:text-sm font-semibold text-[#196E30] mt-1.5 leading-relaxed">
                 Manage orders, products, users and deliveries efficiently.
               </p>
             </div>
-            <img
-              src="/images/vegetable-basket.png"
-              alt="Fresh Vegetables"
-              className="w-32 sm:w-48 md:w-56 h-24 sm:h-32 object-cover rounded-2xl shrink-0 opacity-95"
-            />
           </div>
 
           {/* 5 Pastel Stat Cards */}
@@ -715,23 +718,44 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
               />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <input
-                placeholder="Image 1 (Primary URL)"
-                value={prodForm.imageUrl}
-                onChange={(e) => setProdForm({ ...prodForm, imageUrl: e.target.value })}
-                className="px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm"
-              />
+              <div className="space-y-1.5">
+                <input
+                  placeholder="Image 1 (Primary URL)"
+                  value={prodForm.imageUrl}
+                  onChange={(e) => setProdForm({ ...prodForm, imageUrl: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm"
+                />
+                <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#478D19] cursor-pointer hover:underline">
+                  <span>Upload Image File</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        if (typeof reader.result === "string") {
+                          setProdForm((prev) => ({ ...prev, imageUrl: reader.result as string }));
+                        }
+                      };
+                      reader.readAsDataURL(file);
+                    }}
+                  />
+                </label>
+              </div>
               <input
                 placeholder="Image 2 URL (Optional)"
                 value={prodForm.imageUrl2}
                 onChange={(e) => setProdForm({ ...prodForm, imageUrl2: e.target.value })}
-                className="px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm"
+                className="px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm h-10"
               />
               <input
                 placeholder="Image 3 URL (Optional)"
                 value={prodForm.imageUrl3}
                 onChange={(e) => setProdForm({ ...prodForm, imageUrl3: e.target.value })}
-                className="px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm"
+                className="px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm h-10"
               />
             </div>
             <input

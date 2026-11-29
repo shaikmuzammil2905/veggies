@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Clock, XCircle } from "lucide-react";
+import { BarChart3, CheckCircle2, Clock, XCircle } from "lucide-react";
 import RiderShell from "@/components/RiderShell";
 
 interface HistoryItem {
@@ -44,17 +44,64 @@ export default function RiderHistoryPage() {
     return () => clearTimeout(t);
   }, []);
 
+  const deliveredCount = items.filter((i) => i.status === "DELIVERED").length;
+  const failedCount = items.filter((i) => i.status === "FAILED").length;
+  const totalValueDelivered = items
+    .filter((i) => i.status === "DELIVERED")
+    .reduce((s, i) => s + (i.order.total || 0), 0);
+  const successRate =
+    items.length > 0 ? Math.round((deliveredCount / items.length) * 100) : 100;
+
   return (
     <RiderShell title="Delivery History">
       <div className="max-w-4xl mx-auto px-3.5 sm:px-6 py-4 space-y-4">
+        {/* Past Delivery Performance Analysis */}
+        <section className="bg-white rounded-3xl p-4 sm:p-5 border border-[#DCEFD9] shadow-sm space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-extrabold text-sm text-[#075B20] flex items-center gap-1.5">
+              <BarChart3 className="w-4 h-4" />
+              Past Delivery Analysis
+            </h2>
+            <Link
+              href="/rider/earnings"
+              className="text-xs font-bold text-[#087C2C] hover:underline"
+            >
+              Earnings Analytics →
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div className="p-3 rounded-2xl bg-[#F2FAF1] border border-[#D4EED3]">
+              <div className="text-[11px] font-bold text-gray-500">Completed Trips</div>
+              <div className="text-xl font-extrabold text-[#075B20] mt-0.5">
+                {loading ? "–" : deliveredCount}
+              </div>
+            </div>
+            <div className="p-3 rounded-2xl bg-[#FFF6F6] border border-red-100">
+              <div className="text-[11px] font-bold text-gray-500">Failed Trips</div>
+              <div className="text-xl font-extrabold text-red-600 mt-0.5">
+                {loading ? "–" : failedCount}
+              </div>
+            </div>
+            <div className="p-3 rounded-2xl bg-[#EAF7E9] border border-[#C6E8C5]">
+              <div className="text-[11px] font-bold text-gray-500">Success Rate</div>
+              <div className="text-xl font-extrabold text-[#087C2C] mt-0.5">
+                {loading ? "–" : `${successRate}%`}
+              </div>
+            </div>
+            <div className="p-3 rounded-2xl bg-[#F6FBF5] border border-[#DCEFD9]">
+              <div className="text-[11px] font-bold text-gray-500">Order Value Delivered</div>
+              <div className="text-xl font-extrabold text-[#075B20] mt-0.5">
+                ₹{loading ? "–" : totalValueDelivered.toFixed(0)}
+              </div>
+            </div>
+          </div>
+        </section>
+
         <div className="flex items-center justify-between">
-          <h1 className="font-extrabold text-lg text-[#0F2418]">Completed & Failed Trips</h1>
-          <Link
-            href="/rider/earnings"
-            className="text-xs font-bold text-[#087C2C] hover:underline"
-          >
-            View Earnings →
-          </Link>
+          <h1 className="font-extrabold text-base sm:text-lg text-[#0F2418]">
+            Completed & Failed Trips
+          </h1>
         </div>
 
         {loading ? (
