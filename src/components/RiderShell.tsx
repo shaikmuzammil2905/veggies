@@ -37,6 +37,7 @@ export default function RiderShell({ children, title }: RiderShellProps) {
   const router = useRouter();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [togglingOnline, setTogglingOnline] = useState(false);
+  const [localOnline, setLocalOnline] = useState<boolean | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
@@ -62,9 +63,13 @@ export default function RiderShell({ children, title }: RiderShellProps) {
     return () => clearTimeout(timer);
   }, [user, pathname]);
 
+  const isOnline =
+    localOnline !== null ? localOnline : Boolean(user?.riderProfile?.isOnline);
+
   const handleToggleOnline = async () => {
     if (!user?.riderProfile || togglingOnline) return;
-    const nextOnline = !user.riderProfile.isOnline;
+    const nextOnline = !isOnline;
+    setLocalOnline(nextOnline);
     setTogglingOnline(true);
     try {
       const res = await fetch("/api/rider/dashboard", {
@@ -73,12 +78,17 @@ export default function RiderShell({ children, title }: RiderShellProps) {
         body: JSON.stringify({ isOnline: nextOnline }),
       });
       if (!res.ok) {
+        setLocalOnline(!nextOnline);
         const err = await res.json().catch(() => ({}));
         throw new Error(err.error || "Failed to update status");
       }
+      window.dispatchEvent(
+        new CustomEvent("rider-status-changed", { detail: { isOnline: nextOnline } })
+      );
       await refreshSession();
       showToast(nextOnline ? "You are now Online" : "You are now Offline");
     } catch (error) {
+      setLocalOnline(!nextOnline);
       showToast(error instanceof Error ? error.message : "Failed to update status", "error");
     } finally {
       setTogglingOnline(false);
@@ -183,8 +193,6 @@ export default function RiderShell({ children, title }: RiderShellProps) {
       </div>
     );
   }
-
-  const isOnline = Boolean(user.riderProfile?.isOnline);
 
   return (
     <div className="min-h-screen bg-[#F3FAF2] text-[#0F2418] flex flex-col lg:flex-row">

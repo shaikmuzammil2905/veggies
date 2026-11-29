@@ -1,6 +1,7 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { prisma } from "./prisma";
+import { getFallbackStore } from "./fallback-operations";
 
 export const SESSION_COOKIE_NAME = "veggies_session";
 
@@ -207,7 +208,25 @@ export async function getCurrentUser() {
     // Fallback to signed demo session when DB is unavailable
   }
 
-  return DEMO_USERS.find((d) => d.id === session.userId) || null;
+  const demo = DEMO_USERS.find((d) => d.id === session.userId) || null;
+  if (demo && demo.role === "RIDER" && "riderProfile" in demo && demo.riderProfile) {
+    const liveRider = getFallbackStore().riders.find(
+      (r) => r.userId === demo.id || r.riderCode === demo.riderProfile?.riderCode
+    );
+    if (liveRider) {
+      return {
+        ...demo,
+        riderProfile: {
+          ...demo.riderProfile,
+          approvalStatus: liveRider.approvalStatus,
+          isOnline: liveRider.isOnline,
+          currentLat: liveRider.currentLat,
+          currentLng: liveRider.currentLng,
+        },
+      };
+    }
+  }
+  return demo;
 }
 
 export async function requireAdmin() {

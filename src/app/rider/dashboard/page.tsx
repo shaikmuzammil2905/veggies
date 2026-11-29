@@ -81,7 +81,17 @@ export default function RiderDashboardPage() {
     const t = setTimeout(() => {
       void loadDashboard();
     }, 0);
-    return () => clearTimeout(t);
+    const onStatusChange = (e: Event) => {
+      const detail = (e as CustomEvent<{ isOnline: boolean }>).detail;
+      setData((prev) =>
+        prev ? { ...prev, rider: { ...prev.rider, isOnline: detail.isOnline } } : prev
+      );
+    };
+    window.addEventListener("rider-status-changed", onStatusChange);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("rider-status-changed", onStatusChange);
+    };
   }, [loadDashboard]);
 
   const handleSyncGps = () => {
@@ -200,54 +210,62 @@ export default function RiderDashboardPage() {
         </section>
 
         {/* 4 Colorful Stat Cards matching reference */}
-        <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="rounded-2xl p-3.5 bg-gradient-to-br from-[#F4FBF3] to-[#E2F5E0] border border-[#CFEBD0] shadow-sm">
-            <div className="flex items-start justify-between">
-              <div className="text-xs font-bold text-[#0F4D21]">Today&apos;s Orders</div>
-              <div className="w-8 h-8 rounded-xl bg-white/90 text-[#087C2C] flex items-center justify-center shadow-xs">
-                <Package className="w-4 h-4" />
+        <section className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+          <div className="rounded-2xl p-3 sm:p-3.5 bg-gradient-to-br from-[#F4FBF3] to-[#E2F5E0] border border-[#CFEBD0] shadow-sm">
+            <div className="flex items-center justify-between gap-1.5">
+              <div className="text-[11px] sm:text-xs font-bold text-[#0F4D21] whitespace-nowrap truncate">
+                Today&apos;s Orders
+              </div>
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-white/90 text-[#087C2C] flex items-center justify-center shadow-xs shrink-0">
+                <Package className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </div>
             </div>
-            <div className="text-2xl sm:text-3xl font-extrabold text-[#075B20] mt-2">
+            <div className="text-2xl sm:text-3xl font-extrabold text-[#075B20] mt-1.5">
               {loading ? "–" : data?.stats.todaysOrders ?? 0}
             </div>
           </div>
 
-          <div className="rounded-2xl p-3.5 bg-gradient-to-br from-[#F1FAF2] to-[#DBF2DD] border border-[#C6E7C9] shadow-sm">
-            <div className="flex items-start justify-between">
-              <div className="text-xs font-bold text-[#0F4D21]">Completed</div>
-              <div className="w-8 h-8 rounded-xl bg-white/90 text-[#129E42] flex items-center justify-center shadow-xs">
-                <CheckCircle2 className="w-4 h-4" />
+          <div className="rounded-2xl p-3 sm:p-3.5 bg-gradient-to-br from-[#F1FAF2] to-[#DBF2DD] border border-[#C6E7C9] shadow-sm">
+            <div className="flex items-center justify-between gap-1.5">
+              <div className="text-[11px] sm:text-xs font-bold text-[#0F4D21] whitespace-nowrap truncate">
+                Completed
+              </div>
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-white/90 text-[#129E42] flex items-center justify-center shadow-xs shrink-0">
+                <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </div>
             </div>
-            <div className="text-2xl sm:text-3xl font-extrabold text-[#075B20] mt-2">
+            <div className="text-2xl sm:text-3xl font-extrabold text-[#075B20] mt-1.5">
               {loading ? "–" : data?.stats.completed ?? 0}
             </div>
           </div>
 
-          <div className="rounded-2xl p-3.5 bg-gradient-to-br from-[#FFF9EC] to-[#FDECC8] border border-[#F5DAA0] shadow-sm">
-            <div className="flex items-start justify-between">
-              <div className="text-xs font-bold text-[#7A4B00]">On the Way</div>
-              <div className="w-8 h-8 rounded-xl bg-white/90 text-[#D97706] flex items-center justify-center shadow-xs">
-                <Truck className="w-4 h-4" />
+          <div className="rounded-2xl p-3 sm:p-3.5 bg-gradient-to-br from-[#FFF9EC] to-[#FDECC8] border border-[#F5DAA0] shadow-sm">
+            <div className="flex items-center justify-between gap-1.5">
+              <div className="text-[11px] sm:text-xs font-bold text-[#7A4B00] whitespace-nowrap truncate">
+                On the Way
+              </div>
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-white/90 text-[#D97706] flex items-center justify-center shadow-xs shrink-0">
+                <Truck className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </div>
             </div>
-            <div className="text-2xl sm:text-3xl font-extrabold text-[#7A4B00] mt-2">
+            <div className="text-2xl sm:text-3xl font-extrabold text-[#7A4B00] mt-1.5">
               {loading ? "–" : data?.stats.onTheWay ?? 0}
             </div>
           </div>
 
           <Link
             href="/rider/earnings"
-            className="rounded-2xl p-3.5 bg-gradient-to-br from-[#EDF9EE] to-[#D4EFD6] border border-[#BBE2BE] shadow-sm hover:shadow-md transition"
+            className="rounded-2xl p-3 sm:p-3.5 bg-gradient-to-br from-[#EDF9EE] to-[#D4EFD6] border border-[#BBE2BE] shadow-sm hover:shadow-md transition"
           >
-            <div className="flex items-start justify-between">
-              <div className="text-xs font-bold text-[#0F4D21]">Today&apos;s Earnings</div>
-              <div className="w-8 h-8 rounded-xl bg-white/90 text-[#087C2C] flex items-center justify-center shadow-xs">
-                <IndianRupee className="w-4 h-4" />
+            <div className="flex items-center justify-between gap-1.5">
+              <div className="text-[11px] sm:text-xs font-bold text-[#0F4D21] whitespace-nowrap truncate">
+                Today&apos;s Earnings
+              </div>
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-white/90 text-[#087C2C] flex items-center justify-center shadow-xs shrink-0">
+                <IndianRupee className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </div>
             </div>
-            <div className="text-2xl sm:text-3xl font-extrabold text-[#075B20] mt-2">
+            <div className="text-2xl sm:text-3xl font-extrabold text-[#075B20] mt-1.5">
               ₹{loading ? "–" : data?.stats.todaysEarnings ?? 0}
             </div>
           </Link>
@@ -386,7 +404,7 @@ export default function RiderDashboardPage() {
         </section>
 
         {/* 3 Quick Action Buttons matching reference */}
-        <section className="grid grid-cols-3 gap-2.5">
+        <section className="grid grid-cols-3 gap-2">
           <button
             onClick={() => {
               if (!primaryOrder) {
@@ -396,10 +414,10 @@ export default function RiderDashboardPage() {
               setQrInput(primaryOrder.pickupCode || "");
               setQrModalOpen(true);
             }}
-            className="flex flex-col sm:flex-row items-center justify-center gap-1.5 py-3 px-2 rounded-2xl bg-[#087C2C] text-white font-bold text-xs shadow-sm hover:bg-[#075B20] transition"
+            className="flex items-center justify-center gap-1 py-3 px-1.5 rounded-2xl bg-[#087C2C] text-white font-bold text-[11px] sm:text-xs shadow-sm hover:bg-[#075B20] transition whitespace-nowrap"
           >
-            <QrCode className="w-4 h-4" />
-            <span>Scan Order QR</span>
+            <QrCode className="w-3.5 h-3.5 shrink-0" />
+            <span>Scan QR</span>
           </button>
 
           <a
@@ -412,9 +430,9 @@ export default function RiderDashboardPage() {
             }
             target={primaryOrder ? "_blank" : undefined}
             rel={primaryOrder ? "noopener noreferrer" : undefined}
-            className="flex flex-col sm:flex-row items-center justify-center gap-1.5 py-3 px-2 rounded-2xl bg-[#129E42] text-white font-bold text-xs shadow-sm hover:bg-[#087C2C] transition text-center"
+            className="flex items-center justify-center gap-1 py-3 px-1.5 rounded-2xl bg-[#129E42] text-white font-bold text-[11px] sm:text-xs shadow-sm hover:bg-[#087C2C] transition whitespace-nowrap"
           >
-            <Navigation className="w-4 h-4" />
+            <Navigation className="w-3.5 h-3.5 shrink-0" />
             <span>Navigate</span>
           </a>
 
@@ -426,10 +444,10 @@ export default function RiderDashboardPage() {
                 showToast("No active customer to call", "error");
               }
             }}
-            className="flex flex-col sm:flex-row items-center justify-center gap-1.5 py-3 px-2 rounded-2xl bg-[#075B20] text-white font-bold text-xs shadow-sm hover:bg-[#054417] transition text-center"
+            className="flex items-center justify-center gap-1 py-3 px-1.5 rounded-2xl bg-[#075B20] text-white font-bold text-[11px] sm:text-xs shadow-sm hover:bg-[#054417] transition whitespace-nowrap"
           >
-            <Phone className="w-4 h-4" />
-            <span>Contact Customer</span>
+            <Phone className="w-3.5 h-3.5 shrink-0" />
+            <span>Call User</span>
           </a>
         </section>
       </div>

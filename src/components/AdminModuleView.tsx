@@ -851,6 +851,197 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
               </tbody>
             </table>
           </div>
+
+          {/* Edit Product Popup Modal */}
+          {editingProduct && (
+            <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+              <form
+                onSubmit={handleSaveProduct}
+                className="bg-white rounded-3xl border border-[#E5EEDB] p-5 sm:p-6 max-w-xl w-full max-h-[90vh] overflow-y-auto space-y-3.5 shadow-2xl"
+              >
+                <div className="flex items-center justify-between pb-2 border-b border-[#E5EEDB]">
+                  <h3 className="font-extrabold text-base text-[#1E5C0A]">
+                    Edit Product: {editingProduct.name}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setEditingProduct(null)}
+                    className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-600 mb-1">
+                      Product Name
+                    </label>
+                    <input
+                      required
+                      value={prodForm.name}
+                      onChange={(e) => setProdForm({ ...prodForm, name: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-600 mb-1">
+                      Category
+                    </label>
+                    <select
+                      value={prodForm.categoryId}
+                      onChange={(e) => setProdForm({ ...prodForm, categoryId: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm bg-white"
+                    >
+                      {categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-600 mb-1">
+                      Unit
+                    </label>
+                    <select
+                      value={prodForm.unit}
+                      onChange={(e) => setProdForm({ ...prodForm, unit: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm bg-white"
+                    >
+                      <option value="kg">kg</option>
+                      <option value="bunch">bunch</option>
+                      <option value="piece">piece</option>
+                      <option value="pack">pack</option>
+                      <option value="dozen">dozen</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-600 mb-1">
+                      Stock Quantity
+                    </label>
+                    <input
+                      required
+                      type="number"
+                      value={prodForm.stock}
+                      onChange={(e) => setProdForm({ ...prodForm, stock: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-600 mb-1">
+                      B2C Retail Price (₹)
+                    </label>
+                    <input
+                      required
+                      type="number"
+                      value={prodForm.b2cPrice}
+                      onChange={(e) => setProdForm({ ...prodForm, b2cPrice: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-gray-600 mb-1">
+                      B2B Business Price (₹)
+                    </label>
+                    <input
+                      required
+                      type="number"
+                      value={prodForm.b2bPrice}
+                      onChange={(e) => setProdForm({ ...prodForm, b2bPrice: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-600 mb-1">
+                    Primary Image URL / Upload
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      value={prodForm.imageUrl}
+                      onChange={(e) => setProdForm({ ...prodForm, imageUrl: e.target.value })}
+                      className="flex-1 px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm"
+                    />
+                    <label className="px-3 py-2 rounded-xl bg-[#EFF8E5] text-[#28630E] text-xs font-bold cursor-pointer whitespace-nowrap">
+                      Upload
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const reader = new FileReader();
+                          reader.onload = () => {
+                            if (typeof reader.result === "string") {
+                              setProdForm((prev) => ({
+                                ...prev,
+                                imageUrl: reader.result as string,
+                              }));
+                            }
+                          };
+                          reader.readAsDataURL(file);
+                        }}
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-600 mb-1">
+                    Description
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={prodForm.description}
+                    onChange={(e) => setProdForm({ ...prodForm, description: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-4 text-xs font-semibold pt-1">
+                  <label className="flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={prodForm.isFeatured}
+                      onChange={(e) =>
+                        setProdForm({ ...prodForm, isFeatured: e.target.checked })
+                      }
+                    />
+                    Featured
+                  </label>
+                  <label className="flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={prodForm.isAvailable}
+                      onChange={(e) =>
+                        setProdForm({ ...prodForm, isAvailable: e.target.checked })
+                      }
+                    />
+                    Available
+                  </label>
+                </div>
+
+                <div className="flex gap-2.5 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditingProduct(null)}
+                    className="flex-1 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-700 hover:bg-gray-50 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="flex-1 py-2.5 rounded-xl bg-[#478D19] text-white text-xs font-bold hover:bg-[#387113] cursor-pointer"
+                  >
+                    Save Changes
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
         </div>
       )}
 

@@ -192,10 +192,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       : pathname.startsWith(href);
 
   return (
-    <div className="min-h-screen bg-[#FAFCF7] flex flex-col md:flex-row pb-20 md:pb-0">
+    <div className="min-h-screen bg-[#FAFCF7] flex flex-col lg:flex-row pb-20 lg:pb-0">
       {/* Desktop Collapsible Fixed Sidebar */}
       <aside
-        className={`hidden md:flex flex-col justify-between bg-white border-r border-[#E5EEDB] sticky top-0 h-screen transition-all duration-200 shrink-0 ${
+        className={`hidden lg:flex flex-col justify-between bg-white border-r border-[#E5EEDB] sticky top-0 h-screen transition-all duration-200 shrink-0 ${
           collapsed ? "w-20 p-3" : "w-64 p-4"
         }`}
       >
@@ -277,7 +277,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               type="button"
               aria-label="Open admin menu"
               onClick={() => setDrawerOpen(true)}
-              className="md:hidden p-1.5 rounded-xl hover:bg-[#EFF8E5] cursor-pointer"
+              className="lg:hidden p-1.5 rounded-xl hover:bg-[#EFF8E5] cursor-pointer"
             >
               <Menu className="w-6 h-6 text-[#1B2418]" />
             </button>
@@ -321,7 +321,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Mobile Fixed Bottom Navigation matching image copy 38.png */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-[#E5EEDB] h-16 px-2 flex items-center justify-around shadow-[0_-2px_10px_rgba(0,0,0,0.04)]">
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-[#E5EEDB] h-16 px-2 flex items-center justify-around shadow-[0_-2px_10px_rgba(0,0,0,0.04)]">
         {[
           { href: "/admin", label: "Dashboard", icon: Home },
           { href: "/admin/orders", label: "Orders", icon: Package },
@@ -348,7 +348,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile Drawer */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-50 md:hidden flex">
+        <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
             className="fixed inset-0 z-40 bg-black/45"
             onClick={() => setDrawerOpen(false)}
