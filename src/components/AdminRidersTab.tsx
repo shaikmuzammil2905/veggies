@@ -284,8 +284,96 @@ export function AdminRidersTab() {
         )}
       </form>
 
-      {/* Partners Table */}
-      <div className="bg-white rounded-2xl border border-[#E5EEDB] overflow-x-auto shadow-xs">
+      {/* Mobile Partner Cards */}
+      <div className="md:hidden space-y-3">
+        {visiblePartners.map((r) => {
+          const completed = r.assignments.filter((a) => a.status === "DELIVERED").length;
+          const pending = r.assignments.length - completed;
+          return (
+            <div
+              key={r.id}
+              className="bg-white rounded-2xl border border-[#E5EEDB] p-4 shadow-xs space-y-3"
+            >
+              <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#E5EEDB]">
+                <div>
+                  <p className="font-extrabold text-sm text-[#1B2418]">{r.user.name}</p>
+                  <p className="text-[11px] text-gray-500">
+                    Username: <b>{r.riderCode}</b> · +91 {r.user.mobile}
+                  </p>
+                </div>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${
+                    r.approvalStatus === "APPROVED"
+                      ? "bg-green-100 text-green-800"
+                      : r.approvalStatus === "PENDING"
+                      ? "bg-amber-100 text-amber-800"
+                      : "bg-red-100 text-red-700"
+                  }`}
+                >
+                  {r.approvalStatus === "APPROVED" ? "ACTIVE" : r.approvalStatus}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-xs text-gray-600">
+                <span>
+                  {r.vehicleType} ({r.vehicleNumber})
+                </span>
+                <span className="font-semibold">
+                  {r.assignments.length} total ({completed} done · {pending} pending)
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingPartner(r);
+                    setEditForm({
+                      name: r.user.name,
+                      mobile: r.user.mobile,
+                      email: r.user.email || "",
+                      vehicleType: r.vehicleType,
+                      vehicleNumber: r.vehicleNumber,
+                      approvalStatus: r.approvalStatus,
+                    });
+                  }}
+                  className="py-2 rounded-xl bg-[#EFF8E5] text-[#28630E] font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Edit3 className="w-3 h-3" /> Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResetTarget(r);
+                    setNewPassword("");
+                  }}
+                  className="py-2 rounded-xl bg-amber-50 text-amber-800 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <KeyRound className="w-3 h-3" /> Reset
+                </button>
+                {r.approvalStatus !== "APPROVED" ? (
+                  <button
+                    type="button"
+                    onClick={() => updateStatus(r.id, "APPROVED")}
+                    className="py-2 rounded-xl bg-[#478D19] text-white font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-3 h-3" /> Activate
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => updateStatus(r.id, "SUSPENDED")}
+                    className="py-2 rounded-xl border border-red-200 text-red-600 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <XCircle className="w-3 h-3" /> Disable
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Partners Table (Desktop) */}
+      <div className="hidden md:block bg-white rounded-2xl border border-[#E5EEDB] overflow-x-auto shadow-xs">
         <table className="w-full text-xs text-left">
           <thead className="bg-[#FAFCF7] text-gray-600">
             <tr>

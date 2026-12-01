@@ -864,7 +864,73 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
             </div>
           </form>
 
-          <div className="bg-white rounded-2xl border border-[#E5EEDB] overflow-x-auto shadow-xs">
+          {/* Mobile Product Cards */}
+          <div className="md:hidden space-y-3">
+            {products.map((p) => (
+              <div
+                key={p.id}
+                className="bg-white rounded-2xl border border-[#E5EEDB] p-4 shadow-xs space-y-2.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-extrabold text-sm text-[#1B2418]">{p.name}</p>
+                    <p className="text-[11px] text-gray-500">{p.category?.name}</p>
+                  </div>
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#EFF8E5] text-[#28630E] text-[11px] font-bold whitespace-nowrap">
+                    Stock: {p.stock}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-xs bg-[#FAFCF7] p-2.5 rounded-xl border border-[#E5EEDB]">
+                  <div>
+                    <span className="text-gray-500">B2C:</span>{" "}
+                    <b className="text-[#1B2418]">
+                      ₹{p.b2cPrice}/{p.unit}
+                    </b>
+                  </div>
+                  <div>
+                    <span className="text-gray-500">B2B:</span>{" "}
+                    <b className="text-[#E78A2D]">
+                      ₹{p.b2bPrice}/{p.unit}
+                    </b>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingProduct(p);
+                      setProdForm({
+                        name: p.name,
+                        categoryId: p.categoryId,
+                        unit: p.unit,
+                        b2cPrice: String(p.b2cPrice),
+                        b2bPrice: String(p.b2bPrice),
+                        stock: String(p.stock),
+                        description: p.description,
+                        imageUrl: p.images[0]?.url || "/images/products/tomato.jpg",
+                        imageUrl2: p.images[1]?.url || "",
+                        imageUrl3: p.images[2]?.url || "",
+                        isFeatured: p.isFeatured,
+                        isAvailable: p.isAvailable,
+                      });
+                    }}
+                    className="flex-1 py-2 rounded-xl bg-[#478D19] text-white text-xs font-bold cursor-pointer"
+                  >
+                    Edit Product
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteProduct(p.id)}
+                    className="px-3.5 py-2 rounded-xl border border-red-200 text-red-600 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> Delete
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden md:block bg-white rounded-2xl border border-[#E5EEDB] overflow-x-auto shadow-xs">
             <table className="w-full text-xs text-left">
               <thead className="bg-[#FAFCF7] text-gray-600">
                 <tr>
@@ -1310,7 +1376,101 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
             </form>
           )}
 
-          <div className="bg-white rounded-2xl border border-[#E5EEDB] overflow-x-auto shadow-xs">
+          {/* Mobile Orders Cards */}
+          <div className="md:hidden space-y-3">
+            {filteredOrders.map((o) => {
+              const totalQty = o.items.reduce((s, i) => s + Number(i.quantity || 0), 0);
+              const displayStatus = (o.riderAssignment?.status || o.status).replaceAll("_", " ");
+              return (
+                <div
+                  key={o.id}
+                  className="bg-white rounded-2xl border border-[#E5EEDB] p-4 shadow-xs space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#E5EEDB]">
+                    <div className="min-w-0">
+                      <span className="font-extrabold text-sm text-[#1B2418]">
+                        #{o.orderNumber}
+                      </span>
+                      <span className="ml-2 px-2 py-0.5 rounded-full bg-[#EFF8E5] text-[#28630E] text-[10px] font-bold whitespace-nowrap">
+                        {displayStatus}
+                      </span>
+                    </div>
+                    <span className="font-extrabold text-sm text-[#478D19] whitespace-nowrap">
+                      ₹{o.totalAmount}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1 text-xs">
+                    <div className="font-bold text-[#1B2418]">
+                      {o.user?.businessProfile?.businessName || o.user?.name}
+                    </div>
+                    <div className="text-gray-600 flex items-center justify-between gap-2">
+                      <span>
+                        {o.items.length} items ({totalQty} qty) · {o.buyerAccountType}
+                      </span>
+                      <span className="whitespace-nowrap">{o.deliveryDate}</span>
+                    </div>
+                    <div className="pt-0.5">
+                      <span className="text-gray-500">Driver: </span>
+                      {o.riderAssignment?.rider?.user?.name ? (
+                        <span className="px-2 py-0.5 rounded-full bg-[#EFF8E5] text-[#28630E] font-bold text-[11px]">
+                          {o.riderAssignment.rider.user.name}
+                        </span>
+                      ) : (
+                        <span className="text-amber-700 font-bold text-[11px]">
+                          Pending Assignment
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDetailOrder(o);
+                        setAssignDriverId(activeDrivers[0]?.id || "");
+                      }}
+                      className="py-2 px-2.5 rounded-xl bg-[#478D19] text-white font-bold text-xs whitespace-nowrap cursor-pointer"
+                    >
+                      View / Assign
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingOrder(o);
+                        setOrderUpdateForm({
+                          status: o.status,
+                          deliveryDate: o.deliveryDate,
+                          expectedDeliveryTime: o.expectedDeliveryTime || "",
+                          deliveryNotes: o.deliveryNotes || "",
+                        });
+                      }}
+                      className="py-2 px-2.5 rounded-xl bg-[#EFF8E5] text-[#28630E] font-bold text-xs whitespace-nowrap cursor-pointer"
+                    >
+                      Update Status
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => downloadOrderInvoicePdf(o)}
+                      className="py-2 px-2.5 rounded-xl border border-[#DCE8CF] text-[#28630E] font-bold text-xs flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer"
+                    >
+                      <FileText className="w-3.5 h-3.5 shrink-0" /> Invoice PDF
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => downloadPackingSlipPdf(o)}
+                      className="py-2 px-2.5 rounded-xl border border-amber-200 text-amber-800 font-bold text-xs flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer"
+                    >
+                      <ClipboardList className="w-3.5 h-3.5 shrink-0" /> Packing Slip
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="hidden md:block bg-white rounded-2xl border border-[#E5EEDB] overflow-x-auto shadow-xs">
             <table className="w-full text-xs text-left">
               <thead className="bg-[#FAFCF7] text-gray-600">
                 <tr>
@@ -1632,7 +1792,30 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-[#E5EEDB] overflow-x-auto shadow-xs">
+          {/* Mobile Procurement Cards */}
+          <div className="md:hidden space-y-2.5">
+            {procurement.map((p) => (
+              <div
+                key={`${p.productName}-${p.unit}`}
+                className="bg-white rounded-2xl border border-[#E5EEDB] p-3.5 shadow-xs flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <p className="font-bold text-sm text-[#1B2418] truncate">{p.productName}</p>
+                  <p className="text-[11px] text-gray-500 truncate">
+                    {p.orderCount} orders · {p.orderNumbers.join(", ")}
+                  </p>
+                </div>
+                <div className="text-right shrink-0">
+                  <span className="font-extrabold text-base text-[#478D19]">
+                    {p.totalQuantity}
+                  </span>{" "}
+                  <span className="text-xs font-semibold text-gray-600">{p.unit}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden md:block bg-white rounded-2xl border border-[#E5EEDB] overflow-x-auto shadow-xs">
             <table className="w-full text-xs text-left">
               <thead className="bg-[#FAFCF7] text-gray-600">
                 <tr>
@@ -1665,7 +1848,51 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
       {section === "users" && (
         <div className="space-y-5">
           <h1 className="text-2xl font-extrabold text-[#1B2418]">Users &amp; B2B Management</h1>
-          <div className="bg-white rounded-2xl border border-[#E5EEDB] overflow-x-auto shadow-xs">
+          {/* Mobile Users Cards */}
+          <div className="md:hidden space-y-3">
+            {users.map((u) => (
+              <div
+                key={u.id}
+                className="bg-white rounded-2xl border border-[#E5EEDB] p-4 shadow-xs space-y-2.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-extrabold text-sm text-[#1B2418]">
+                      {u.businessProfile?.businessName || u.name}
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      +91 {u.mobile} · {u._count.orders} orders
+                    </p>
+                  </div>
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#EFF8E5] text-[#28630E] text-[11px] font-bold whitespace-nowrap">
+                    {u.accountType} ({u.businessStatus})
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {u.accountType === "B2B" && u.businessStatus !== "APPROVED" && (
+                    <button
+                      type="button"
+                      onClick={() => handleUserAction(u.id, { businessStatus: "APPROVED" })}
+                      className="flex-1 py-2 px-3 rounded-xl bg-[#478D19] text-white text-xs font-bold cursor-pointer"
+                    >
+                      Approve B2B
+                    </button>
+                  )}
+                  {u.accountType === "B2B" && u.businessStatus === "PENDING" && (
+                    <button
+                      type="button"
+                      onClick={() => handleUserAction(u.id, { businessStatus: "REJECTED" })}
+                      className="flex-1 py-2 px-3 rounded-xl bg-red-100 text-red-700 text-xs font-bold cursor-pointer"
+                    >
+                      Reject
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden md:block bg-white rounded-2xl border border-[#E5EEDB] overflow-x-auto shadow-xs">
             <table className="w-full text-xs text-left">
               <thead className="bg-[#FAFCF7] text-gray-600">
                 <tr>
@@ -1774,7 +2001,27 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
               </div>
             </div>
           )}
-          <div className="bg-white rounded-2xl border border-[#E5EEDB] overflow-x-auto shadow-xs">
+          {/* Mobile Payments Cards */}
+          <div className="md:hidden space-y-2.5">
+            {payments.map((p) => (
+              <div
+                key={p.id}
+                className="bg-white rounded-2xl border border-[#E5EEDB] p-3.5 shadow-xs flex items-center justify-between gap-3"
+              >
+                <div>
+                  <p className="font-extrabold text-sm text-[#1B2418]">#{p.order.orderNumber}</p>
+                  <p className="text-[11px] text-gray-500">
+                    {p.gateway} · {p.method || "UPI"} · {p.status}
+                  </p>
+                </div>
+                <div className="font-extrabold text-sm text-[#478D19] whitespace-nowrap">
+                  ₹{p.amount}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden md:block bg-white rounded-2xl border border-[#E5EEDB] overflow-x-auto shadow-xs">
             <table className="w-full text-xs text-left">
               <thead className="bg-[#FAFCF7] text-gray-600">
                 <tr>
