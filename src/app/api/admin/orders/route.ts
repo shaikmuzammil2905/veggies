@@ -13,21 +13,41 @@ export async function GET(req: NextRequest) {
 
   const filterFallback = () => {
     const store = getFallbackStore();
-    const orders = store.orders.filter((o) => {
-      if (status && status !== "ALL" && o.status !== status) return false;
-      if (accountType && accountType !== "ALL" && o.buyerAccountType !== accountType) return false;
-      if (q) {
-        const ql = q.toLowerCase();
-        if (
-          !o.orderNumber.toLowerCase().includes(ql) &&
-          !o.user.name.toLowerCase().includes(ql) &&
-          !o.user.mobile.includes(ql)
-        ) {
-          return false;
+    const orders = store.orders
+      .filter((o) => {
+        if (status && status !== "ALL" && o.status !== status) return false;
+        if (accountType && accountType !== "ALL" && o.buyerAccountType !== accountType) return false;
+        if (q) {
+          const ql = q.toLowerCase();
+          if (
+            !o.orderNumber.toLowerCase().includes(ql) &&
+            !o.user.name.toLowerCase().includes(ql) &&
+            !o.user.mobile.includes(ql)
+          ) {
+            return false;
+          }
         }
-      }
-      return true;
-    });
+        return true;
+      })
+      .map((o) => {
+        const asg = store.assignments.find((a) => a.orderId === o.id);
+        const rider = asg ? store.riders.find((r) => r.id === asg.riderId) : null;
+        return {
+          ...o,
+          riderAssignment: asg
+            ? {
+                ...asg,
+                rider: rider
+                  ? {
+                      id: rider.id,
+                      riderCode: rider.riderCode,
+                      user: { name: rider.user.name, mobile: rider.user.mobile },
+                    }
+                  : null,
+              }
+            : null,
+        };
+      });
     return NextResponse.json({ orders });
   };
 
@@ -56,6 +76,15 @@ export async function GET(req: NextRequest) {
         statusHistory: { orderBy: { createdAt: "asc" } },
         payment: true,
         invoice: true,
+        riderAssignment: {
+          include: {
+            rider: {
+              include: {
+                user: { select: { name: true, mobile: true } },
+              },
+            },
+          },
+        },
       },
       orderBy: { createdAt: "desc" },
     });
@@ -114,6 +143,11 @@ export async function PATCH(req: NextRequest) {
         statusHistory: { orderBy: { createdAt: "asc" } },
         payment: true,
         invoice: true,
+        riderAssignment: {
+          include: {
+            rider: { include: { user: { select: { name: true, mobile: true } } } },
+          },
+        },
       },
     });
 

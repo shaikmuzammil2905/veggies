@@ -14,9 +14,11 @@ import {
   ClipboardList,
   Coins,
   Download,
+  Eye,
   FileSpreadsheet,
   FileText,
   Plus,
+  Printer,
   Settings,
   ShoppingBag,
   ShoppingCart,
@@ -24,12 +26,21 @@ import {
   Truck,
   Users,
   Wallet,
+  X,
   XCircle,
 } from "lucide-react";
 import { AdminShell } from "./AdminShell";
 import { AdminRidersTab } from "./AdminRidersTab";
 import { useApp } from "./AppProvider";
-import { downloadOrderInvoicePdf, InvoiceOrderData } from "@/lib/invoice-pdf";
+import {
+  downloadOrderInvoicePdf,
+  downloadPackingSlipPdf,
+  getOrderInvoiceBlobUrl,
+  getPackingSlipBlobUrl,
+  InvoiceOrderData,
+  printOrderInvoicePdf,
+  printPackingSlipPdf,
+} from "@/lib/invoice-pdf";
 
 export type AdminSection =
   | "dashboard"
@@ -187,6 +198,15 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
 
   const [orderSearch, setOrderSearch] = useState("");
   const [orderStatusFilter, setOrderStatusFilter] = useState("ALL");
+  const [orderDriverFilter, setOrderDriverFilter] = useState("ALL");
+  const [orderDateFilter, setOrderDateFilter] = useState("");
+  const [activeDrivers, setActiveDrivers] = useState<
+    Array<{ id: string; riderCode: string; approvalStatus: string; user: { name: string } }>
+  >([]);
+  const [detailOrder, setDetailOrder] = useState<AdminOrder | null>(null);
+  const [assignDriverId, setAssignDriverId] = useState("");
+  const [assigningDriver, setAssigningDriver] = useState(false);
+  const [pdfPreview, setPdfPreview] = useState<{ title: string; url: string } | null>(null);
   const [editingOrder, setEditingOrder] = useState<AdminOrder | null>(null);
   const [orderUpdateForm, setOrderUpdateForm] = useState({
     status: "CONFIRMED",
@@ -196,7 +216,7 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
   });
 
   const loadAll = useCallback(async () => {
-    const [dRes, pRes, cRes, oRes, uRes, prRes, sRes, nRes] = await Promise.all([
+    const [dRes, pRes, cRes, oRes, uRes, prRes, sRes, nRes, rRes] = await Promise.all([
       fetch("/api/admin/dashboard"),
       fetch("/api/admin/products"),
       fetch("/api/admin/categories"),
@@ -205,6 +225,7 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
       fetch("/api/admin/procurement"),
       fetch("/api/admin/settings"),
       fetch("/api/notifications"),
+      fetch("/api/admin/riders"),
     ]);
 
     if (dRes.ok) {
@@ -244,7 +265,45 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
       const n = await nRes.json();
       setNotifications(n.notifications || []);
     }
+    if (rRes.ok) {
+      const r = await rRes.json();
+      const drivers = (r.riders || []).filter(
+        (drv: { approvalStatus: string }) => drv.approvalStatus === "APPROVED"
+      );
+      setActiveDrivers(drivers);
+    }
   }, [prodForm.categoryId]);
+
+  const handleAssignDriver = async (orderId: string, riderId: string) => {
+    if (!riderId) return;
+    setAssigningDriver(true);
+    try {
+      const res = await fetch("/api/admin/riders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId, riderId }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        showToast("Driver Partner assigned to order!");
+        await loadAll();
+        setDetailOrder((prev) => {
+          if (!prev) return null;
+          const drv = activeDrivers.find((d) => d.id === riderId);
+          return {
+            ...prev,
+            riderAssignment: drv
+              ? { status: "ASSIGNED", rider: { riderCode: drv.riderCode, user: drv.user } }
+              : prev.riderAssignment,
+          };
+        });
+      } else {
+        showToast(data.error || "Failed to assign driver", "error");
+      }
+    } finally {
+      setAssigningDriver(false);
+    }
+  };
 
   useEffect(() => {
     if (user?.role === "ADMIN") {
@@ -416,7 +475,22 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
   };
 
   const filteredOrders = orders.filter((o) => {
-    if (orderStatusFilter !== "ALL" && o.status !== orderStatusFilter) return false;
+    if (orderStatusFilter !== "ALL") {
+      const asgStatus = o.riderAssignment?.status;
+      if (orderStatusFilter !== o.status && orderStatusFilter !== asgStatus) return false;
+    }
+    if (orderDriverFilter !== "ALL") {
+      if (orderDriverFilter === "UNASSIGNED" && o.riderAssignment) return false;
+      if (
+        orderDriverFilter !== "UNASSIGNED" &&
+        o.riderAssignment?.rider?.riderCode !== orderDriverFilter
+      ) {
+        return false;
+      }
+    }
+    if (orderDateFilter && o.deliveryDate !== orderDateFilter) {
+      return false;
+    }
     if (
       orderSearch &&
       !o.orderNumber.toLowerCase().includes(orderSearch.toLowerCase()) &&
@@ -1115,7 +1189,7 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
           <h1 className="text-2xl font-extrabold text-[#1B2418]">
             {section === "invoices" ? "Invoice Management" : "Orders Management"}
           </h1>
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap gap-2.5">
             <input
               placeholder="Search Order ID or customer..."
               value={orderSearch}
@@ -1128,13 +1202,45 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
               className="px-3.5 py-2 rounded-xl border border-[#DCE8CF] bg-white text-sm"
             >
               <option value="ALL">All Statuses</option>
-              <option value="PLACED">Order Placed</option>
-              <option value="CONFIRMED">Confirmed</option>
-              <option value="PROCESSING">Processing</option>
+              <option value="PLACED">New / Placed</option>
+              <option value="CONFIRMED">Pending / Confirmed</option>
+              <option value="ASSIGNED">Assigned</option>
+              <option value="ACCEPTED">Accepted</option>
+              <option value="PREPARING">Preparing</option>
+              <option value="READY_FOR_PICKUP">Ready for Pickup</option>
               <option value="PACKED">Packed</option>
               <option value="OUT_FOR_DELIVERY">Out for Delivery</option>
               <option value="DELIVERED">Delivered</option>
+              <option value="CANCELLED">Cancelled</option>
             </select>
+            <select
+              value={orderDriverFilter}
+              onChange={(e) => setOrderDriverFilter(e.target.value)}
+              className="px-3.5 py-2 rounded-xl border border-[#DCE8CF] bg-white text-sm"
+            >
+              <option value="ALL">All Driver Partners</option>
+              <option value="UNASSIGNED">Pending Assignment</option>
+              {activeDrivers.map((d) => (
+                <option key={d.id} value={d.riderCode}>
+                  {d.user.name} ({d.riderCode})
+                </option>
+              ))}
+            </select>
+            <input
+              type="date"
+              value={orderDateFilter}
+              onChange={(e) => setOrderDateFilter(e.target.value)}
+              className="px-3.5 py-2 rounded-xl border border-[#DCE8CF] bg-white text-sm"
+            />
+            {orderDateFilter && (
+              <button
+                type="button"
+                onClick={() => setOrderDateFilter("")}
+                className="px-3 py-2 rounded-xl border border-gray-200 bg-white text-xs font-bold text-gray-600"
+              >
+                Clear Date
+              </button>
+            )}
           </div>
 
           {editingOrder && (
@@ -1210,9 +1316,9 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
                 <tr>
                   <th className="p-3">Order ID</th>
                   <th className="p-3">Customer</th>
-                  <th className="p-3">Type</th>
+                  <th className="p-3">Items</th>
                   <th className="p-3">Total</th>
-                  <th className="p-3">Payment</th>
+                  <th className="p-3">Driver Partner</th>
                   <th className="p-3">Status</th>
                   <th className="p-3">Actions</th>
                 </tr>
@@ -1220,15 +1326,45 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
               <tbody className="divide-y divide-[#E5EEDB]">
                 {filteredOrders.map((o) => (
                   <tr key={o.id}>
-                    <td className="p-3 font-bold">{o.orderNumber}</td>
-                    <td className="p-3">{o.user?.name}</td>
-                    <td className="p-3">{o.buyerAccountType}</td>
+                    <td className="p-3 font-bold">#{o.orderNumber}</td>
+                    <td className="p-3">
+                      <p className="font-semibold">
+                        {o.user?.businessProfile?.businessName || o.user?.name}
+                      </p>
+                      <p className="text-[10px] text-gray-500">
+                        {o.buyerAccountType} · {o.deliveryDate}
+                      </p>
+                    </td>
+                    <td className="p-3">
+                      {o.items.length} items (
+                      {o.items.reduce((s, i) => s + Number(i.quantity || 0), 0)} qty)
+                    </td>
                     <td className="p-3 font-bold">₹{o.totalAmount}</td>
                     <td className="p-3">
-                      {o.paymentMethod} ({o.paymentStatus})
+                      {o.riderAssignment?.rider?.user?.name ? (
+                        <span className="px-2 py-0.5 rounded-full bg-[#EFF8E5] text-[#28630E] font-bold text-[10px]">
+                          {o.riderAssignment.rider.user.name}
+                        </span>
+                      ) : (
+                        <span className="text-amber-700 font-semibold text-[10px]">
+                          Pending Assignment
+                        </span>
+                      )}
                     </td>
-                    <td className="p-3 font-semibold">{o.status.replaceAll("_", " ")}</td>
-                    <td className="p-3 flex items-center gap-2">
+                    <td className="p-3 font-semibold">
+                      {(o.riderAssignment?.status || o.status).replaceAll("_", " ")}
+                    </td>
+                    <td className="p-3 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDetailOrder(o);
+                          setAssignDriverId(activeDrivers[0]?.id || "");
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-[#478D19] text-white font-bold hover:bg-[#387113] cursor-pointer"
+                      >
+                        View / Assign
+                      </button>
                       <button
                         type="button"
                         onClick={() => {
@@ -1249,7 +1385,14 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
                         onClick={() => downloadOrderInvoicePdf(o)}
                         className="text-[#28630E] font-bold hover:underline flex items-center gap-1 cursor-pointer"
                       >
-                        <FileText className="w-3.5 h-3.5" /> PDF Invoice
+                        <FileText className="w-3.5 h-3.5" /> Invoice
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => downloadPackingSlipPdf(o)}
+                        className="text-amber-700 font-bold hover:underline flex items-center gap-1 cursor-pointer"
+                      >
+                        <ClipboardList className="w-3.5 h-3.5" /> Packing Slip
                       </button>
                     </td>
                   </tr>
@@ -1257,6 +1400,205 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
               </tbody>
             </table>
           </div>
+
+          {/* Order Details, Complete Product List, Driver Assignment & A5 PDF Actions Modal */}
+          {detailOrder && (
+            <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+              <div className="bg-white rounded-3xl border border-[#E5EEDB] max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-2xl">
+                <div className="flex items-center justify-between pb-3 border-b border-[#E5EEDB]">
+                  <div>
+                    <h2 className="font-extrabold text-lg text-[#1E5C0A]">
+                      Order #{detailOrder.orderNumber}
+                    </h2>
+                    <p className="text-xs text-gray-500">
+                      Placed: {new Date(detailOrder.createdAt).toLocaleString("en-IN")} · Delivery:{" "}
+                      {detailOrder.deliveryDate}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setDetailOrder(null)}
+                    className="p-1.5 rounded-lg hover:bg-gray-100"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                {/* Customer & Assignment Summary */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div className="p-3.5 rounded-2xl bg-[#FAFCF7] border border-[#E5EEDB] space-y-1">
+                    <div className="font-extrabold text-[#1E5C0A]">Customer / Business</div>
+                    <div className="font-bold text-sm">
+                      {detailOrder.user?.businessProfile?.businessName || detailOrder.user?.name}
+                    </div>
+                    <div>Phone: {detailOrder.user?.mobile}</div>
+                    <div>
+                      Payment: {detailOrder.paymentMethod} ({detailOrder.paymentStatus})
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-[#F4FAED] border border-[#DCE8CF] space-y-2">
+                    <div className="font-extrabold text-[#1E5C0A]">Assign / Reassign Driver</div>
+                    <div className="text-[11px] text-gray-600">
+                      Current:{" "}
+                      <b>
+                        {detailOrder.riderAssignment?.rider?.user?.name || "Pending Assignment"}
+                      </b>{" "}
+                      ({detailOrder.riderAssignment?.status || detailOrder.status})
+                    </div>
+                    <div className="flex gap-2">
+                      <select
+                        value={assignDriverId}
+                        onChange={(e) => setAssignDriverId(e.target.value)}
+                        className="flex-1 px-2.5 py-2 rounded-xl border border-[#DCE8CF] bg-white text-xs"
+                      >
+                        <option value="">Select Active Driver...</option>
+                        {activeDrivers.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.user.name} ({d.riderCode})
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={!assignDriverId || assigningDriver}
+                        onClick={() => handleAssignDriver(detailOrder.id, assignDriverId)}
+                        className="px-3.5 py-2 rounded-xl bg-[#478D19] text-white font-bold text-xs disabled:opacity-50 cursor-pointer"
+                      >
+                        {assigningDriver ? "..." : "Assign"}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Complete Vegetable Table */}
+                <div className="border border-[#E5EEDB] rounded-2xl overflow-hidden">
+                  <div className="bg-[#FAFCF7] px-3.5 py-2 text-xs font-extrabold text-[#1E5C0A] border-b border-[#E5EEDB]">
+                    Complete Product List ({detailOrder.items.length} items)
+                  </div>
+                  <div className="max-h-60 overflow-y-auto">
+                    <table className="w-full text-xs text-left">
+                      <thead className="bg-gray-50 text-gray-600">
+                        <tr>
+                          <th className="p-2.5">#</th>
+                          <th className="p-2.5">Vegetable</th>
+                          <th className="p-2.5 text-right">Qty</th>
+                          <th className="p-2.5">Unit</th>
+                          <th className="p-2.5 text-right">Rate</th>
+                          <th className="p-2.5 text-right">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {detailOrder.items.map((item, idx) => (
+                          <tr key={idx}>
+                            <td className="p-2.5">{idx + 1}</td>
+                            <td className="p-2.5 font-semibold">{item.productName}</td>
+                            <td className="p-2.5 text-right font-bold">{item.quantity}</td>
+                            <td className="p-2.5">{item.unit}</td>
+                            <td className="p-2.5 text-right">₹{item.unitPrice}</td>
+                            <td className="p-2.5 text-right font-bold">
+                              ₹{item.lineTotal ?? item.totalPrice ?? item.quantity * item.unitPrice}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="bg-[#FAFCF7] px-3.5 py-2.5 border-t border-[#E5EEDB] flex justify-between items-center text-xs font-extrabold text-[#1E5C0A]">
+                    <span>
+                      Total Quantity:{" "}
+                      {detailOrder.items.reduce((s, i) => s + Number(i.quantity || 0), 0)}
+                    </span>
+                    <span>Grand Total: ₹{detailOrder.totalAmount}</span>
+                  </div>
+                </div>
+
+                {/* A5 Invoice & Packing Slip PDF Buttons */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPdfPreview({
+                        title: `A5 Invoice Preview · #${detailOrder.orderNumber}`,
+                        url: getOrderInvoiceBlobUrl(detailOrder),
+                      })
+                    }
+                    className="py-2.5 px-3 rounded-xl bg-[#EFF8E5] text-[#28630E] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5" /> Preview Invoice
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => downloadOrderInvoicePdf(detailOrder)}
+                    className="py-2.5 px-3 rounded-xl bg-[#478D19] text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Download Invoice
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPdfPreview({
+                        title: `Packing Slip Preview · #${detailOrder.orderNumber}`,
+                        url: getPackingSlipBlobUrl(detailOrder),
+                      })
+                    }
+                    className="py-2.5 px-3 rounded-xl bg-amber-50 text-amber-800 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5" /> Preview Slip
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => downloadPackingSlipPdf(detailOrder)}
+                    className="py-2.5 px-3 rounded-xl bg-amber-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Packing Slip
+                  </button>
+                </div>
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => printOrderInvoicePdf(detailOrder)}
+                    className="flex-1 py-2 rounded-xl border border-[#DCE8CF] text-xs font-bold text-[#28630E] flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5" /> Print Invoice (A5)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => printPackingSlipPdf(detailOrder)}
+                    className="flex-1 py-2 rounded-xl border border-amber-200 text-xs font-bold text-amber-800 flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5" /> Print Packing Slip
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* PDF Preview Modal */}
+          {pdfPreview && (
+            <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+              <div className="bg-white rounded-3xl max-w-2xl w-full h-[85vh] flex flex-col overflow-hidden shadow-2xl">
+                <div className="px-5 py-3.5 border-b border-[#E5EEDB] flex items-center justify-between">
+                  <h3 className="font-extrabold text-sm text-[#1E5C0A]">{pdfPreview.title}</h3>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      URL.revokeObjectURL(pdfPreview.url);
+                      setPdfPreview(null);
+                    }}
+                    className="p-1.5 rounded-lg hover:bg-gray-100"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <iframe
+                  title={pdfPreview.title}
+                  src={pdfPreview.url}
+                  className="flex-1 w-full border-0"
+                />
+              </div>
+            </div>
+          )}
         </div>
       )}
 

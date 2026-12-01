@@ -3,6 +3,19 @@ import { prisma } from "@/lib/prisma";
 import { requireRider } from "@/lib/auth";
 import { getFallbackStore } from "@/lib/fallback-operations";
 
+const ORDER_STATUS_MAP: Record<string, string> = {
+  ACCEPTED: "CONFIRMED",
+  PREPARING: "PROCESSING",
+  READY_FOR_PICKUP: "PACKED",
+  REACHED_PICKUP: "PACKED",
+  PICKED_UP: "OUT_FOR_DELIVERY",
+  ON_THE_WAY: "OUT_FOR_DELIVERY",
+  OUT_FOR_DELIVERY: "OUT_FOR_DELIVERY",
+  DELIVERED: "DELIVERED",
+  FAILED: "CANCELLED",
+  CANCELLED: "CANCELLED",
+};
+
 export async function GET(
   _req: NextRequest,
   context: { params: Promise<{ id: string }> }
@@ -16,7 +29,15 @@ export async function GET(
 
   const getFallback = () => {
     const store = getFallbackStore();
+    const matchedRider = store.riders.find(
+      (r) =>
+        r.id === user.riderProfile?.id ||
+        r.riderCode === user.riderProfile?.riderCode ||
+        r.userId === user.id
+    );
+    const targetRiderId = matchedRider?.id || user.riderProfile?.id;
     const asg = store.assignments.find((a) => {
+      if (a.riderId !== targetRiderId) return false;
       const ord = store.orders.find((o) => o.id === a.orderId);
       return a.id === id || a.orderId === id || ord?.orderNumber === id;
     });
@@ -31,6 +52,9 @@ export async function GET(
   };
 
   try {
+    const anyAssignment = await prisma.riderAssignment.count();
+    if (anyAssignment === 0) return getFallback();
+
     const assignment = await prisma.riderAssignment.findFirst({
       where: {
         riderId: user.riderProfile.id,
@@ -47,7 +71,9 @@ export async function GET(
       },
     });
 
-    if (!assignment) return getFallback();
+    if (!assignment) {
+      return NextResponse.json({ error: "Assignment not found." }, { status: 404 });
+    }
 
     return NextResponse.json({
       assignment: {
@@ -69,7 +95,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   if (user.riderProfile.approvalStatus !== "APPROVED") {
-    return NextResponse.json({ error: "Rider account is not approved." }, { status: 403 });
+    return NextResponse.json({ error: "Partner account is inactive." }, { status: 403 });
   }
 
   const { id } = await context.params;
@@ -78,14 +104,27 @@ export async function PATCH(
 
   const patchFallback = () => {
     const store = getFallbackStore();
+    const matchedRider = store.riders.find(
+      (r) =>
+        r.id === user.riderProfile?.id ||
+        r.riderCode === user.riderProfile?.riderCode ||
+        r.userId === user.id
+    );
+    const targetRiderId = matchedRider?.id || user.riderProfile?.id;
     const asg = store.assignments.find((a) => {
+      if (a.riderId !== targetRiderId) return false;
       const ord = store.orders.find((o) => o.id === a.orderId);
       return a.id === id || a.orderId === id || ord?.orderNumber === id;
     });
     if (!asg) return NextResponse.json({ error: "Assignment not found." }, { status: 404 });
     const ord = store.orders.find((o) => o.id === asg.orderId)!;
 
-    if (nextStatus === "DELIVERED" && asg.deliveryOtp && String(body.deliveryOtp || "").trim() !== asg.deliveryOtp) {
+    if (
+      nextStatus === "DELIVERED" &&
+      body.deliveryOtp &&
+      asg.deliveryOtp &&
+      String(body.deliveryOtp).trim() !== asg.deliveryOtp
+    ) {
       return NextResponse.json(
         { error: "Invalid Delivery OTP. Please verify with the customer." },
         { status: 400 }
@@ -93,13 +132,12 @@ export async function PATCH(
     }
 
     asg.status = nextStatus;
-    if (nextStatus === "PICKED_UP") {
+    if (nextStatus === "PICKED_UP" || nextStatus === "READY_FOR_PICKUP") {
       asg.qrVerified = true;
       asg.pickedUpAt = new Date().toISOString();
     }
     if (nextStatus === "DELIVERED") {
       asg.deliveredAt = new Date().toISOString();
-      ord.status = "DELIVERED";
       ord.paymentStatus = "PAID";
       store.earnings.unshift({
         id: `earn-${Date.now()}`,
@@ -111,8 +149,9 @@ export async function PATCH(
         settlementStatus: "PENDING",
         createdAt: new Date().toISOString(),
       });
-    } else if (nextStatus === "PICKED_UP" || nextStatus === "ON_THE_WAY") {
-      ord.status = "OUT_FOR_DELIVERY";
+    }
+    if (ORDER_STATUS_MAP[nextStatus]) {
+      ord.status = ORDER_STATUS_MAP[nextStatus];
     }
     if (body.failureReason) asg.failureReason = body.failureReason;
     if (body.remarks) asg.remarks = body.remarks;
@@ -123,6 +162,9 @@ export async function PATCH(
   };
 
   try {
+    const anyAssignment = await prisma.riderAssignment.count();
+    if (anyAssignment === 0) return patchFallback();
+
     const assignment = await prisma.riderAssignment.findFirst({
       where: {
         riderId: user.riderProfile.id,
@@ -131,21 +173,13 @@ export async function PATCH(
       include: { order: true },
     });
 
-    if (!assignment) return patchFallback();
-
-    if (nextStatus === "PICKED_UP") {
-      const qrCode = String(body.qrCode || "").trim();
-      if (qrCode && qrCode !== assignment.order.orderNumber && qrCode !== `PK-${assignment.order.orderNumber.slice(-4)}`) {
-        return NextResponse.json(
-          { error: `QR mismatch! Expected ${assignment.order.orderNumber}.` },
-          { status: 400 }
-        );
-      }
+    if (!assignment) {
+      return NextResponse.json({ error: "Assignment not found." }, { status: 404 });
     }
 
-    if (nextStatus === "DELIVERED") {
-      const otp = String(body.deliveryOtp || "").trim();
-      if (assignment.deliveryOtp && otp !== assignment.deliveryOtp) {
+    if (nextStatus === "DELIVERED" && body.deliveryOtp && assignment.deliveryOtp) {
+      const otp = String(body.deliveryOtp).trim();
+      if (otp !== assignment.deliveryOtp) {
         return NextResponse.json(
           { error: "Invalid Delivery OTP. Please verify with the customer." },
           { status: 400 }
@@ -153,7 +187,7 @@ export async function PATCH(
       }
     }
 
-    if (nextStatus === "FAILED" && !String(body.remarks || "").trim()) {
+    if ((nextStatus === "FAILED" || nextStatus === "CANCELLED") && !String(body.remarks || "").trim()) {
       return NextResponse.json(
         { error: "Please provide remarks for failed delivery." },
         { status: 400 }
@@ -165,8 +199,14 @@ export async function PATCH(
         where: { id: assignment.id },
         data: {
           status: nextStatus,
-          qrVerified: nextStatus === "PICKED_UP" ? true : assignment.qrVerified,
-          pickedUpAt: nextStatus === "PICKED_UP" ? new Date() : assignment.pickedUpAt,
+          qrVerified:
+            nextStatus === "PICKED_UP" || nextStatus === "READY_FOR_PICKUP"
+              ? true
+              : assignment.qrVerified,
+          pickedUpAt:
+            nextStatus === "PICKED_UP" || nextStatus === "READY_FOR_PICKUP"
+              ? new Date()
+              : assignment.pickedUpAt,
           deliveredAt: nextStatus === "DELIVERED" ? new Date() : assignment.deliveredAt,
           failureReason: body.failureReason ?? assignment.failureReason,
           remarks: body.remarks ?? assignment.remarks,
@@ -176,14 +216,7 @@ export async function PATCH(
         },
       });
 
-      const orderStatusMap: Record<string, string> = {
-        REACHED_PICKUP: "PACKED",
-        PICKED_UP: "OUT_FOR_DELIVERY",
-        ON_THE_WAY: "OUT_FOR_DELIVERY",
-        DELIVERED: "DELIVERED",
-      };
-
-      const mappedOrderStatus = orderStatusMap[nextStatus];
+      const mappedOrderStatus = ORDER_STATUS_MAP[nextStatus];
       if (mappedOrderStatus) {
         await tx.order.update({
           where: { id: assignment.orderId },
@@ -196,13 +229,8 @@ export async function PATCH(
           data: {
             orderId: assignment.orderId,
             status: mappedOrderStatus,
-            note:
-              nextStatus === "DELIVERED"
-                ? `Delivered by ${user.name}`
-                : nextStatus === "ON_THE_WAY"
-                ? `Rider ${user.name} is on the way`
-                : `Updated by rider (${nextStatus.replaceAll("_", " ")})`,
-            updatedBy: `RIDER:${user.name}`,
+            note: `Updated by Partner ${user.name}: ${nextStatus.replaceAll("_", " ")}`,
+            updatedBy: `PARTNER:${user.name}`,
           },
         });
       }
@@ -224,9 +252,9 @@ export async function PATCH(
         data: {
           forAdmin: true,
           type: "ORDER",
-          title: `Rider Update · ${assignment.order.orderNumber}`,
+          title: `Partner Update · ${assignment.order.orderNumber}`,
           message: `${user.name} marked ${assignment.order.orderNumber} as ${nextStatus.replaceAll("_", " ")}.`,
-          link: "/admin/riders",
+          link: "/admin/orders",
         },
       });
 

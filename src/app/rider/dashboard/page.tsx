@@ -81,6 +81,9 @@ export default function RiderDashboardPage() {
     const t = setTimeout(() => {
       void loadDashboard();
     }, 0);
+    const poll = setInterval(() => {
+      void loadDashboard();
+    }, 15000);
     const onStatusChange = (e: Event) => {
       const detail = (e as CustomEvent<{ isOnline: boolean }>).detail;
       setData((prev) =>
@@ -90,6 +93,7 @@ export default function RiderDashboardPage() {
     window.addEventListener("rider-status-changed", onStatusChange);
     return () => {
       clearTimeout(t);
+      clearInterval(poll);
       window.removeEventListener("rider-status-changed", onStatusChange);
     };
   }, [loadDashboard]);

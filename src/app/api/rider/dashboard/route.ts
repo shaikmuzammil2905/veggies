@@ -3,6 +3,17 @@ import { prisma } from "@/lib/prisma";
 import { requireRider } from "@/lib/auth";
 import { getFallbackStore } from "@/lib/fallback-operations";
 
+const ACTIVE_STATUSES = [
+  "ASSIGNED",
+  "ACCEPTED",
+  "PREPARING",
+  "READY_FOR_PICKUP",
+  "REACHED_PICKUP",
+  "PICKED_UP",
+  "ON_THE_WAY",
+  "OUT_FOR_DELIVERY",
+];
+
 export async function GET() {
   const user = await requireRider();
   if (!user || !user.riderProfile) {
@@ -10,13 +21,19 @@ export async function GET() {
   }
 
   const riderId = user.riderProfile.id;
+  const riderCode = user.riderProfile.riderCode;
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
 
   const buildFallback = () => {
     const store = getFallbackStore();
+    const matchedRider = store.riders.find(
+      (r) => r.id === riderId || r.riderCode === riderCode || r.userId === user.id
+    );
+    const targetRiderId = matchedRider?.id || riderId;
+
     const myAssignments = store.assignments
-      .filter((a) => a.riderId === riderId || riderId === "demo-rider-profile")
+      .filter((a) => a.riderId === targetRiderId)
       .map((a) => {
         const order = store.orders.find((o) => o.id === a.orderId)!;
         return {
@@ -28,14 +45,17 @@ export async function GET() {
         };
       });
 
-    const activeOrders = myAssignments.filter((a) =>
-      ["ASSIGNED", "REACHED_PICKUP", "PICKED_UP", "ON_THE_WAY"].includes(a.status)
-    );
+    const activeOrders = myAssignments.filter((a) => ACTIVE_STATUSES.includes(a.status));
     const completedTotal = myAssignments.filter((a) => a.status === "DELIVERED").length;
-    const onTheWayCount = myAssignments.filter((a) =>
-      ["PICKED_UP", "ON_THE_WAY"].includes(a.status)
+    const cancelledTotal = myAssignments.filter((a) =>
+      ["FAILED", "CANCELLED"].includes(a.status)
     ).length;
-    const earningsToday = store.earnings.reduce((s, e) => s + e.amount + e.incentive, 0);
+    const onTheWayCount = myAssignments.filter((a) =>
+      ["PICKED_UP", "ON_THE_WAY", "OUT_FOR_DELIVERY", "READY_FOR_PICKUP"].includes(a.status)
+    ).length;
+    const earningsToday = store.earnings
+      .filter((e) => e.riderId === targetRiderId)
+      .reduce((s, e) => s + e.amount + e.incentive, 0);
 
     return NextResponse.json({
       rider: {
@@ -49,6 +69,7 @@ export async function GET() {
         todaysOrders: myAssignments.length,
         completed: completedTotal,
         onTheWay: onTheWayCount,
+        cancelled: cancelledTotal,
         todaysEarnings: earningsToday,
       },
       activeOrders,
@@ -75,7 +96,9 @@ export async function GET() {
     ]);
 
     if (assignments.length === 0) {
-      return buildFallback();
+      // Only fall back when DB itself is empty (serverless demo mode)
+      const anyAssignment = await prisma.riderAssignment.count();
+      if (anyAssignment === 0) return buildFallback();
     }
 
     const mapped = assignments.map((a) => ({
@@ -86,16 +109,14 @@ export async function GET() {
       },
     }));
 
-    const activeOrders = mapped.filter((a) =>
-      ["ASSIGNED", "REACHED_PICKUP", "PICKED_UP", "ON_THE_WAY"].includes(a.status)
-    );
-    const completedToday = mapped.filter(
-      (a) => a.status === "DELIVERED" && a.deliveredAt && a.deliveredAt >= todayStart
+    const activeOrders = mapped.filter((a) => ACTIVE_STATUSES.includes(a.status));
+    const completedCount = mapped.filter((a) => a.status === "DELIVERED").length;
+    const cancelledCount = mapped.filter((a) =>
+      ["FAILED", "CANCELLED"].includes(a.status)
     ).length;
     const onTheWayCount = mapped.filter((a) =>
-      ["PICKED_UP", "ON_THE_WAY"].includes(a.status)
+      ["PICKED_UP", "ON_THE_WAY", "OUT_FOR_DELIVERY", "READY_FOR_PICKUP"].includes(a.status)
     ).length;
-    const todaysOrdersCount = mapped.filter((a) => a.assignedAt >= todayStart).length;
     const earningsToday = todayEarnings.reduce((s, e) => s + e.amount + e.incentive, 0);
 
     return NextResponse.json({
@@ -107,9 +128,10 @@ export async function GET() {
         email: user.email,
       },
       stats: {
-        todaysOrders: todaysOrdersCount || activeOrders.length,
-        completed: completedToday,
+        todaysOrders: mapped.length,
+        completed: completedCount,
         onTheWay: onTheWayCount,
+        cancelled: cancelledCount,
         todaysEarnings: earningsToday,
       },
       activeOrders,
@@ -143,7 +165,12 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ riderProfile: updated });
   } catch {
     const store = getFallbackStore();
-    const rider = store.riders.find((r) => r.userId === user.id || r.id === user.riderProfile?.id);
+    const rider = store.riders.find(
+      (r) =>
+        r.userId === user.id ||
+        r.id === user.riderProfile?.id ||
+        r.riderCode === user.riderProfile?.riderCode
+    );
     if (rider) {
       if (typeof body.isOnline === "boolean") rider.isOnline = body.isOnline;
       if (typeof body.currentLat === "number" && typeof body.currentLng === "number") {

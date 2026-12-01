@@ -56,6 +56,7 @@ export function AdminRidersTab() {
     name: "",
     username: "",
     password: "",
+    confirmPassword: "",
     mobile: "",
     email: "",
     vehicleType: "Bike",
@@ -115,6 +116,10 @@ export function AdminRidersTab() {
 
   const handleCreatePartner = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (createForm.password !== createForm.confirmPassword) {
+      showToast("Password and Confirm Password do not match.", "error");
+      return;
+    }
     setCreating(true);
     try {
       const res = await fetch("/api/admin/riders", {
@@ -132,6 +137,7 @@ export function AdminRidersTab() {
         name: "",
         username: "",
         password: "",
+        confirmPassword: "",
         mobile: "",
         email: "",
         vehicleType: "Bike",
@@ -443,21 +449,32 @@ export function AdminRidersTab() {
                   onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
                   className="w-full px-3 py-2.5 rounded-xl border border-[#DCE8CF] text-sm"
                 />
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <input
                     required
-                    placeholder="Username (e.g. RDR-105) *"
+                    placeholder="Username (e.g. harish) *"
                     value={createForm.username}
                     onChange={(e) => setCreateForm({ ...createForm, username: e.target.value })}
                     className="w-full px-3 py-2.5 rounded-xl border border-[#DCE8CF] text-sm"
                   />
                   <input
                     required
-                    type="text"
+                    type="password"
                     minLength={6}
                     placeholder="Password *"
                     value={createForm.password}
                     onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl border border-[#DCE8CF] text-sm"
+                  />
+                  <input
+                    required
+                    type="password"
+                    minLength={6}
+                    placeholder="Confirm Password *"
+                    value={createForm.confirmPassword}
+                    onChange={(e) =>
+                      setCreateForm({ ...createForm, confirmPassword: e.target.value })
+                    }
                     className="w-full px-3 py-2.5 rounded-xl border border-[#DCE8CF] text-sm"
                   />
                 </div>
