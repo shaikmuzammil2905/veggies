@@ -2,16 +2,39 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { calculateEffectiveUnitPrice } from "@/lib/pricing";
-import { FALLBACK_PRODUCTS } from "@/lib/fallback-catalog";
+import { getFallbackStore } from "@/lib/fallback-operations";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(
   _req: NextRequest,
   context: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await context.params;
-  try {
-    const user = await getCurrentUser().catch(() => null);
+  const user = await getCurrentUser().catch(() => null);
 
+  const getFallback = () => {
+    const fallback = getFallbackStore().products.find(
+      (p) => p.slug === slug || p.id === slug
+    );
+    if (!fallback) {
+      return NextResponse.json({ error: "Product not found." }, { status: 404 });
+    }
+    const pricing = calculateEffectiveUnitPrice(fallback, user, 1);
+    return NextResponse.json(
+      {
+        product: {
+          ...fallback,
+          effectivePrice: pricing.unitPrice,
+          isB2BApplied: pricing.isB2BApplied,
+          primaryImage: fallback.images[0]?.url || "/images/products/tomato.jpg",
+        },
+      },
+      { headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
+  };
+
+  try {
     const product = await prisma.product.findFirst({
       where: { OR: [{ slug }, { id: slug }] },
       include: {
@@ -22,24 +45,24 @@ export async function GET(
     });
 
     if (!product) {
+      const total = await prisma.product.count();
+      if (total === 0) return getFallback();
       return NextResponse.json({ error: "Product not found." }, { status: 404 });
     }
 
     const pricing = calculateEffectiveUnitPrice(product, user, 1);
-    return NextResponse.json({
-      product: {
-        ...product,
-        effectivePrice: pricing.unitPrice,
-        isB2BApplied: pricing.isB2BApplied,
-        primaryImage: product.images[0]?.url || "/images/products/tomato.svg",
+    return NextResponse.json(
+      {
+        product: {
+          ...product,
+          effectivePrice: pricing.unitPrice,
+          isB2BApplied: pricing.isB2BApplied,
+          primaryImage: product.images[0]?.url || "/images/products/tomato.jpg",
+        },
       },
-    });
-  } catch (error) {
-    console.warn("GET /api/products/[slug] DB fallback:", error);
-    const fallback = FALLBACK_PRODUCTS.find((p) => p.slug === slug || p.id === slug);
-    if (!fallback) {
-      return NextResponse.json({ error: "Product not found." }, { status: 404 });
-    }
-    return NextResponse.json({ product: fallback });
+      { headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
+  } catch {
+    return getFallback();
   }
 }

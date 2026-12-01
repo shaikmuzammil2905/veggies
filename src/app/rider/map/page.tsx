@@ -5,6 +5,7 @@ import Link from "next/link";
 import { LocateFixed, MapPin, Navigation, Package, Phone } from "lucide-react";
 import RiderShell from "@/components/RiderShell";
 import { useApp } from "@/components/AppProvider";
+import MapboxRiderMap from "@/components/MapboxRiderMap";
 
 interface ActiveStop {
   id: string;
@@ -114,13 +115,7 @@ export default function RiderMapPage() {
           )}
 
           {coords ? (
-            <div className="w-full h-72 bg-[#EAF7E9]">
-              <iframe
-                title="Rider Live Location"
-                className="w-full h-full border-0"
-                src={`https://www.openstreetmap.org/export/embed.html?bbox=${coords.lng - 0.015},${coords.lat - 0.015},${coords.lng + 0.015},${coords.lat + 0.015}&layer=mapnik&marker=${coords.lat},${coords.lng}`}
-              />
-            </div>
+            <MapboxRiderMap lat={coords.lat} lng={coords.lng} heightClass="h-72" />
           ) : (
             <div className="h-56 bg-gradient-to-br from-[#EAF7E9] to-[#D8EED7] flex flex-col items-center justify-center p-6 text-center space-y-2">
               <MapPin className="w-10 h-10 text-[#087C2C]" />

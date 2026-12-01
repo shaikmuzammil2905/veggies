@@ -55,6 +55,7 @@ export type AdminSection =
   | "reports"
   | "notifications"
   | "download-items"
+  | "media"
   | "settings";
 
 interface DashboardStats {
@@ -274,6 +275,45 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
     }
   }, [prodForm.categoryId]);
 
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [s3Files, setS3Files] = useState<
+    Array<{ key: string; url: string; size: number; lastModified: string | null }>
+  >([]);
+  const [s3Configured, setS3Configured] = useState(true);
+
+  const loadS3Media = useCallback(async () => {
+    const res = await fetch("/api/admin/upload");
+    if (res.ok) {
+      const data = await res.json();
+      setS3Configured(Boolean(data.configured));
+      setS3Files(data.files || []);
+    }
+  }, []);
+
+  const uploadToS3Handler = async (file: File, folder = "products"): Promise<string | null> => {
+    setUploadingImage(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("folder", folder);
+      const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || "Upload failed", "error");
+        return null;
+      }
+      showToast(
+        data.storage === "s3"
+          ? "Uploaded to Amazon S3!"
+          : "Image attached!"
+      );
+      if (section === "media") void loadS3Media();
+      return data.url as string;
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
   const handleAssignDriver = async (orderId: string, riderId: string) => {
     if (!riderId) return;
     setAssigningDriver(true);
@@ -307,10 +347,13 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
 
   useEffect(() => {
     if (user?.role === "ADMIN") {
-      const t = setTimeout(() => void loadAll(), 0);
+      const t = setTimeout(() => {
+        void loadAll();
+        if (section === "media") void loadS3Media();
+      }, 0);
       return () => clearTimeout(t);
     }
-  }, [user, loadAll]);
+  }, [user, loadAll, section, loadS3Media]);
 
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -800,21 +843,19 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
                   className="w-full px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm"
                 />
                 <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#478D19] cursor-pointer hover:underline">
-                  <span>Upload Image File</span>
+                  <span>{uploadingImage ? "Uploading to S3..." : "Upload Image to S3"}</span>
                   <input
                     type="file"
                     accept="image/*"
+                    disabled={uploadingImage}
                     className="hidden"
-                    onChange={(e) => {
+                    onChange={async (e) => {
                       const file = e.target.files?.[0];
                       if (!file) return;
-                      const reader = new FileReader();
-                      reader.onload = () => {
-                        if (typeof reader.result === "string") {
-                          setProdForm((prev) => ({ ...prev, imageUrl: reader.result as string }));
-                        }
-                      };
-                      reader.readAsDataURL(file);
+                      const url = await uploadToS3Handler(file, "products");
+                      if (url) {
+                        setProdForm((prev) => ({ ...prev, imageUrl: url }));
+                      }
                     }}
                   />
                 </label>
@@ -1105,24 +1146,19 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
                       className="flex-1 px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm"
                     />
                     <label className="px-3 py-2 rounded-xl bg-[#EFF8E5] text-[#28630E] text-xs font-bold cursor-pointer whitespace-nowrap">
-                      Upload
+                      {uploadingImage ? "..." : "Upload S3"}
                       <input
                         type="file"
                         accept="image/*"
+                        disabled={uploadingImage}
                         className="hidden"
-                        onChange={(e) => {
+                        onChange={async (e) => {
                           const file = e.target.files?.[0];
                           if (!file) return;
-                          const reader = new FileReader();
-                          reader.onload = () => {
-                            if (typeof reader.result === "string") {
-                              setProdForm((prev) => ({
-                                ...prev,
-                                imageUrl: reader.result as string,
-                              }));
-                            }
-                          };
-                          reader.readAsDataURL(file);
+                          const url = await uploadToS3Handler(file, "products");
+                          if (url) {
+                            setProdForm((prev) => ({ ...prev, imageUrl: url }));
+                          }
                         }}
                       />
                     </label>
@@ -2164,6 +2200,99 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
               </div>
             ))}
           </div>
+        </div>
+      )}
+      {/* S3 MEDIA LIBRARY */}
+      {section === "media" && (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="text-2xl font-extrabold text-[#1B2418]">S3 Media Library</h1>
+              <p className="text-xs text-gray-500">
+                Upload, preview, copy URLs, and manage assets stored in Amazon S3 (theveggies)
+              </p>
+            </div>
+            <label className="px-4 py-2.5 rounded-full bg-[#478D19] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-sm hover:bg-[#387113]">
+              <Plus className="w-4 h-4" />
+              {uploadingImage ? "Uploading..." : "Upload to S3"}
+              <input
+                type="file"
+                accept="image/*,application/pdf"
+                disabled={uploadingImage}
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  await uploadToS3Handler(file, "media");
+                }}
+              />
+            </label>
+          </div>
+
+          {!s3Configured && (
+            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-800 font-medium">
+              AWS S3 credentials are not configured in this environment. Set{" "}
+              <code>AWS_REGION</code>, <code>AWS_S3_BUCKET</code>, <code>AWS_ACCESS_KEY_ID</code>,
+              and <code>AWS_SECRET_ACCESS_KEY</code> to enable S3 uploads.
+            </div>
+          )}
+
+          {s3Files.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-[#E5EEDB] p-8 text-center text-xs text-gray-500">
+              No files uploaded to S3 yet. Click <b>Upload to S3</b> above to upload your first
+              product or banner image.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {s3Files.map((f) => (
+                <div
+                  key={f.key}
+                  className="bg-white rounded-2xl border border-[#E5EEDB] overflow-hidden shadow-xs flex flex-col"
+                >
+                  <div className="h-36 bg-[#FAFCF7] flex items-center justify-center overflow-hidden">
+                    <img
+                      src={f.url}
+                      alt={f.key}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="p-3 space-y-2 text-xs">
+                    <p className="font-bold text-[#1B2418] truncate" title={f.key}>
+                      {f.key}
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(f.url);
+                          showToast("S3 URL copied!");
+                        }}
+                        className="flex-1 py-1.5 rounded-lg bg-[#EFF8E5] text-[#28630E] font-bold cursor-pointer"
+                      >
+                        Copy URL
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await fetch(
+                            `/api/admin/upload?key=${encodeURIComponent(f.key)}`,
+                            { method: "DELETE" }
+                          );
+                          if (res.ok) {
+                            showToast("Deleted from S3");
+                            void loadS3Media();
+                          }
+                        }}
+                        className="px-3 py-1.5 rounded-lg border border-red-200 text-red-600 font-bold cursor-pointer"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </AdminShell>

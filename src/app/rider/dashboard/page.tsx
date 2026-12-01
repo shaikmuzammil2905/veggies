@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import RiderShell from "@/components/RiderShell";
 import { useApp } from "@/components/AppProvider";
+import MapboxRiderMap from "@/components/MapboxRiderMap";
 
 interface AssignmentItem {
   id: string;
@@ -391,25 +392,33 @@ export default function RiderDashboardPage() {
               Full Map
             </Link>
           </div>
-          <div className="relative h-40 bg-gradient-to-br from-[#E4F4E3] via-[#F2FAF1] to-[#D9EED8] flex items-center justify-center p-4">
-            <div className="text-center space-y-2">
-              <div className="w-11 h-11 mx-auto rounded-full bg-[#087C2C] text-white flex items-center justify-center shadow-md">
-                <MapPin className="w-5 h-5" />
+          {data?.rider?.currentLat && data?.rider?.currentLng ? (
+            <MapboxRiderMap
+              lat={data.rider.currentLat}
+              lng={data.rider.currentLng}
+              heightClass="h-44"
+            />
+          ) : (
+            <div className="relative h-40 bg-gradient-to-br from-[#E4F4E3] via-[#F2FAF1] to-[#D9EED8] flex items-center justify-center p-4">
+              <div className="text-center space-y-2">
+                <div className="w-11 h-11 mx-auto rounded-full bg-[#087C2C] text-white flex items-center justify-center shadow-md">
+                  <MapPin className="w-5 h-5" />
+                </div>
+                <div className="text-xs font-bold text-[#075B20]">
+                  {primaryOrder
+                    ? `Next Drop: #${primaryOrder.order.orderNumber} — ${primaryOrder.order.user.name}`
+                    : "Ready for Next Route"}
+                </div>
+                <Link
+                  href="/partner/map"
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white text-[#075B20] text-xs font-bold shadow-sm border border-[#CBE7CA] hover:bg-[#EAF7E9]"
+                >
+                  <Navigation className="w-3.5 h-3.5" />
+                  Open Interactive Map
+                </Link>
               </div>
-              <div className="text-xs font-bold text-[#075B20]">
-                {primaryOrder
-                  ? `Next Drop: #${primaryOrder.order.orderNumber} — ${primaryOrder.order.user.name}`
-                  : "Ready for Next Route"}
-              </div>
-              <Link
-                href="/rider/map"
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white text-[#075B20] text-xs font-bold shadow-sm border border-[#CBE7CA] hover:bg-[#EAF7E9]"
-              >
-                <Navigation className="w-3.5 h-3.5" />
-                Open Interactive Map
-              </Link>
             </div>
-          </div>
+          )}
         </section>
 
         {/* 3 Quick Action Buttons matching reference */}

@@ -14,6 +14,7 @@ const VALID_SECTIONS: AdminSection[] = [
   "reports",
   "notifications",
   "download-items",
+  "media",
   "settings",
 ];
 

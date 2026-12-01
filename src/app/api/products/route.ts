@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { calculateEffectiveUnitPrice } from "@/lib/pricing";
-import { FALLBACK_PRODUCTS } from "@/lib/fallback-catalog";
+import { getFallbackStore } from "@/lib/fallback-operations";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl;
@@ -14,8 +16,52 @@ export async function GET(req: NextRequest) {
   const maxPrice = Number(searchParams.get("maxPrice") || 0);
   const section = searchParams.get("section");
 
+  const user = await getCurrentUser().catch(() => null);
+
+  const buildFallback = () => {
+    const store = getFallbackStore();
+    const mapped = store.products
+      .filter((p) => {
+        if (categorySlug && categorySlug !== "all" && p.category.slug !== categorySlug) return false;
+        if (availableOnly && (!p.isAvailable || p.stock <= 0)) return false;
+        if (q && !p.name.toLowerCase().includes(q.toLowerCase()) && !p.description.toLowerCase().includes(q.toLowerCase())) return false;
+        if (section === "featured" && !p.isFeatured) return false;
+        if (section === "bestseller" && !p.isBestSeller) return false;
+        if (section === "fresh" && !p.isFreshArrival) return false;
+        if (section === "special" && !p.isTodaySpecial) return false;
+        return true;
+      })
+      .map((p) => {
+        const pricing = calculateEffectiveUnitPrice(p, user, 1);
+        return {
+          ...p,
+          categorySlug: p.category.slug,
+          effectivePrice: pricing.unitPrice,
+          isB2BApplied: pricing.isB2BApplied,
+          primaryImage: p.images[0]?.url || "/images/products/tomato.jpg",
+        };
+      })
+      .filter((p) => {
+        if (minPrice > 0 && p.effectivePrice < minPrice) return false;
+        if (maxPrice > 0 && p.effectivePrice > maxPrice) return false;
+        return true;
+      });
+
+    if (sort === "price_asc") {
+      mapped.sort((a, b) => a.effectivePrice - b.effectivePrice);
+    } else if (sort === "price_desc") {
+      mapped.sort((a, b) => b.effectivePrice - a.effectivePrice);
+    }
+
+    return NextResponse.json(
+      { products: mapped },
+      { headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
+  };
+
   try {
-    const user = await getCurrentUser().catch(() => null);
+    const totalCount = await prisma.product.count();
+    if (totalCount === 0) return buildFallback();
 
     const where: Record<string, unknown> = {};
     if (categorySlug && categorySlug !== "all") {
@@ -59,7 +105,7 @@ export async function GET(req: NextRequest) {
           ...p,
           effectivePrice: pricing.unitPrice,
           isB2BApplied: pricing.isB2BApplied,
-          primaryImage: p.images[0]?.url || "/images/products/tomato.svg",
+          primaryImage: p.images[0]?.url || "/images/products/tomato.jpg",
         };
       })
       .filter((p) => {
@@ -74,16 +120,11 @@ export async function GET(req: NextRequest) {
       mapped.sort((a, b) => b.effectivePrice - a.effectivePrice);
     }
 
-    return NextResponse.json({ products: mapped });
-  } catch (error) {
-    console.warn("GET /api/products DB fallback:", error);
-    const filtered = FALLBACK_PRODUCTS.filter((p) => {
-      if (categorySlug && categorySlug !== "all" && p.categorySlug !== categorySlug) return false;
-      if (q && !p.name.toLowerCase().includes(q.toLowerCase())) return false;
-      if (minPrice > 0 && p.effectivePrice < minPrice) return false;
-      if (maxPrice > 0 && p.effectivePrice > maxPrice) return false;
-      return true;
-    });
-    return NextResponse.json({ products: filtered });
+    return NextResponse.json(
+      { products: mapped },
+      { headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
+  } catch {
+    return buildFallback();
   }
 }

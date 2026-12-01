@@ -1,7 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { getFallbackStore } from "@/lib/fallback-operations";
+
+function revalidateStorefront() {
+  try {
+    revalidatePath("/home");
+    revalidatePath("/categories");
+    revalidatePath("/search");
+  } catch {
+    // ignore outside Next request context
+  }
+}
 
 export async function GET() {
   const admin = await requireAdmin();
