@@ -87,6 +87,7 @@ export function AdminPurchasePlanner() {
   const [vegFilter, setVegFilter] = useState("ALL");
 
   const [selectedVeg, setSelectedVeg] = useState<ConsolidatedVeg | null>(null);
+  const [detailsModalVeg, setDetailsModalVeg] = useState<ConsolidatedVeg | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<PurchaseEntry | null>(null);
   const [form, setForm] = useState({
@@ -465,7 +466,10 @@ export function AdminPurchasePlanner() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setSelectedVeg(v)}
+                  onClick={() => {
+                    setSelectedVeg(v);
+                    setDetailsModalVeg(v);
+                  }}
                   className="px-3 py-2 rounded-xl bg-[#1E7A28] text-white text-xs font-bold flex items-center gap-1 shrink-0 cursor-pointer"
                 >
                   <Eye className="w-3.5 h-3.5" /> View Details
@@ -514,7 +518,10 @@ export function AdminPurchasePlanner() {
                     <td className="p-3 text-right">
                       <button
                         type="button"
-                        onClick={() => setSelectedVeg(v)}
+                        onClick={() => {
+                          setSelectedVeg(v);
+                          setDetailsModalVeg(v);
+                        }}
                         className="px-3 py-1.5 rounded-lg bg-[#1E7A28] text-white font-bold inline-flex items-center gap-1 cursor-pointer hover:bg-[#145C1D]"
                       >
                         <Eye className="w-3.5 h-3.5" /> View Details
@@ -751,6 +758,106 @@ export function AdminPurchasePlanner() {
           Total Purchasing Cost : ₹{totalPurchaseCost.toLocaleString("en-IN")}
         </div>
       </div>
+
+      {/* Vegetable Details Popup Modal */}
+      {detailsModalVeg && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full max-h-[88vh] overflow-y-auto shadow-2xl border border-[#E5EEDB]">
+            <div className="bg-[#145C1D] text-white px-5 py-4 flex items-center justify-between rounded-t-3xl">
+              <h3 className="font-extrabold text-base flex items-center gap-2">
+                <Leaf className="w-4 h-4" />
+                {detailsModalVeg.vegetable} Details
+              </h3>
+              <button
+                type="button"
+                onClick={() => setDetailsModalVeg(null)}
+                className="p-1.5 rounded-lg hover:bg-white/15 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <div className="grid grid-cols-3 gap-2.5 bg-[#F6FBF5] p-3.5 rounded-2xl border border-[#E2F2E1] text-center">
+                <div>
+                  <div className="text-[11px] font-semibold text-gray-500">Total Qty</div>
+                  <div className="text-lg font-black text-[#145C1D]">
+                    {detailsModalVeg.totalRequired}
+                    {detailsModalVeg.unit}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] font-semibold text-gray-500">Hotels / Clients</div>
+                  <div className="text-lg font-black text-[#1B2418]">
+                    {detailsModalVeg.hotelCount}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] font-semibold text-gray-500">Status</div>
+                  <div className="text-xs font-extrabold text-[#1E7A28] mt-1">
+                    {detailsModalVeg.purchaseStatus}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h4 className="text-xs font-extrabold text-[#1B2418] mb-2">
+                  Hotel-Wise Breakdown ({detailsModalVeg.breakdown.length} orders)
+                </h4>
+                <div className="border border-[#E5EEDB] rounded-2xl overflow-hidden">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-[#FAFCF7] text-gray-600">
+                      <tr>
+                        <th className="p-2.5">Hotel / Client</th>
+                        <th className="p-2.5">Order ID</th>
+                        <th className="p-2.5 text-right">Qty</th>
+                        <th className="p-2.5">Date</th>
+                        <th className="p-2.5">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E5EEDB]">
+                      {detailsModalVeg.breakdown.map((b, i) => (
+                        <tr key={`${b.orderNumber}-${i}`}>
+                          <td className="p-2.5 font-semibold">{b.hotelName}</td>
+                          <td className="p-2.5 font-bold text-[#145C1D]">#{b.orderNumber}</td>
+                          <td className="p-2.5 text-right font-bold">
+                            {b.quantity}
+                            {b.unit}
+                          </td>
+                          <td className="p-2.5 text-gray-500 whitespace-nowrap">{b.date}</td>
+                          <td className="p-2.5 text-[10px] font-bold">
+                            {b.status.replaceAll("_", " ")}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="flex gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = detailsModalVeg;
+                    setDetailsModalVeg(null);
+                    openAddModal(target);
+                  }}
+                  className="flex-1 py-2.5 rounded-xl bg-[#1E7A28] text-white text-xs font-bold cursor-pointer"
+                >
+                  + Log Supplier Purchase
+                </button>
+                <Link
+                  href="/admin/orders"
+                  className="flex-1 py-2.5 rounded-xl bg-[#EEF9E6] text-[#145C1D] text-xs font-bold text-center"
+                >
+                  View All Orders →
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Add / Edit Purchase Modal */}
       {modalOpen && (
