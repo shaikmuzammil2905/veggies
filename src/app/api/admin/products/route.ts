@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { getFallbackStore } from "@/lib/fallback-operations";
+import { recordAdminActivity } from "@/lib/admin-activity";
 
 function revalidateStorefront() {
   try {
@@ -43,6 +44,10 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json();
   const name = String(body.name || "").trim();
+  if (!name) {
+    return NextResponse.json({ error: "Product name is required." }, { status: 400 });
+  }
+
   const slug =
     String(body.slug || name)
       .toLowerCase()
@@ -57,11 +62,22 @@ export async function POST(req: NextRequest) {
       : [body.imageUrl || "/images/products/tomato.jpg"];
 
   try {
+    // Resolve valid categoryId in Prisma (matching by id, slug, or first active category)
+    const rawCat = String(body.categoryId || "");
+    const resolvedCat =
+      (await prisma.category.findFirst({
+        where: { OR: [{ id: rawCat }, { slug: rawCat }] },
+      })) || (await prisma.category.findFirst({ orderBy: { displayOrder: "asc" } }));
+
+    if (!resolvedCat) {
+      throw new Error("No category in DB");
+    }
+
     const product = await prisma.product.create({
       data: {
         name,
         slug,
-        categoryId: String(body.categoryId),
+        categoryId: resolvedCat.id,
         description: String(body.description || "Fresh farm-sourced vegetable."),
         unit: String(body.unit || "kg"),
         b2cPrice: Number(body.b2cPrice || 0),
@@ -88,10 +104,19 @@ export async function POST(req: NextRequest) {
       include: { category: true, images: true, bulkTiers: true },
     });
 
+    recordAdminActivity({
+      adminName: admin.name,
+      action: "PRODUCT_ADDED",
+      recordId: product.id,
+      summary: `Added product "${product.name}" (B2C ₹${product.b2cPrice}, B2B ₹${product.b2bPrice}/${product.unit})`,
+      newValue: product.name,
+    });
+    revalidateStorefront();
     return NextResponse.json({ product });
   } catch {
     const store = getFallbackStore();
-    const cat = store.categories.find((c) => c.id === String(body.categoryId)) || store.categories[0];
+    const cat =
+      store.categories.find((c) => c.id === String(body.categoryId)) || store.categories[0];
     const id = `prod-${Date.now()}`;
     const newProd = {
       id,
@@ -114,6 +139,14 @@ export async function POST(req: NextRequest) {
       bulkTiers: [],
     };
     store.products.unshift(newProd);
+    recordAdminActivity({
+      adminName: admin.name,
+      action: "PRODUCT_ADDED",
+      recordId: newProd.id,
+      summary: `Added product "${newProd.name}" (B2C ₹${newProd.b2cPrice}, B2B ₹${newProd.b2bPrice}/${newProd.unit})`,
+      newValue: newProd.name,
+    });
+    revalidateStorefront();
     return NextResponse.json({ product: newProd });
   }
 }
@@ -130,6 +163,7 @@ export async function PATCH(req: NextRequest) {
     const store = getFallbackStore();
     const p = store.products.find((x) => x.id === id);
     if (!p) return NextResponse.json({ error: "Product not found." }, { status: 404 });
+    const prevSummary = `₹${p.b2cPrice}/₹${p.b2bPrice}`;
     if (body.name !== undefined) p.name = String(body.name);
     if (body.categoryId !== undefined) {
       p.categoryId = String(body.categoryId);
@@ -155,6 +189,15 @@ export async function PATCH(req: NextRequest) {
     } else if (body.imageUrl) {
       p.images = [{ id: `${id}-img-0`, url: String(body.imageUrl), displayOrder: 0 }];
     }
+    recordAdminActivity({
+      adminName: admin.name,
+      action: "PRODUCT_EDITED",
+      recordId: p.id,
+      summary: `Updated product "${p.name}"`,
+      previousValue: prevSummary,
+      newValue: `₹${p.b2cPrice}/₹${p.b2bPrice}`,
+    });
+    revalidateStorefront();
     return NextResponse.json({ product: p });
   };
 
@@ -199,6 +242,15 @@ export async function PATCH(req: NextRequest) {
       });
     }
 
+    recordAdminActivity({
+      adminName: admin.name,
+      action: "PRODUCT_EDITED",
+      recordId: updated.id,
+      summary: `Updated product "${updated.name}"`,
+      previousValue: `₹${existing.b2cPrice}/₹${existing.b2bPrice}`,
+      newValue: `₹${updated.b2cPrice}/₹${updated.b2bPrice}`,
+    });
+    revalidateStorefront();
     return NextResponse.json({ product: updated });
   } catch {
     return patchFallback();
@@ -213,11 +265,26 @@ export async function DELETE(req: NextRequest) {
   if (!id) return NextResponse.json({ error: "Product ID required." }, { status: 400 });
 
   try {
+    const existing = await prisma.product.findUnique({ where: { id } });
     await prisma.product.delete({ where: { id } });
+    recordAdminActivity({
+      adminName: admin.name,
+      action: "PRODUCT_DELETED",
+      recordId: id,
+      summary: `Deleted product "${existing?.name || id}"`,
+    });
+    revalidateStorefront();
     return NextResponse.json({ ok: true });
   } catch {
     const store = getFallbackStore();
     store.products = store.products.filter((p) => p.id !== id);
+    recordAdminActivity({
+      adminName: admin.name,
+      action: "PRODUCT_DELETED",
+      recordId: id,
+      summary: `Deleted product ${id}`,
+    });
+    revalidateStorefront();
     return NextResponse.json({ ok: true });
   }
 }

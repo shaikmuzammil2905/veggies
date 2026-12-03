@@ -136,6 +136,17 @@ export function AdminPurchasePlanner() {
     return () => clearTimeout(t);
   }, [loadPlanner]);
 
+  useEffect(() => {
+    if (detailsModalVeg) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [detailsModalVeg]);
+
   const openAddModal = (prefillVeg?: ConsolidatedVeg) => {
     setEditingEntry(null);
     setForm({
@@ -759,11 +770,18 @@ export function AdminPurchasePlanner() {
         </div>
       </div>
 
-      {/* Vegetable Details Popup Modal */}
+      {/* Vegetable Details Slide-Over Drawer (Independently Scrollable on Mobile & Desktop) */}
       {detailsModalVeg && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full max-h-[88vh] overflow-y-auto shadow-2xl border border-[#E5EEDB]">
-            <div className="bg-[#145C1D] text-white px-5 py-4 flex items-center justify-between rounded-t-3xl">
+        <div
+          className="fixed inset-0 z-50 bg-black/50 flex justify-end"
+          onClick={() => setDetailsModalVeg(null)}
+        >
+          <div
+            className="bg-white w-full sm:max-w-lg h-full flex flex-col shadow-2xl border-l border-[#E5EEDB]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Pinned Header */}
+            <div className="shrink-0 bg-[#145C1D] text-white px-5 py-4 flex items-center justify-between">
               <h3 className="font-extrabold text-base flex items-center gap-2">
                 <Leaf className="w-4 h-4" />
                 {detailsModalVeg.vegetable} Details
@@ -772,12 +790,14 @@ export function AdminPurchasePlanner() {
                 type="button"
                 onClick={() => setDetailsModalVeg(null)}
                 className="p-1.5 rounded-lg hover:bg-white/15 cursor-pointer"
+                aria-label="Close details"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-5 space-y-4">
+            {/* Independently Scrollable Body */}
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4">
               <div className="grid grid-cols-3 gap-2.5 bg-[#F6FBF5] p-3.5 rounded-2xl border border-[#E2F2E1] text-center">
                 <div>
                   <div className="text-[11px] font-semibold text-gray-500">Total Qty</div>
@@ -804,8 +824,31 @@ export function AdminPurchasePlanner() {
                 <h4 className="text-xs font-extrabold text-[#1B2418] mb-2">
                   Hotel-Wise Breakdown ({detailsModalVeg.breakdown.length} orders)
                 </h4>
-                <div className="border border-[#E5EEDB] rounded-2xl overflow-hidden">
-                  <table className="w-full text-xs text-left">
+
+                {/* Mobile Breakdown Cards */}
+                <div className="sm:hidden space-y-2">
+                  {detailsModalVeg.breakdown.map((b, i) => (
+                    <div
+                      key={`${b.orderNumber}-m-${i}`}
+                      className="p-3 rounded-xl border border-[#E5EEDB] bg-[#FAFCF7] flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-bold text-[#1B2418] truncate">{b.hotelName}</div>
+                        <div className="text-[11px] text-gray-500">
+                          #{b.orderNumber} · {b.date} · {b.status.replaceAll("_", " ")}
+                        </div>
+                      </div>
+                      <div className="font-extrabold text-[#145C1D] whitespace-nowrap shrink-0">
+                        {b.quantity}
+                        {b.unit}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop/Tablet Scrollable Table */}
+                <div className="hidden sm:block border border-[#E5EEDB] rounded-2xl overflow-x-auto">
+                  <table className="w-full text-xs text-left min-w-[440px]">
                     <thead className="bg-[#FAFCF7] text-gray-600">
                       <tr>
                         <th className="p-2.5">Hotel / Client</th>
@@ -834,26 +877,28 @@ export function AdminPurchasePlanner() {
                   </table>
                 </div>
               </div>
+            </div>
 
-              <div className="flex gap-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const target = detailsModalVeg;
-                    setDetailsModalVeg(null);
-                    openAddModal(target);
-                  }}
-                  className="flex-1 py-2.5 rounded-xl bg-[#1E7A28] text-white text-xs font-bold cursor-pointer"
-                >
-                  + Log Supplier Purchase
-                </button>
-                <Link
-                  href="/admin/orders"
-                  className="flex-1 py-2.5 rounded-xl bg-[#EEF9E6] text-[#145C1D] text-xs font-bold text-center"
-                >
-                  View All Orders →
-                </Link>
-              </div>
+            {/* Pinned Footer */}
+            <div className="shrink-0 p-4 border-t border-[#E5EEDB] bg-white flex gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const target = detailsModalVeg;
+                  setDetailsModalVeg(null);
+                  openAddModal(target);
+                }}
+                className="flex-1 py-2.5 rounded-xl bg-[#1E7A28] text-white text-xs font-bold cursor-pointer"
+              >
+                + Log Supplier Purchase
+              </button>
+              <Link
+                href="/admin/orders"
+                onClick={() => setDetailsModalVeg(null)}
+                className="flex-1 py-2.5 rounded-xl bg-[#EEF9E6] text-[#145C1D] text-xs font-bold text-center"
+              >
+                View All Orders →
+              </Link>
             </div>
           </div>
         </div>

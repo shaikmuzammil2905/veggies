@@ -42,7 +42,7 @@ export const ADMIN_NAV_ITEMS = [
   { href: "/admin/reports", label: "Reports", icon: BarChart3 },
   { href: "/admin/notifications", label: "Notifications", icon: Bell },
   { href: "/admin/download-items", label: "Download Order Items", icon: Download },
-  { href: "/admin/media", label: "S3 Media Library", icon: Package },
+  { href: "/admin/activity", label: "Activity History", icon: FileText },
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ];
 

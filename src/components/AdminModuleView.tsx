@@ -57,6 +57,7 @@ export type AdminSection =
   | "notifications"
   | "download-items"
   | "purchase-planner"
+  | "activity"
   | "media"
   | "settings";
 
@@ -282,6 +283,27 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
     Array<{ key: string; url: string; size: number; lastModified: string | null }>
   >([]);
   const [s3Configured, setS3Configured] = useState(true);
+  const [activities, setActivities] = useState<
+    Array<{
+      id: string;
+      adminName: string;
+      action: string;
+      recordId: string;
+      summary: string;
+      previousValue?: string | null;
+      newValue?: string | null;
+      createdAt: string;
+    }>
+  >([]);
+  const [activityFilter, setActivityFilter] = useState("ALL");
+
+  const loadActivities = useCallback(async () => {
+    const res = await fetch("/api/admin/activity");
+    if (res.ok) {
+      const data = await res.json();
+      setActivities(data.activities || []);
+    }
+  }, []);
 
   const loadS3Media = useCallback(async () => {
     const res = await fetch("/api/admin/upload");
@@ -352,10 +374,11 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
       const t = setTimeout(() => {
         void loadAll();
         if (section === "media") void loadS3Media();
+        if (section === "activity") void loadActivities();
       }, 0);
       return () => clearTimeout(t);
     }
-  }, [user, loadAll, section, loadS3Media]);
+  }, [user, loadAll, section, loadS3Media, loadActivities]);
 
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -2214,6 +2237,66 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
       )}
       {/* PURCHASE PLANNER */}
       {section === "purchase-planner" && <AdminPurchasePlanner />}
+
+      {/* ACTIVITY HISTORY */}
+      {section === "activity" && (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="text-2xl font-extrabold text-[#1B2418]">Admin Activity History</h1>
+              <p className="text-xs text-gray-500">
+                Audit trail of products, prices, images, orders, and purchases
+              </p>
+            </div>
+            <select
+              value={activityFilter}
+              onChange={(e) => setActivityFilter(e.target.value)}
+              className="px-3.5 py-2 rounded-xl border border-[#DCE8CF] bg-white text-xs font-bold"
+            >
+              <option value="ALL">All Actions</option>
+              <option value="PRODUCT_ADDED">Product Added</option>
+              <option value="PRODUCT_EDITED">Product Edited</option>
+              <option value="PRODUCT_DELETED">Product Deleted</option>
+            </select>
+          </div>
+
+          {activities.filter((a) => activityFilter === "ALL" || a.action === activityFilter)
+            .length === 0 ? (
+            <div className="bg-white rounded-2xl border border-[#E5EEDB] p-8 text-center text-xs text-gray-500">
+              No admin activity recorded in this session yet. Add, edit, or delete a product to see
+              it logged here.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {activities
+                .filter((a) => activityFilter === "ALL" || a.action === activityFilter)
+                .map((a) => (
+                  <div
+                    key={a.id}
+                    className="bg-white rounded-2xl border border-[#E5EEDB] p-4 shadow-xs flex flex-wrap items-center justify-between gap-2 text-xs"
+                  >
+                    <div>
+                      <span className="px-2 py-0.5 rounded-full bg-[#EFF8E5] text-[#28630E] font-bold text-[10px] mr-2">
+                        {a.action.replaceAll("_", " ")}
+                      </span>
+                      <span className="font-bold text-[#1B2418]">{a.summary}</span>
+                      {(a.previousValue || a.newValue) && (
+                        <div className="text-[11px] text-gray-500 mt-1">
+                          {a.previousValue ? `Prev: ${a.previousValue} → ` : ""}
+                          {a.newValue ? `New: ${a.newValue}` : ""}
+                        </div>
+                      )}
+                    </div>
+                    <div className="text-right text-[11px] text-gray-500">
+                      <div className="font-semibold text-[#1B2418]">{a.adminName}</div>
+                      <div>{new Date(a.createdAt).toLocaleString("en-IN")}</div>
+                    </div>
+                  </div>
+                ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* S3 MEDIA LIBRARY */}
       {section === "media" && (
