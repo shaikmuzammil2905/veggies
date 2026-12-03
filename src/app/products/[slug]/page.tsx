@@ -53,7 +53,7 @@ export default function ProductDetailPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch(`/api/products/${params.slug}`)
+    fetch(`/api/products/${params.slug}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => setProduct(d.product || null))
       .finally(() => setLoading(false));

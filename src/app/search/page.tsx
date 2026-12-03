@@ -23,7 +23,7 @@ function SearchContent() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/api/categories")
+    fetch("/api/categories", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => setCategories(d.categories || []));
   }, []);
@@ -37,7 +37,7 @@ function SearchContent() {
     });
     const timer = setTimeout(() => {
       setLoading(true);
-      fetch(`/api/products?${qs.toString()}`)
+      fetch(`/api/products?${qs.toString()}`, { cache: "no-store" })
         .then((r) => r.json())
         .then((d) => setProducts(d.products || []))
         .finally(() => setLoading(false));

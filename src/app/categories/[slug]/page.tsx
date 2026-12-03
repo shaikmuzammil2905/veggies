@@ -20,7 +20,7 @@ export default function CategoryProductsPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/api/categories")
+    fetch("/api/categories", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
         const found = (d.categories || []).find(
@@ -38,7 +38,7 @@ export default function CategoryProductsPage() {
       ...(availableOnly ? { available: "true" } : {}),
       ...(maxPrice ? { maxPrice } : {}),
     });
-    fetch(`/api/products?${qs.toString()}`)
+    fetch(`/api/products?${qs.toString()}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
         if (active) setProducts(d.products || []);

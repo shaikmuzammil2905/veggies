@@ -195,6 +195,7 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
     isAvailable: true,
   });
   const [savingProduct, setSavingProduct] = useState(false);
+  const [deletingProductId, setDeletingProductId] = useState<string | null>(null);
   const [productFormError, setProductFormError] = useState("");
   const [uploadingSlot, setUploadingSlot] = useState<
     null | "imageUrl" | "imageUrl2" | "imageUrl3" | "media"
@@ -228,15 +229,15 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
 
   const loadAll = useCallback(async () => {
     const [dRes, pRes, cRes, oRes, uRes, prRes, sRes, nRes, rRes] = await Promise.all([
-      fetch("/api/admin/dashboard"),
-      fetch("/api/admin/products"),
-      fetch("/api/admin/categories"),
-      fetch("/api/admin/orders"),
-      fetch("/api/admin/users"),
-      fetch("/api/admin/procurement"),
-      fetch("/api/admin/settings"),
-      fetch("/api/notifications"),
-      fetch("/api/admin/riders"),
+      fetch("/api/admin/dashboard", { cache: "no-store" }),
+      fetch("/api/admin/products", { cache: "no-store" }),
+      fetch("/api/admin/categories", { cache: "no-store" }),
+      fetch("/api/admin/orders", { cache: "no-store" }),
+      fetch("/api/admin/users", { cache: "no-store" }),
+      fetch("/api/admin/procurement", { cache: "no-store" }),
+      fetch("/api/admin/settings", { cache: "no-store" }),
+      fetch("/api/notifications", { cache: "no-store" }),
+      fetch("/api/admin/riders", { cache: "no-store" }),
     ]);
 
     if (dRes.ok) {
@@ -452,6 +453,23 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
       return;
     }
 
+    const b2cNum = Number(prodForm.b2cPrice);
+    const b2bNum = Number(prodForm.b2bPrice);
+    const stockNum = Number(prodForm.stock === "" ? 0 : prodForm.stock);
+    if (
+      !Number.isFinite(b2cNum) ||
+      b2cNum < 0 ||
+      !Number.isFinite(b2bNum) ||
+      b2bNum < 0 ||
+      !Number.isFinite(stockNum) ||
+      stockNum < 0
+    ) {
+      const msg = "Prices and stock must be valid non-negative numbers.";
+      setProductFormError(msg);
+      showToast(msg, "error");
+      return;
+    }
+
     if (!prodForm.imageUrl.trim()) {
       const msg = "Please upload a product image.";
       setProductFormError(msg);
@@ -478,7 +496,11 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        showToast(editingProduct ? "Product updated!" : "Product added!");
+        showToast(
+          editingProduct
+            ? "Product updated successfully"
+            : "Product added successfully"
+        );
         setEditingProduct(null);
         resetProdForm();
         await loadAll();
@@ -486,7 +508,7 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
         const msg =
           data.error ||
           (editingProduct
-            ? "Failed to update product."
+            ? "Failed to update product. Please try again."
             : "Product could not be added. Please try again.");
         setProductFormError(msg);
         showToast(msg, "error");
@@ -503,11 +525,24 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
   };
 
   const handleDeleteProduct = async (id: string) => {
+    if (deletingProductId) return;
     if (!confirm("Delete this product?")) return;
-    const res = await fetch(`/api/admin/products?id=${id}`, { method: "DELETE" });
-    if (res.ok) {
-      showToast("Product deleted");
-      loadAll();
+    setDeletingProductId(id);
+    try {
+      const res = await fetch(`/api/admin/products?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        showToast("Product deleted successfully");
+        await loadAll();
+      } else {
+        showToast(data.error || "Failed to delete product.", "error");
+      }
+    } catch {
+      showToast("Failed to delete product.", "error");
+    } finally {
+      setDeletingProductId(null);
     }
   };
 
@@ -1077,11 +1112,11 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
               >
                 <Plus className="w-4 h-4" />{" "}
                 {uploadingImage
-                  ? "Uploading image..."
+                  ? "Uploading Image..."
                   : savingProduct
                   ? editingProduct
-                    ? "Saving..."
-                    : "Adding product..."
+                    ? "Saving Changes..."
+                    : "Adding Product..."
                   : editingProduct
                   ? "Update Product"
                   : "Add Product"}
@@ -1139,9 +1174,9 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
                         b2bPrice: String(p.b2bPrice),
                         stock: String(p.stock),
                         description: p.description,
-                        imageUrl: p.images[0]?.url || "/images/products/tomato.jpg",
-                        imageUrl2: p.images[1]?.url || "",
-                        imageUrl3: p.images[2]?.url || "",
+                        imageUrl: p.images?.[0]?.url || "",
+                        imageUrl2: p.images?.[1]?.url || "",
+                        imageUrl3: p.images?.[2]?.url || "",
                         isFeatured: p.isFeatured,
                         isAvailable: p.isAvailable,
                       });
@@ -1152,10 +1187,12 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
                   </button>
                   <button
                     type="button"
+                    disabled={deletingProductId === p.id}
                     onClick={() => handleDeleteProduct(p.id)}
-                    className="px-3.5 py-2 rounded-xl border border-red-200 text-red-600 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                    className="px-3.5 py-2 rounded-xl border border-red-200 text-red-600 text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-60"
                   >
-                    <Trash2 className="w-3.5 h-3.5" /> Delete
+                    <Trash2 className="w-3.5 h-3.5" />{" "}
+                    {deletingProductId === p.id ? "Deleting Product..." : "Delete"}
                   </button>
                 </div>
               </div>
@@ -1208,9 +1245,9 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
                             b2bPrice: String(p.b2bPrice),
                             stock: String(p.stock),
                             description: p.description,
-                            imageUrl: p.images[0]?.url || "/images/products/tomato.jpg",
-                            imageUrl2: p.images[1]?.url || "",
-                            imageUrl3: p.images[2]?.url || "",
+                            imageUrl: p.images?.[0]?.url || "",
+                            imageUrl2: p.images?.[1]?.url || "",
+                            imageUrl3: p.images?.[2]?.url || "",
                             isFeatured: p.isFeatured,
                             isAvailable: p.isAvailable,
                           });
@@ -1470,9 +1507,9 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
                     className="flex-1 py-2.5 rounded-xl bg-[#478D19] text-white text-xs font-bold hover:bg-[#387113] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     {uploadingImage
-                      ? "Uploading image..."
+                      ? "Uploading Image..."
                       : savingProduct
-                      ? "Saving..."
+                      ? "Saving Changes..."
                       : "Save Changes"}
                   </button>
                 </div>
