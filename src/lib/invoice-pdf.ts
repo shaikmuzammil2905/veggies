@@ -13,6 +13,7 @@ export interface InvoiceOrderData {
   deliveryCharge: number;
   taxAmount?: number;
   totalAmount: number;
+  total?: number;
   deliveryDate: string;
   deliverySlotLabel?: string;
   deliverySlot?: string;
@@ -51,6 +52,23 @@ export interface InvoiceOrderData {
   }[];
 }
 
+// Vertical Half-A4 physical dimensions: 105mm wide x 297mm tall
+const HALF_A4_WIDTH = 105;
+const HALF_A4_HEIGHT = 297;
+
+function safeNum(val: unknown, fallback = 0): number {
+  const n = Number(val);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function formatInr(amount: unknown): string {
+  const n = safeNum(amount, 0);
+  return `Rs. ${n.toLocaleString("en-IN", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
 function parseAddress(order: InvoiceOrderData): {
   fullName: string;
   line1: string;
@@ -82,403 +100,391 @@ function parseAddress(order: InvoiceOrderData): {
   return { fullName, line1, cityPin, mobile };
 }
 
-function formatInr(amount: number): string {
-  return `Rs. ${Number(amount || 0).toLocaleString("en-IN", {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  })}`;
-}
-
 function drawGreenLeafMark(doc: jsPDF, cx: number, cy: number) {
-  // Stylized fresh twin-leaf icon in lime green
   doc.setFillColor(124, 214, 58);
-  doc.ellipse(cx - 2.6, cy + 0.5, 2.8, 5.2, "F");
+  doc.ellipse(cx - 2.1, cy + 0.4, 2.2, 4.1, "F");
   doc.setFillColor(156, 232, 74);
-  doc.ellipse(cx + 2.6, cy - 0.8, 2.5, 4.8, "F");
+  doc.ellipse(cx + 2.1, cy - 0.6, 2.0, 3.8, "F");
   doc.setDrawColor(16, 102, 26);
-  doc.setLineWidth(0.45);
-  doc.line(cx - 2.6, cy - 3, cx - 1, cy + 4.5);
-  doc.line(cx + 2.6, cy - 4, cx + 0.8, cy + 4.5);
+  doc.setLineWidth(0.35);
+  doc.line(cx - 2.1, cy - 2.4, cx - 0.8, cy + 3.6);
+  doc.line(cx + 2.1, cy - 3.2, cx + 0.6, cy + 3.6);
 }
 
-function drawInvoiceFooter(doc: jsPDF, pageWidth: number, pageHeight: number) {
-  // Light green pill: "Thank you for choosing THE VEGGIES!"
-  const bannerY = pageHeight - 40;
+function drawHalfA4Footer(doc: jsPDF, pageWidth: number, pageHeight: number) {
+  // Thank you banner
+  const thankY = pageHeight - 40;
   doc.setDrawColor(98, 178, 58);
-  doc.setLineWidth(0.5);
-  doc.line(12, bannerY + 4, 52, bannerY + 4);
-  doc.line(pageWidth - 52, bannerY + 4, pageWidth - 12, bannerY + 4);
+  doc.setLineWidth(0.4);
+  doc.line(6, thankY + 3.2, 24, thankY + 3.2);
+  doc.line(pageWidth - 24, thankY + 3.2, pageWidth - 6, thankY + 3.2);
 
-  doc.setFillColor(222, 243, 212);
-  doc.roundedRect(55, bannerY, 100, 8, 3, 3, "F");
   doc.setTextColor(18, 92, 26);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(9.5);
-  doc.text("Thank you for choosing THE VEGGIES!", pageWidth / 2, bannerY + 5.5, {
+  doc.setFontSize(7.8);
+  doc.text("Thank you for choosing THE VEGGIES!", pageWidth / 2, thankY + 4.3, {
     align: "center",
   });
 
-  // Bottom green wave + Fresh Healthy Natural badge + Powered by strip
+  // Decorative green wave & produce band at bottom
+  doc.setFillColor(232, 246, 224);
+  doc.rect(0, pageHeight - 31, pageWidth, 14, "F");
+
+  // Stylized fresh produce vector accents on the light band
+  doc.setFillColor(224, 56, 40); // tomatoes
+  doc.circle(12, pageHeight - 19, 4.2, "F");
+  doc.circle(18.5, pageHeight - 17.5, 3.8, "F");
+  doc.setFillColor(242, 134, 34); // carrots
+  doc.ellipse(35, pageHeight - 18.5, 9, 2.5, "F");
+  doc.setFillColor(138, 28, 92); // red onions
+  doc.circle(55, pageHeight - 17.5, 4.0, "F");
+  doc.circle(61.5, pageHeight - 18.5, 3.5, "F");
+  doc.setFillColor(56, 152, 42); // capsicum & greens
+  doc.circle(76, pageHeight - 19, 4.2, "F");
+  doc.setFillColor(224, 188, 118); // potatoes
+  doc.ellipse(91, pageHeight - 18, 5.2, 3.5, "F");
+
+  // Lime wave + deep green bottom curve
   doc.setFillColor(104, 198, 48);
-  doc.rect(0, pageHeight - 21, pageWidth, 4, "F");
-  doc.setFillColor(18, 104, 28);
-  doc.rect(0, pageHeight - 17, pageWidth, 17, "F");
+  doc.rect(0, pageHeight - 16, pageWidth, 3.2, "F");
+  doc.setFillColor(16, 102, 26);
+  doc.rect(0, pageHeight - 12.8, pageWidth, 12.8, "F");
 
-  // Fresh Healthy Natural pill
-  doc.setFillColor(34, 128, 38);
-  doc.roundedRect(pageWidth - 68, pageHeight - 25, 56, 7, 3.5, 3.5, "F");
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(7.5);
-  doc.text("Fresh  ·  Healthy  ·  Natural", pageWidth - 40, pageHeight - 20.4, {
-    align: "center",
-  });
-
-  doc.setDrawColor(145, 215, 110);
-  doc.setLineWidth(0.35);
-  doc.line(14, pageHeight - 7.5, 76, pageHeight - 7.5);
-  doc.line(pageWidth - 76, pageHeight - 7.5, pageWidth - 14, pageHeight - 7.5);
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(8.5);
-  doc.setTextColor(255, 255, 255);
-  doc.text("Powered by: THE VEGGIES", pageWidth / 2, pageHeight - 6.3, {
+  doc.setFontSize(7.2);
+  doc.text("Fresh  ·  Healthy  ·  Natural", pageWidth / 2, pageHeight - 5.2, {
     align: "center",
   });
 }
 
 /**
- * Builds the redesigned A4 Portrait Tax Invoice PDF matching image copy 45.png:
- * - Curved green THE VEGGIES header with leaf mark + TAX INVOICE
- * - Billed To pill + customer name/address on left, light-green invoice meta card on right
- * - 5-column table (#, Vegetable Name, Quantity [e.g. 3kg], Rate, Amount)
- * - Light-green Subtotal/Charge + dark-green Grand Total box
- * - Thank you banner & green footer (no signature lines)
+ * Builds a Vertical Half-A4 (105mm x 297mm) Tax Invoice PDF
+ * visually matching the reference image, with zero Rs. undefined values.
  */
 export function buildOrderInvoiceDoc(order: InvoiceOrderData): jsPDF {
   const doc = new jsPDF({
     orientation: "portrait",
     unit: "mm",
-    format: "a4",
+    format: [HALF_A4_WIDTH, HALF_A4_HEIGHT],
   });
 
-  const pageWidth = doc.internal.pageSize.getWidth(); // 210mm
-  const pageHeight = doc.internal.pageSize.getHeight(); // 297mm
-  const margin = 12;
-  const invNum = order.invoice?.invoiceNumber || `INV-${order.orderNumber}`;
-  const invDate = new Date(
-    order.invoice?.issuedAt || order.invoice?.createdAt || order.createdAt
-  ).toLocaleDateString("en-IN");
+  const pageWidth = HALF_A4_WIDTH; // 105mm
+  const pageHeight = HALF_A4_HEIGHT; // 297mm
+  const margin = 5.5;
+  const ordNum = order.orderNumber || "ORD";
+  const invNum = order.invoice?.invoiceNumber || `INV-${ordNum}`;
+  const rawDate = order.invoice?.issuedAt || order.invoice?.createdAt || order.createdAt || new Date();
+  const invDate = new Date(rawDate).toLocaleDateString("en-IN");
   const { fullName, line1, cityPin, mobile } = parseAddress(order);
   const gst = order.invoice?.gstNumber || order.user?.businessProfile?.gstNumber;
-  const discount = order.discount ?? order.discountAmount ?? 0;
-  const tax = order.taxAmount ?? 0;
   const driverName = order.riderAssignment?.rider?.user?.name || "Assigned Soon";
+
+  // Safe item calculations (never Rs. undefined or NaN)
+  const normalizedItems = (order.items || []).map((item) => {
+    const qty = safeNum(item.quantity, 0);
+    const totalFromRow = safeNum(item.lineTotal ?? item.totalPrice, NaN);
+    const rate =
+      safeNum(item.unitPrice, NaN) ||
+      (Number.isFinite(totalFromRow) && qty > 0 ? totalFromRow / qty : 0);
+    const amount = Number.isFinite(totalFromRow) ? totalFromRow : qty * rate;
+    return {
+      name: String(item.productName || "Vegetable"),
+      qty,
+      unit: String(item.unit || "kg").trim(),
+      rate,
+      amount,
+    };
+  });
+
+  const itemsSubtotal = normalizedItems.reduce((s, i) => s + i.amount, 0);
+  const subtotal = safeNum(order.subtotal, itemsSubtotal) || itemsSubtotal;
+  const discount = safeNum(order.discount ?? order.discountAmount, 0);
+  const deliveryCharge = safeNum(order.deliveryCharge, 0);
+  const tax = safeNum(order.taxAmount, 0);
+  const grandTotal =
+    safeNum(order.totalAmount ?? order.total, NaN) ||
+    Math.max(0, subtotal - discount + deliveryCharge + tax);
 
   // Top Green Header + Lime Accent Strip
   doc.setFillColor(108, 198, 48);
-  doc.rect(0, 0, pageWidth, 38, "F");
+  doc.rect(0, 0, pageWidth, 27, "F");
   doc.setFillColor(16, 102, 26);
-  doc.rect(0, 0, pageWidth, 35, "F");
+  doc.rect(0, 0, pageWidth, 24.5, "F");
 
-  drawGreenLeafMark(doc, 22, 17);
+  drawGreenLeafMark(doc, 11.5, 12.2);
 
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(18);
-  doc.text("THE VEGGIES", 34, 13.5);
+  doc.setFontSize(11.5);
+  doc.text("THE VEGGIES", 19, 10.5);
 
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.2);
-  doc.text("Fresh Farm Vegetables - Wholesale & B2B Supply", 34, 19.5);
-  doc.text("Miyapur Central Hub, Hyderabad", 34, 24.8);
-  doc.text("+91 99999 99999", 34, 29.8);
+  doc.setFontSize(5.6);
+  doc.text("Fresh Farm Vegetables - Wholesale & B2B Supply", 19, 14.8);
+  doc.text("Miyapur Central Hub, Hyderabad · +91 99999 99999", 19, 18.8);
 
-  // Vertical divider in header
+  // Vertical divider
   doc.setDrawColor(145, 215, 110);
-  doc.setLineWidth(0.4);
-  doc.line(136, 7, 136, 29);
+  doc.setLineWidth(0.3);
+  doc.line(68, 4.5, 68, 20.5);
 
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(15);
-  doc.text("TAX INVOICE", 142, 14);
+  doc.setFontSize(9);
+  doc.text("TAX INVOICE", 71, 9.8);
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.5);
-  doc.text(`Invoice: ${invNum}`, 142, 21);
-  doc.text(`Date: ${invDate}`, 142, 26.5);
+  doc.setFontSize(5.8);
+  doc.text(`Invoice No: ${invNum}`, 71, 14.5);
+  doc.text(`Date: ${invDate}`, 71, 18.8);
 
-  // Billed To (Left) & Meta Card (Right)
-  const metaTop = 46;
-  doc.setFillColor(24, 118, 32);
-  doc.roundedRect(margin, metaTop, 32, 7.5, 2.5, 2.5, "F");
-  doc.setTextColor(255, 255, 255);
+  // Bill To (Left) & Delivery/Payment/Driver (Right)
+  const metaTop = 32;
+  doc.setTextColor(16, 102, 26);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(9.5);
-  doc.text("Billed To:", margin + 16, metaTop + 5.2, { align: "center" });
+  doc.setFontSize(8);
+  doc.text("Bill To:", margin, metaTop);
 
   doc.setTextColor(20, 28, 20);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(12);
-  const wrappedName = doc.splitTextToSize(fullName, 90);
-  doc.text(wrappedName, margin, metaTop + 15);
-  let leftY = metaTop + 15 + wrappedName.length * 5.2;
+  doc.setFontSize(8.8);
+  const wrappedName = doc.splitTextToSize(fullName, 49);
+  doc.text(wrappedName, margin, metaTop + 4.8);
+  let leftY = metaTop + 4.8 + wrappedName.length * 4;
 
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.8);
+  doc.setFontSize(6.8);
   if (line1) {
-    const wrappedAddr = doc.splitTextToSize(line1, 90);
+    const wrappedAddr = doc.splitTextToSize(line1, 49);
     doc.text(wrappedAddr, margin, leftY);
-    leftY += wrappedAddr.length * 4.4;
+    leftY += wrappedAddr.length * 3.4;
   }
   doc.text(cityPin, margin, leftY);
-  leftY += 4.5;
-  doc.text(`Ph: ${mobile}`, margin, leftY);
+  leftY += 3.5;
+  if (mobile) {
+    doc.text(`Ph: ${mobile}`, margin, leftY);
+    leftY += 3.5;
+  }
   if (gst) {
-    leftY += 4.5;
     doc.text(`GSTIN: ${gst}`, margin, leftY);
+    leftY += 3.5;
   }
 
-  // Right Meta Box (light green)
+  // Vertical green divider between Bill To and Delivery info
   doc.setDrawColor(108, 198, 48);
-  doc.setLineWidth(0.45);
-  doc.line(112, metaTop + 1, 112, metaTop + 36);
-
-  doc.setFillColor(234, 246, 228);
-  doc.roundedRect(117, metaTop, pageWidth - margin - 117, 36, 3, 3, "F");
+  doc.setLineWidth(0.35);
+  doc.line(57, metaTop - 1, 57, Math.max(leftY, metaTop + 17));
 
   doc.setTextColor(27, 36, 24);
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.8);
-  const rxLabel = 122;
-  const rxVal = 148;
-  doc.text("Invoice No", rxLabel, metaTop + 7);
-  doc.text(`: ${invNum}`, rxVal, metaTop + 7);
-  doc.text("Invoice Date", rxLabel, metaTop + 13.5);
-  doc.text(`: ${invDate}`, rxVal, metaTop + 13.5);
-  doc.text("Delivery", rxLabel, metaTop + 20);
-  doc.text(`: ${order.deliveryDate}`, rxVal, metaTop + 20);
-  doc.text("Payment", rxLabel, metaTop + 26.5);
-  doc.text(`: ${order.paymentMethod} (${order.paymentStatus})`, rxVal, metaTop + 26.5);
-  doc.text("Driver", rxLabel, metaTop + 33);
-  doc.text(`: ${driverName}`, rxVal, metaTop + 33);
+  doc.setFontSize(6.8);
+  const rxL = 59.5;
+  const rxV = 73.5;
+  doc.text("Delivery", rxL, metaTop + 2);
+  doc.text(`: ${order.deliveryDate || invDate}`, rxV, metaTop + 2);
+  doc.text("Payment", rxL, metaTop + 7.5);
+  doc.text(
+    `: ${order.paymentMethod || "UPI"} (${order.paymentStatus || "PAID"})`,
+    rxV,
+    metaTop + 7.5
+  );
+  doc.text("Driver", rxL, metaTop + 13);
+  doc.text(`: ${driverName}`, rxV, metaTop + 13);
 
-  const tableStartY = Math.max(leftY + 8, metaTop + 42);
+  const tableStartY = Math.max(leftY + 4, metaTop + 21);
 
-  // 5-Column Vegetable Table: Qty + Unit combined as single value (e.g. 3kg)
+  // 5-Column Vegetable Table fitted cleanly to 94mm (105mm - 2*5.5mm)
   autoTable(doc, {
     startY: tableStartY,
-    margin: { left: margin, right: margin, bottom: 48 },
+    margin: { left: margin, right: margin, bottom: 45 },
     head: [["#", "Vegetable Name", "Quantity", "Rate", "Amount"]],
-    body: order.items.map((item, idx) => {
-      const lineTotal = item.lineTotal ?? item.totalPrice ?? item.quantity * item.unitPrice;
-      const qtyUnit = `${item.quantity}${item.unit}`;
-      return [
-        String(idx + 1),
-        item.productName,
-        qtyUnit,
-        formatInr(item.unitPrice),
-        formatInr(lineTotal),
-      ];
-    }),
+    body: normalizedItems.map((item, idx) => [
+      String(idx + 1),
+      item.name,
+      `${item.qty}${item.unit}`,
+      formatInr(item.rate),
+      formatInr(item.amount),
+    ]),
     headStyles: {
       fillColor: [16, 102, 26],
       textColor: [255, 255, 255],
-      fontSize: 9.5,
+      fontSize: 7.2,
       fontStyle: "bold",
-      cellPadding: 3,
+      cellPadding: 2,
     },
     alternateRowStyles: {
       fillColor: [248, 252, 246],
     },
     styles: {
-      fontSize: 9.2,
-      cellPadding: 3,
+      fontSize: 7.2,
+      cellPadding: 2,
       lineColor: [214, 232, 204],
-      lineWidth: 0.25,
+      lineWidth: 0.2,
       overflow: "linebreak",
       textColor: [27, 36, 24],
     },
     columnStyles: {
-      0: { cellWidth: 14, halign: "center" },
-      1: { cellWidth: 74 },
-      2: { cellWidth: 32, halign: "center", fontStyle: "bold" },
-      3: { cellWidth: 32, halign: "right" },
-      4: { cellWidth: 34, halign: "right", fontStyle: "bold" },
+      0: { cellWidth: 7, halign: "center" },
+      1: { cellWidth: 38 },
+      2: { cellWidth: 16, halign: "center", fontStyle: "bold" },
+      3: { cellWidth: 16, halign: "right" },
+      4: { cellWidth: 17, halign: "right", fontStyle: "bold" },
     },
   });
 
   let finalY =
-    (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY || 140;
+    (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY || 120;
 
-  if (finalY + 76 > pageHeight) {
-    doc.addPage("a4", "portrait");
-    finalY = 18;
+  if (finalY + 72 > pageHeight) {
+    doc.addPage([HALF_A4_WIDTH, HALF_A4_HEIGHT], "portrait");
+    finalY = 14;
   }
 
-  // Totals Card (Light-green top + Dark-green Grand Total bar)
-  const boxX = 104;
-  const boxW = pageWidth - margin - boxX;
-  const boxY = finalY + 8;
-
-  const extraLines = (discount > 0 ? 1 : 0) + (tax > 0 ? 1 : 0);
-  const topBoxH = 16 + extraLines * 6;
-
-  doc.setFillColor(226, 243, 220);
-  doc.roundedRect(boxX, boxY, boxW, topBoxH + 11, 3, 3, "F");
-
+  // Totals Section (Subtotal, Tax/Delivery, prominent Green Grand Total Pill)
+  let ty = finalY + 7;
   doc.setTextColor(27, 36, 24);
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(9.5);
-  let ty = boxY + 6.5;
-  doc.text("Subtotal:", boxX + 26, ty, { align: "right" });
-  doc.text(formatInr(order.subtotal), pageWidth - margin - 4, ty, { align: "right" });
-  ty += 6;
+  doc.setFontSize(7.8);
+
+  doc.text("Subtotal:", 72, ty, { align: "right" });
+  doc.text(formatInr(subtotal), pageWidth - margin - 2, ty, { align: "right" });
+  ty += 5;
 
   if (discount > 0) {
-    doc.text("Discount:", boxX + 26, ty, { align: "right" });
-    doc.text(`-${formatInr(discount)}`, pageWidth - margin - 4, ty, { align: "right" });
-    ty += 6;
+    doc.text("Discount:", 72, ty, { align: "right" });
+    doc.text(`-${formatInr(discount)}`, pageWidth - margin - 2, ty, { align: "right" });
+    ty += 5;
   }
-
-  doc.text("Delivery Charge:", boxX + 26, ty, { align: "right" });
-  doc.text(formatInr(order.deliveryCharge), pageWidth - margin - 4, ty, { align: "right" });
-  ty += 6;
 
   if (tax > 0) {
-    doc.text("Tax:", boxX + 26, ty, { align: "right" });
-    doc.text(formatInr(tax), pageWidth - margin - 4, ty, { align: "right" });
-    ty += 6;
+    doc.text("GST / Tax:", 72, ty, { align: "right" });
+    doc.text(formatInr(tax), pageWidth - margin - 2, ty, { align: "right" });
+    ty += 5;
   }
 
-  // Dark Green Grand Total Bar
-  const grandY = boxY + topBoxH;
+  if (deliveryCharge > 0) {
+    doc.text("Delivery Charge:", 72, ty, { align: "right" });
+    doc.text(formatInr(deliveryCharge), pageWidth - margin - 2, ty, { align: "right" });
+    ty += 5;
+  }
+
+  // Prominent Green Rounded Grand Total Pill
+  const pillY = ty + 1.5;
   doc.setFillColor(16, 102, 26);
-  doc.roundedRect(boxX, grandY, boxW, 11, 2.5, 2.5, "F");
+  doc.roundedRect(44, pillY, pageWidth - margin - 44, 9.5, 2.5, 2.5, "F");
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(11.5);
-  doc.text("Grand Total:", boxX + 34, grandY + 7.5, { align: "right" });
-  doc.text(formatInr(order.totalAmount), pageWidth - margin - 4, grandY + 7.5, {
+  doc.setFontSize(9);
+  doc.text("Grand Total:", 72, pillY + 6.4, { align: "right" });
+  doc.text(formatInr(grandTotal), pageWidth - margin - 2.5, pillY + 6.4, {
     align: "right",
   });
 
-  drawInvoiceFooter(doc, pageWidth, pageHeight);
+  drawHalfA4Footer(doc, pageWidth, pageHeight);
 
   return doc;
 }
 
 /**
- * Builds a clean A4 Portrait Packing Slip PDF with combined Qty+Unit (e.g. 3kg)
- * and packing verification checkboxes.
+ * Builds a Vertical Half-A4 (105mm x 297mm) Packing Slip PDF
+ * with Qty+Unit combined side-by-side (e.g. 3kg) and checkboxes.
  */
 export function buildPackingSlipDoc(order: InvoiceOrderData): jsPDF {
   const doc = new jsPDF({
     orientation: "portrait",
     unit: "mm",
-    format: "a4",
+    format: [HALF_A4_WIDTH, HALF_A4_HEIGHT],
   });
 
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-  const margin = 12;
-  const slipNum = `PS-${order.orderNumber}`;
+  const pageWidth = HALF_A4_WIDTH;
+  const pageHeight = HALF_A4_HEIGHT;
+  const margin = 5.5;
+  const ordNum = order.orderNumber || "ORD";
+  const slipNum = `PS-${ordNum}`;
   const { fullName, line1, cityPin, mobile } = parseAddress(order);
   const driverName = order.riderAssignment?.rider?.user?.name || "Pending Assignment";
-  const totalQty = order.items.reduce((s, i) => s + Number(i.quantity || 0), 0);
+  const totalQty = (order.items || []).reduce((s, i) => s + safeNum(i.quantity, 0), 0);
 
   doc.setFillColor(108, 198, 48);
-  doc.rect(0, 0, pageWidth, 32, "F");
+  doc.rect(0, 0, pageWidth, 25, "F");
   doc.setFillColor(16, 102, 26);
-  doc.rect(0, 0, pageWidth, 29, "F");
+  doc.rect(0, 0, pageWidth, 22.5, "F");
 
-  drawGreenLeafMark(doc, 22, 14.5);
+  drawGreenLeafMark(doc, 11.5, 11.2);
 
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(17);
-  doc.text("THE VEGGIES · PACKING SLIP", 34, 13);
+  doc.setFontSize(11);
+  doc.text("THE VEGGIES · PACKING SLIP", 19, 10);
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.5);
-  doc.text(`Slip #: ${slipNum}  |  Order ID: #${order.orderNumber}`, 34, 21);
-  doc.text(`Delivery: ${order.deliveryDate}`, pageWidth - margin, 21, { align: "right" });
+  doc.setFontSize(6.2);
+  doc.text(`Slip: ${slipNum}  |  Order: #${ordNum}`, 19, 15.5);
+  doc.text(`Delivery: ${order.deliveryDate || "-"}`, pageWidth - margin, 15.5, {
+    align: "right",
+  });
 
-  let y = 40;
+  let y = 30;
   doc.setFillColor(234, 246, 228);
-  doc.roundedRect(margin, y, pageWidth - margin * 2, 24, 3, 3, "F");
+  doc.roundedRect(margin, y, pageWidth - margin * 2, 19, 2, 2, "F");
   doc.setTextColor(20, 28, 20);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(10);
-  doc.text(`Deliver To: ${fullName} (Ph: ${mobile})`, margin + 4, y + 7);
+  doc.setFontSize(7.5);
+  doc.text(`Deliver To: ${fullName} (Ph: ${mobile})`, margin + 2.5, y + 5);
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.5);
-  doc.text(`${line1}, ${cityPin}`, margin + 4, y + 13.5);
+  doc.setFontSize(6.5);
+  const wrappedAddr = doc.splitTextToSize(`${line1}, ${cityPin}`, pageWidth - margin * 2 - 5);
+  doc.text(wrappedAddr.slice(0, 2), margin + 2.5, y + 9.5);
   doc.setFont("helvetica", "bold");
-  doc.text(`Driver: ${driverName}`, margin + 4, y + 20);
+  doc.text(`Driver: ${driverName}`, margin + 2.5, y + 16.5);
   doc.text(
-    `Items: ${order.items.length}  |  Total Qty: ${totalQty}`,
-    pageWidth - margin - 4,
-    y + 20,
+    `Items: ${(order.items || []).length}  |  Qty: ${totalQty}`,
+    pageWidth - margin - 2.5,
+    y + 16.5,
     { align: "right" }
   );
 
-  y += 28;
-  if (order.deliveryNotes) {
-    doc.setFont("helvetica", "italic");
-    doc.setFontSize(8.5);
-    doc.text(`Note: ${order.deliveryNotes}`, margin, y);
-    y += 6;
-  }
-
+  y += 22;
   autoTable(doc, {
     startY: y,
-    margin: { left: margin, right: margin, bottom: 45 },
-    head: [["Check", "#", "Vegetable Name", "Quantity"]],
-    body: order.items.map((item, idx) => [
+    margin: { left: margin, right: margin, bottom: 42 },
+    head: [["Check", "#", "Vegetable Name", "Qty"]],
+    body: (order.items || []).map((item, idx) => [
       "[   ]",
       String(idx + 1),
-      item.productName,
-      `${item.quantity}${item.unit}`,
+      String(item.productName || "Vegetable"),
+      `${safeNum(item.quantity, 0)}${String(item.unit || "kg").trim()}`,
     ]),
     headStyles: {
       fillColor: [16, 102, 26],
       textColor: [255, 255, 255],
-      fontSize: 9.5,
-      cellPadding: 3,
+      fontSize: 7.2,
+      cellPadding: 2,
     },
     alternateRowStyles: {
       fillColor: [248, 252, 246],
     },
     styles: {
-      fontSize: 9.2,
-      cellPadding: 3,
+      fontSize: 7.2,
+      cellPadding: 2,
       lineColor: [214, 232, 204],
-      lineWidth: 0.25,
+      lineWidth: 0.2,
       textColor: [20, 20, 20],
     },
     columnStyles: {
-      0: { cellWidth: 22, halign: "center", fontStyle: "bold" },
-      1: { cellWidth: 16, halign: "center" },
-      2: { cellWidth: 112 },
-      3: { cellWidth: 36, halign: "right", fontStyle: "bold" },
+      0: { cellWidth: 12, halign: "center", fontStyle: "bold" },
+      1: { cellWidth: 8, halign: "center" },
+      2: { cellWidth: 56 },
+      3: { cellWidth: 18, halign: "right", fontStyle: "bold" },
     },
   });
 
-  drawInvoiceFooter(doc, pageWidth, pageHeight);
-
-  const finalY =
-    (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY || 140;
-  if (finalY + 35 > pageHeight) {
-    doc.addPage("a4", "portrait");
-    drawInvoiceFooter(doc, pageWidth, pageHeight);
-  }
-
+  drawHalfA4Footer(doc, pageWidth, pageHeight);
   return doc;
 }
 
 export function downloadOrderInvoicePdf(order: InvoiceOrderData) {
   const doc = buildOrderInvoiceDoc(order);
-  const invNum = order.invoice?.invoiceNumber || `INV-${order.orderNumber}`;
-  doc.save(`${invNum}.pdf`);
+  const invNum = order.invoice?.invoiceNumber || `INV-${order.orderNumber || "ORDER"}`;
+  doc.save(`${invNum}-Half-A4.pdf`);
 }
 
 export function getOrderInvoiceBlobUrl(order: InvoiceOrderData): string {
@@ -495,7 +501,7 @@ export function printOrderInvoicePdf(order: InvoiceOrderData) {
 
 export function downloadPackingSlipPdf(order: InvoiceOrderData) {
   const doc = buildPackingSlipDoc(order);
-  doc.save(`PackingSlip-${order.orderNumber}.pdf`);
+  doc.save(`PackingSlip-${order.orderNumber || "ORDER"}-Half-A4.pdf`);
 }
 
 export function getPackingSlipBlobUrl(order: InvoiceOrderData): string {
