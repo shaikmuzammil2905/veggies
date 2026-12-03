@@ -17,6 +17,7 @@ import {
   Eye,
   FileSpreadsheet,
   FileText,
+  ImageIcon,
   Plus,
   Printer,
   Settings,
@@ -24,6 +25,7 @@ import {
   ShoppingCart,
   Trash2,
   Truck,
+  Upload,
   Users,
   Wallet,
   X,
@@ -186,12 +188,17 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
     b2bPrice: "",
     stock: "100",
     description: "",
-    imageUrl: "/images/products/tomato.jpg",
+    imageUrl: "",
     imageUrl2: "",
     imageUrl3: "",
     isFeatured: true,
     isAvailable: true,
   });
+  const [savingProduct, setSavingProduct] = useState(false);
+  const [productFormError, setProductFormError] = useState("");
+  const [uploadingSlot, setUploadingSlot] = useState<
+    null | "imageUrl" | "imageUrl2" | "imageUrl3" | "media"
+  >(null);
 
   const [catForm, setCatForm] = useState({
     name: "",
@@ -314,27 +321,81 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
     }
   }, []);
 
-  const uploadToS3Handler = async (file: File, folder = "products"): Promise<string | null> => {
+  const resetProdForm = (defaultCategoryId = categories[0]?.id || "") => {
+    setProdForm({
+      name: "",
+      categoryId: defaultCategoryId,
+      unit: "kg",
+      b2cPrice: "",
+      b2bPrice: "",
+      stock: "100",
+      description: "",
+      imageUrl: "",
+      imageUrl2: "",
+      imageUrl3: "",
+      isFeatured: true,
+      isAvailable: true,
+    });
+    setProductFormError("");
+  };
+
+  const uploadToS3Handler = async (
+    file: File,
+    folder = "products",
+    slot: "imageUrl" | "imageUrl2" | "imageUrl3" | "media" = "imageUrl"
+  ): Promise<string | null> => {
+    const allowedMime = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+    const hasAllowedExt = /\.(jpe?g|png|webp)$/i.test(file.name);
+    if (!allowedMime.includes(file.type.toLowerCase()) && !hasAllowedExt) {
+      const msg = "Please select a valid JPG, PNG or WEBP image.";
+      setProductFormError(msg);
+      showToast(msg, "error");
+      return null;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      const msg = "Image must be 5 MB or smaller.";
+      setProductFormError(msg);
+      showToast(msg, "error");
+      return null;
+    }
+
     setUploadingImage(true);
+    setUploadingSlot(slot);
+    setProductFormError("");
     try {
       const fd = new FormData();
       fd.append("file", file);
       fd.append("folder", folder);
       const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.error || "Upload failed", "error");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.url) {
+        const msg = data.error || "Image upload failed. Product was not created.";
+        setProductFormError(msg);
+        showToast(msg, "error");
         return null;
       }
-      showToast(
-        data.storage === "s3"
-          ? "Uploaded to Amazon S3!"
-          : "Image attached!"
-      );
+      showToast(data.storage === "s3" ? "Image uploaded!" : "Image selected!");
       if (section === "media") void loadS3Media();
       return data.url as string;
+    } catch {
+      const msg = "Image upload failed. Product was not created.";
+      setProductFormError(msg);
+      showToast(msg, "error");
+      return null;
     } finally {
       setUploadingImage(false);
+      setUploadingSlot(null);
+    }
+  };
+
+  const handleProductImageSelect = async (
+    file: File | undefined,
+    slot: "imageUrl" | "imageUrl2" | "imageUrl3"
+  ) => {
+    if (!file) return;
+    const url = await uploadToS3Handler(file, "products", slot);
+    if (url) {
+      setProdForm((prev) => ({ ...prev, [slot]: url }));
     }
   };
 
@@ -382,39 +443,62 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
 
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingProduct || uploadingImage) return;
+
+    if (!prodForm.name.trim() || !prodForm.b2cPrice || !prodForm.b2bPrice) {
+      const msg = "Please complete all required fields.";
+      setProductFormError(msg);
+      showToast(msg, "error");
+      return;
+    }
+
+    if (!prodForm.imageUrl.trim()) {
+      const msg = "Please upload a product image.";
+      setProductFormError(msg);
+      showToast(msg, "error");
+      return;
+    }
+
     const images = [prodForm.imageUrl, prodForm.imageUrl2, prodForm.imageUrl3]
       .map((u) => u.trim())
       .filter(Boolean);
     const method = editingProduct ? "PATCH" : "POST";
-    const res = await fetch("/api/admin/products", {
-      method,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...(editingProduct ? { id: editingProduct.id } : {}),
-        ...prodForm,
-        images,
-      }),
-    });
-    if (res.ok) {
-      showToast(editingProduct ? "Product updated!" : "Product added!");
-      setEditingProduct(null);
-      setProdForm({
-        name: "",
-        categoryId: categories[0]?.id || "",
-        unit: "kg",
-        b2cPrice: "",
-        b2bPrice: "",
-        stock: "100",
-        description: "",
-        imageUrl: "/images/products/tomato.jpg",
-        imageUrl2: "",
-        imageUrl3: "",
-        isFeatured: true,
-        isAvailable: true,
+
+    setSavingProduct(true);
+    setProductFormError("");
+    try {
+      const res = await fetch("/api/admin/products", {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...(editingProduct ? { id: editingProduct.id } : {}),
+          ...prodForm,
+          images,
+        }),
       });
-      loadAll();
-    } else {
-      showToast("Failed to save product", "error");
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        showToast(editingProduct ? "Product updated!" : "Product added!");
+        setEditingProduct(null);
+        resetProdForm();
+        await loadAll();
+      } else {
+        const msg =
+          data.error ||
+          (editingProduct
+            ? "Failed to update product."
+            : "Product could not be added. Please try again.");
+        setProductFormError(msg);
+        showToast(msg, "error");
+      }
+    } catch {
+      const msg = editingProduct
+        ? "Failed to update product."
+        : "Product could not be added. Please try again.";
+      setProductFormError(msg);
+      showToast(msg, "error");
+    } finally {
+      setSavingProduct(false);
     }
   };
 
@@ -867,69 +951,101 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
                 className="px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm"
               />
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <img
-                    src={prodForm.imageUrl || "/images/products/tomato.jpg"}
-                    alt="Preview 1"
-                    className="w-10 h-10 rounded-xl object-cover border border-[#DCE8CF] bg-[#FAFCF7] shrink-0"
-                  />
-                  <input
-                    placeholder="Image 1 (Primary URL)"
-                    value={prodForm.imageUrl}
-                    onChange={(e) => setProdForm({ ...prodForm, imageUrl: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm"
-                  />
-                </div>
-                <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#478D19] cursor-pointer hover:underline">
-                  <span>{uploadingImage ? "Uploading to S3..." : "Upload Image to S3"}</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    disabled={uploadingImage}
-                    className="hidden"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      const url = await uploadToS3Handler(file, "products");
-                      if (url) {
-                        setProdForm((prev) => ({ ...prev, imageUrl: url }));
-                      }
-                    }}
-                  />
-                </label>
+            <div className="space-y-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {(
+                  [
+                    { slot: "imageUrl", label: "Product Image", required: true },
+                    { slot: "imageUrl2", label: "Additional Image 2 (Optional)", required: false },
+                    { slot: "imageUrl3", label: "Additional Image 3 (Optional)", required: false },
+                  ] as const
+                ).map(({ slot, label, required }) => {
+                  const previewUrl = prodForm[slot];
+                  const isSlotUploading = uploadingSlot === slot;
+                  return (
+                    <div
+                      key={slot}
+                      className="rounded-xl border border-dashed border-[#CBE0B5] bg-[#FAFCF7] p-3 flex flex-col justify-between gap-2"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold text-[#1E5C0A]">
+                          {label}
+                          {required && <span className="text-red-500 ml-0.5">*</span>}
+                        </span>
+                        {previewUrl && !isSlotUploading && (
+                          <span className="text-[10px] font-bold text-[#2F7A11] bg-[#E8F5DF] px-2 py-0.5 rounded-full">
+                            ✓ Image selected
+                          </span>
+                        )}
+                      </div>
+
+                      {previewUrl ? (
+                        <div className="flex items-center gap-2.5">
+                          <img
+                            src={previewUrl}
+                            alt={label}
+                            className="w-12 h-12 rounded-xl object-cover border border-[#DCE8CF] bg-white shrink-0"
+                          />
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <label className="px-2.5 py-1.5 rounded-lg bg-[#EFF8E5] text-[#28630E] text-[11px] font-bold cursor-pointer hover:bg-[#E2F2D1] transition-colors">
+                              {isSlotUploading ? "Uploading image..." : "Change Image"}
+                              <input
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                                disabled={uploadingImage || savingProduct}
+                                className="hidden"
+                                onChange={async (e) => {
+                                  const file = e.target.files?.[0];
+                                  e.target.value = "";
+                                  await handleProductImageSelect(file, slot);
+                                }}
+                              />
+                            </label>
+                            <button
+                              type="button"
+                              disabled={uploadingImage || savingProduct}
+                              onClick={() => setProdForm((prev) => ({ ...prev, [slot]: "" }))}
+                              className="px-2.5 py-1.5 rounded-lg border border-red-200 text-red-600 text-[11px] font-bold hover:bg-red-50 cursor-pointer disabled:opacity-50"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <label className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-white border border-[#DCE8CF] text-[#28630E] text-xs font-bold cursor-pointer hover:bg-[#EFF8E5] transition-colors">
+                          {isSlotUploading ? (
+                            <span>Uploading image...</span>
+                          ) : (
+                            <>
+                              <Upload className="w-3.5 h-3.5 shrink-0" />
+                              <span>Upload Image</span>
+                            </>
+                          )}
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                            disabled={uploadingImage || savingProduct}
+                            className="hidden"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = "";
+                              await handleProductImageSelect(file, slot);
+                            }}
+                          />
+                        </label>
+                      )}
+                      {!previewUrl && (
+                        <p className="text-[10px] text-gray-400 flex items-center gap-1">
+                          <ImageIcon className="w-3 h-3" /> JPG, PNG, WEBP up to 5 MB
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
-              <div className="flex items-center gap-2 h-10">
-                {prodForm.imageUrl2 && (
-                  <img
-                    src={prodForm.imageUrl2}
-                    alt="Preview 2"
-                    className="w-10 h-10 rounded-xl object-cover border border-[#DCE8CF] shrink-0"
-                  />
-                )}
-                <input
-                  placeholder="Image 2 URL (Optional)"
-                  value={prodForm.imageUrl2}
-                  onChange={(e) => setProdForm({ ...prodForm, imageUrl2: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm h-10"
-                />
-              </div>
-              <div className="flex items-center gap-2 h-10">
-                {prodForm.imageUrl3 && (
-                  <img
-                    src={prodForm.imageUrl3}
-                    alt="Preview 3"
-                    className="w-10 h-10 rounded-xl object-cover border border-[#DCE8CF] shrink-0"
-                  />
-                )}
-                <input
-                  placeholder="Image 3 URL (Optional)"
-                  value={prodForm.imageUrl3}
-                  onChange={(e) => setProdForm({ ...prodForm, imageUrl3: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm h-10"
-                />
-              </div>
+              {productFormError && !editingProduct && (
+                <p className="text-xs font-semibold text-red-600">{productFormError}</p>
+              )}
             </div>
             <input
               placeholder="Product Description"
@@ -956,9 +1072,19 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
               </label>
               <button
                 type="submit"
-                className="ml-auto px-5 py-2 rounded-xl bg-[#478D19] text-white font-bold flex items-center gap-1 cursor-pointer"
+                disabled={savingProduct || uploadingImage}
+                className="ml-auto px-5 py-2 rounded-xl bg-[#478D19] text-white font-bold flex items-center gap-1 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                <Plus className="w-4 h-4" /> {editingProduct ? "Update Product" : "Add Product"}
+                <Plus className="w-4 h-4" />{" "}
+                {uploadingImage
+                  ? "Uploading image..."
+                  : savingProduct
+                  ? editingProduct
+                    ? "Saving..."
+                    : "Adding product..."
+                  : editingProduct
+                  ? "Update Product"
+                  : "Add Product"}
               </button>
             </div>
           </form>
@@ -1120,7 +1246,10 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
                   </h3>
                   <button
                     type="button"
-                    onClick={() => setEditingProduct(null)}
+                    onClick={() => {
+                      setEditingProduct(null);
+                      resetProdForm();
+                    }}
                     className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 cursor-pointer"
                   >
                     ✕
@@ -1211,37 +1340,82 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
 
                 <div>
                   <label className="block text-[11px] font-bold text-gray-600 mb-1">
-                    Primary Image URL / Upload
+                    Product Image <span className="text-red-500">*</span>
                   </label>
-                  <div className="flex items-center gap-2">
-                    <img
-                      src={prodForm.imageUrl || "/images/products/tomato.jpg"}
-                      alt="Product Preview"
-                      className="w-11 h-11 rounded-xl object-cover border border-[#DCE8CF] bg-[#FAFCF7] shrink-0"
-                    />
-                    <input
-                      value={prodForm.imageUrl}
-                      onChange={(e) => setProdForm({ ...prodForm, imageUrl: e.target.value })}
-                      className="flex-1 px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm"
-                    />
-                    <label className="px-3 py-2 rounded-xl bg-[#EFF8E5] text-[#28630E] text-xs font-bold cursor-pointer whitespace-nowrap">
-                      {uploadingImage ? "..." : "Upload S3"}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        disabled={uploadingImage}
-                        className="hidden"
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          const url = await uploadToS3Handler(file, "products");
-                          if (url) {
-                            setProdForm((prev) => ({ ...prev, imageUrl: url }));
-                          }
-                        }}
-                      />
-                    </label>
+                  <div className="rounded-xl border border-dashed border-[#CBE0B5] bg-[#FAFCF7] p-3 space-y-2">
+                    {prodForm.imageUrl ? (
+                      <div className="flex items-center gap-3">
+                        <img
+                          src={prodForm.imageUrl}
+                          alt="Product Preview"
+                          className="w-14 h-14 rounded-xl object-cover border border-[#DCE8CF] bg-white shrink-0"
+                        />
+                        <div className="flex-1 min-w-0 space-y-1.5">
+                          <div className="text-[11px] font-bold text-[#2F7A11]">
+                            {uploadingSlot === "imageUrl"
+                              ? "Uploading image..."
+                              : "✓ Image selected"}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <label className="px-3 py-1.5 rounded-lg bg-[#EFF8E5] text-[#28630E] text-xs font-bold cursor-pointer hover:bg-[#E2F2D1] transition-colors">
+                              {uploadingSlot === "imageUrl" ? "Uploading..." : "Change Image"}
+                              <input
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                                disabled={uploadingImage || savingProduct}
+                                className="hidden"
+                                onChange={async (e) => {
+                                  const file = e.target.files?.[0];
+                                  e.target.value = "";
+                                  await handleProductImageSelect(file, "imageUrl");
+                                }}
+                              />
+                            </label>
+                            <button
+                              type="button"
+                              disabled={uploadingImage || savingProduct}
+                              onClick={() =>
+                                setProdForm((prev) => ({ ...prev, imageUrl: "" }))
+                              }
+                              className="px-3 py-1.5 rounded-lg border border-red-200 text-red-600 text-xs font-bold hover:bg-red-50 cursor-pointer disabled:opacity-50"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <label className="flex flex-col items-center justify-center gap-1 py-3 px-4 rounded-xl bg-white border border-[#DCE8CF] text-[#28630E] text-xs font-bold cursor-pointer hover:bg-[#EFF8E5] transition-colors">
+                        {uploadingSlot === "imageUrl" ? (
+                          <span>Uploading image...</span>
+                        ) : (
+                          <>
+                            <Upload className="w-4 h-4" />
+                            <span>Upload Image</span>
+                            <span className="text-[10px] font-normal text-gray-400">
+                              JPG, PNG, WEBP up to 5 MB
+                            </span>
+                          </>
+                        )}
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                          disabled={uploadingImage || savingProduct}
+                          className="hidden"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = "";
+                            await handleProductImageSelect(file, "imageUrl");
+                          }}
+                        />
+                      </label>
+                    )}
                   </div>
+                  {productFormError && editingProduct && (
+                    <p className="text-xs font-semibold text-red-600 mt-1.5">
+                      {productFormError}
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -1282,16 +1456,24 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
                 <div className="flex gap-2.5 pt-2">
                   <button
                     type="button"
-                    onClick={() => setEditingProduct(null)}
+                    onClick={() => {
+                      setEditingProduct(null);
+                      resetProdForm();
+                    }}
                     className="flex-1 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-700 hover:bg-gray-50 cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="flex-1 py-2.5 rounded-xl bg-[#478D19] text-white text-xs font-bold hover:bg-[#387113] cursor-pointer"
+                    disabled={savingProduct || uploadingImage}
+                    className="flex-1 py-2.5 rounded-xl bg-[#478D19] text-white text-xs font-bold hover:bg-[#387113] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                   >
-                    Save Changes
+                    {uploadingImage
+                      ? "Uploading image..."
+                      : savingProduct
+                      ? "Saving..."
+                      : "Save Changes"}
                   </button>
                 </div>
               </form>
