@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { AdminShell } from "./AdminShell";
 import { AdminRidersTab } from "./AdminRidersTab";
+import { AdminPurchasePlanner } from "./AdminPurchasePlanner";
 import { useApp } from "./AppProvider";
 import {
   downloadOrderInvoicePdf,
@@ -55,6 +56,7 @@ export type AdminSection =
   | "reports"
   | "notifications"
   | "download-items"
+  | "purchase-planner"
   | "media"
   | "settings";
 
@@ -560,6 +562,14 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
       icon: ClipboardList,
       color: "text-[#E78A2D]",
       bg: "bg-[#FFF6EB]",
+    },
+    {
+      href: "/admin/purchase-planner",
+      title: "Purchase Planner",
+      sub: "Consolidated Buy List",
+      icon: ShoppingCart,
+      color: "text-[#1E7A28]",
+      bg: "bg-[#ECF9E8]",
     },
     {
       href: "/admin/users",
@@ -2202,6 +2212,9 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
           </div>
         </div>
       )}
+      {/* PURCHASE PLANNER */}
+      {section === "purchase-planner" && <AdminPurchasePlanner />}
+
       {/* S3 MEDIA LIBRARY */}
       {section === "media" && (
         <div className="space-y-5">

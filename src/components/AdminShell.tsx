@@ -31,6 +31,7 @@ import { useApp } from "./AppProvider";
 export const ADMIN_NAV_ITEMS = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/orders", label: "Orders", icon: ClipboardList },
+  { href: "/admin/purchase-planner", label: "Purchase Planner", icon: ShoppingBag },
   { href: "/admin/products", label: "Products", icon: ShoppingBag },
   { href: "/admin/categories", label: "Categories", icon: Package },
   { href: "/admin/users", label: "Users", icon: Users },

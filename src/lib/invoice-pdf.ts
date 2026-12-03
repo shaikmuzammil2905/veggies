@@ -95,7 +95,7 @@ function formatInr(amount: number): string {
 
 /**
  * Builds a Vertical Half-A4 (105mm x 297mm) Tax Invoice PDF
- * matching The_Veggies_Vertical_Half_A4.pdf layout.
+ * matching image copy 44.png (no Order Summary block, no bottom signatures, Qty+Unit combined e.g. 3kg).
  */
 export function buildOrderInvoiceDoc(order: InvoiceOrderData): jsPDF {
   const doc = new jsPDF({
@@ -112,9 +112,8 @@ export function buildOrderInvoiceDoc(order: InvoiceOrderData): jsPDF {
   const gst = order.invoice?.gstNumber || order.user?.businessProfile?.gstNumber;
   const discount = order.discount ?? order.discountAmount ?? 0;
   const tax = order.taxAmount ?? 0;
-  const driverName = order.riderAssignment?.rider?.user?.name || "Unassigned";
 
-  // Full-width Green Header matching reference
+  // Full-width Green Header
   doc.setFillColor(46, 115, 13);
   doc.rect(0, 0, pageWidth, 38, "F");
 
@@ -143,7 +142,7 @@ export function buildOrderInvoiceDoc(order: InvoiceOrderData): jsPDF {
     { align: "right" }
   );
 
-  // Stacked Billed To section
+  // Billed To section
   let y = 46;
   doc.setTextColor(27, 36, 24);
   doc.setFont("helvetica", "bold");
@@ -171,42 +170,18 @@ export function buildOrderInvoiceDoc(order: InvoiceOrderData): jsPDF {
     y += 3.8;
   }
 
-  // Stacked Order Summary section
-  y += 3.5;
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(8.5);
-  doc.text("Order Summary:", margin, y);
-  y += 4.5;
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(7.8);
-  doc.text(`Order ID: #${order.orderNumber}`, margin, y);
-  y += 3.8;
-  doc.text(
-    `Order Date: ${new Date(order.createdAt).toLocaleDateString("en-IN")}`,
-    margin,
-    y
-  );
-  y += 3.8;
-  doc.text(`Delivery: ${order.deliveryDate}`, margin, y);
-  y += 3.8;
-  doc.text(`Payment: ${order.paymentMethod} (${order.paymentStatus})`, margin, y);
-  y += 3.8;
-  doc.text(`Driver: ${driverName}`, margin, y);
-  y += 5;
-
-  // Complete Product Table fitted to 105mm width (91mm table width)
+  // Complete Product Table: Qty & Unit combined side-by-side without gap (e.g. 3kg)
   autoTable(doc, {
-    startY: y,
-    margin: { left: margin, right: margin, bottom: 24 },
-    head: [["#", "Vegetable Name", "Qty", "Unit", "Rate", "Amount"]],
+    startY: y + 4,
+    margin: { left: margin, right: margin, bottom: 18 },
+    head: [["#", "Vegetable Name", "Qty", "Rate", "Amount"]],
     body: order.items.map((item, idx) => {
       const lineTotal = item.lineTotal ?? item.totalPrice ?? item.quantity * item.unitPrice;
+      const qtyUnit = `${item.quantity}${item.unit}`;
       return [
         String(idx + 1),
         item.productName,
-        String(item.quantity),
-        item.unit,
+        qtyUnit,
         formatInr(item.unitPrice),
         formatInr(lineTotal),
       ];
@@ -214,32 +189,31 @@ export function buildOrderInvoiceDoc(order: InvoiceOrderData): jsPDF {
     headStyles: {
       fillColor: [46, 115, 13],
       textColor: [255, 255, 255],
-      fontSize: 7,
+      fontSize: 7.2,
       cellPadding: 1.8,
     },
     alternateRowStyles: {
       fillColor: [248, 252, 246],
     },
     styles: {
-      fontSize: 7,
+      fontSize: 7.2,
       cellPadding: 1.8,
       overflow: "linebreak",
       textColor: [27, 36, 24],
     },
     columnStyles: {
-      0: { cellWidth: 6, halign: "center" },
-      1: { cellWidth: 33 },
-      2: { cellWidth: 9, halign: "right" },
-      3: { cellWidth: 11, halign: "center" },
-      4: { cellWidth: 15, halign: "right" },
-      5: { cellWidth: 17, halign: "right" },
+      0: { cellWidth: 7, halign: "center" },
+      1: { cellWidth: 38 },
+      2: { cellWidth: 14, halign: "center", fontStyle: "bold" },
+      3: { cellWidth: 15, halign: "right" },
+      4: { cellWidth: 17, halign: "right" },
     },
   });
 
   let finalY =
-    (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY || 140;
+    (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY || 120;
 
-  if (finalY + 55 > pageHeight) {
+  if (finalY + 32 > pageHeight) {
     doc.addPage([HALF_A4_WIDTH, HALF_A4_HEIGHT], "portrait");
     finalY = 14;
   }
@@ -281,23 +255,12 @@ export function buildOrderInvoiceDoc(order: InvoiceOrderData): jsPDF {
     align: "right",
   });
 
-  // Signatures matching reference layout
-  const sigY = ty + 14;
-  doc.setTextColor(95, 95, 95);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(7.2);
-  doc.text("Prepared By: ______________", margin, sigY);
-  doc.text("Packed By: ______________", 56, sigY);
-  doc.text(`Driver: ${driverName}`, margin, sigY + 8);
-  doc.text("Customer Signature: ________________________", margin, sigY + 20);
-  doc.text("Authorized Signatory: ________________________", margin, sigY + 32);
-
   return doc;
 }
 
 /**
  * Builds a Vertical Half-A4 (105mm x 297mm) Packing Slip PDF
- * matching the same half-A4 vertical strip format.
+ * with Qty+Unit combined side-by-side (e.g. 3kg).
  */
 export function buildPackingSlipDoc(order: InvoiceOrderData): jsPDF {
   const doc = new jsPDF({
@@ -357,51 +320,41 @@ export function buildPackingSlipDoc(order: InvoiceOrderData): jsPDF {
 
   autoTable(doc, {
     startY: y + 1,
-    margin: { left: margin, right: margin, bottom: 24 },
-    head: [["Check", "#", "Vegetable Name", "Qty", "Unit"]],
+    margin: { left: margin, right: margin, bottom: 20 },
+    head: [["Check", "#", "Vegetable Name", "Qty"]],
     body: order.items.map((item, idx) => [
       "[   ]",
       String(idx + 1),
       item.productName,
-      String(item.quantity),
-      item.unit,
+      `${item.quantity}${item.unit}`,
     ]),
     headStyles: {
       fillColor: [27, 94, 32],
       textColor: [255, 255, 255],
-      fontSize: 7,
+      fontSize: 7.2,
       cellPadding: 1.8,
     },
     alternateRowStyles: {
       fillColor: [248, 252, 246],
     },
     styles: {
-      fontSize: 7.2,
+      fontSize: 7.4,
       cellPadding: 1.8,
       textColor: [20, 20, 20],
     },
     columnStyles: {
-      0: { cellWidth: 11, halign: "center", fontStyle: "bold" },
-      1: { cellWidth: 7, halign: "center" },
-      2: { cellWidth: 46 },
-      3: { cellWidth: 13, halign: "right", fontStyle: "bold" },
-      4: { cellWidth: 14, halign: "center" },
+      0: { cellWidth: 12, halign: "center", fontStyle: "bold" },
+      1: { cellWidth: 8, halign: "center" },
+      2: { cellWidth: 53 },
+      3: { cellWidth: 18, halign: "right", fontStyle: "bold" },
     },
   });
 
-  let finalY =
+  const finalY =
     (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY || 140;
-  if (finalY + 28 > pageHeight) {
+  if (finalY + 14 > pageHeight) {
     doc.addPage([HALF_A4_WIDTH, HALF_A4_HEIGHT], "portrait");
-    finalY = 14;
   }
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(7.2);
-  doc.setTextColor(60, 60, 60);
-  doc.text(`Packing Date: ${new Date().toLocaleDateString("en-IN")}`, margin, finalY + 8);
-  doc.text("Packed By: ________________________", margin, finalY + 16);
-  doc.text("Verified By Driver: ________________________", margin, finalY + 24);
 
   return doc;
 }
