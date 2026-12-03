@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { calculateEffectiveUnitPrice } from "@/lib/pricing";
 import { getFallbackStore } from "@/lib/fallback-operations";
+import { readS3Catalog } from "@/lib/s3-catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -13,8 +14,15 @@ export async function GET(
   const { slug } = await context.params;
   const user = await getCurrentUser().catch(() => null);
 
-  const getFallback = () => {
-    const fallback = getFallbackStore().products.find(
+  const getFallback = async () => {
+    let sourceProducts = getFallbackStore().products;
+    try {
+      const s3Catalog = await readS3Catalog();
+      sourceProducts = s3Catalog.products;
+    } catch {
+      // ignore if S3 unavailable
+    }
+    const fallback = sourceProducts.find(
       (p) => p.slug === slug || p.id === slug
     );
     if (!fallback) {
@@ -46,7 +54,7 @@ export async function GET(
 
     if (!product) {
       const total = await prisma.product.count();
-      if (total === 0) return getFallback();
+      if (total === 0) return await getFallback();
       return NextResponse.json({ error: "Product not found." }, { status: 404 });
     }
 
@@ -63,6 +71,6 @@ export async function GET(
       { headers: { "Cache-Control": "no-store, max-age=0" } }
     );
   } catch {
-    return getFallback();
+    return await getFallback();
   }
 }

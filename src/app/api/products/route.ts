@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { calculateEffectiveUnitPrice } from "@/lib/pricing";
 import { getFallbackStore } from "@/lib/fallback-operations";
+import { readS3Catalog } from "@/lib/s3-catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -18,13 +19,20 @@ export async function GET(req: NextRequest) {
 
   const user = await getCurrentUser().catch(() => null);
 
-  const buildFallback = () => {
-    const store = getFallbackStore();
-    const mapped = store.products
+  const mapCatalogProducts = (
+    rawList: ReturnType<typeof getFallbackStore>["products"]
+  ) => {
+    const mapped = rawList
       .filter((p) => {
         if (categorySlug && categorySlug !== "all" && p.category.slug !== categorySlug) return false;
         if (availableOnly && (!p.isAvailable || p.stock <= 0)) return false;
-        if (q && !p.name.toLowerCase().includes(q.toLowerCase()) && !p.description.toLowerCase().includes(q.toLowerCase())) return false;
+        if (
+          q &&
+          !p.name.toLowerCase().includes(q.toLowerCase()) &&
+          !p.description.toLowerCase().includes(q.toLowerCase())
+        ) {
+          return false;
+        }
         if (section === "featured" && !p.isFeatured) return false;
         if (section === "bestseller" && !p.isBestSeller) return false;
         if (section === "fresh" && !p.isFreshArrival) return false;
@@ -59,9 +67,18 @@ export async function GET(req: NextRequest) {
     );
   };
 
+  const buildFallback = async () => {
+    try {
+      const s3Catalog = await readS3Catalog();
+      return mapCatalogProducts(s3Catalog.products);
+    } catch {
+      return mapCatalogProducts(getFallbackStore().products);
+    }
+  };
+
   try {
     const totalCount = await prisma.product.count();
-    if (totalCount === 0) return buildFallback();
+    if (totalCount === 0) return await buildFallback();
 
     const where: Record<string, unknown> = {};
     if (categorySlug && categorySlug !== "all") {
@@ -125,6 +142,6 @@ export async function GET(req: NextRequest) {
       { headers: { "Cache-Control": "no-store, max-age=0" } }
     );
   } catch {
-    return buildFallback();
+    return await buildFallback();
   }
 }

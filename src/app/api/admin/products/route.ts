@@ -3,15 +3,16 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { recordAdminActivity } from "@/lib/admin-activity";
+import { readS3Catalog, writeS3Catalog } from "@/lib/s3-catalog";
 
 export const dynamic = "force-dynamic";
 
 function dbErrorMessage(error: unknown, action: string): string {
   const msg = error instanceof Error ? error.message : String(error || "");
   if (/readonly|SQLITE_READONLY/i.test(msg)) {
-    return "Database is read-only in this environment. Configure a writable persistent database in DATABASE_URL.";
+    return "Database is read-only and S3 catalog sync failed.";
   }
-  return `Failed to ${action} product in database.`;
+  return `Failed to ${action} product in database: ${msg || "Unknown error"}`;
 }
 
 function revalidateStorefront(slug?: string) {
@@ -43,11 +44,20 @@ export async function GET() {
       { headers: { "Cache-Control": "no-store, max-age=0" } }
     );
   } catch (error) {
-    console.error("GET /api/admin/products error:", error);
-    return NextResponse.json(
-      { error: "Failed to load products from database." },
-      { status: 500, headers: { "Cache-Control": "no-store, max-age=0" } }
-    );
+    console.warn("GET /api/admin/products Prisma fallback -> S3:", error);
+    try {
+      const catalog = await readS3Catalog();
+      return NextResponse.json(
+        { products: catalog.products },
+        { headers: { "Cache-Control": "no-store, max-age=0" } }
+      );
+    } catch (s3Err) {
+      console.error("GET /api/admin/products error:", s3Err);
+      return NextResponse.json(
+        { error: dbErrorMessage(s3Err, "load") },
+        { status: 500, headers: { "Cache-Control": "no-store, max-age=0" } }
+      );
+    }
   }
 }
 
@@ -150,11 +160,57 @@ export async function POST(req: NextRequest) {
     revalidateStorefront(product.slug);
     return NextResponse.json({ product });
   } catch (error) {
-    console.error("POST /api/admin/products error:", error);
-    return NextResponse.json(
-      { error: dbErrorMessage(error, "create") },
-      { status: 500 }
-    );
+    console.warn("POST /api/admin/products Prisma fallback -> S3:", error);
+    try {
+      const catalog = await readS3Catalog();
+      const rawCat = String(body.categoryId || "");
+      const cat =
+        catalog.categories.find((c) => c.id === rawCat || c.slug === rawCat) ||
+        catalog.categories[0];
+      if (!cat) {
+        return NextResponse.json({ error: "No category available." }, { status: 400 });
+      }
+      const id = `prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const now = new Date().toISOString();
+      const newProd = {
+        id,
+        name,
+        slug,
+        categoryId: cat.id,
+        description: String(body.description || "Fresh farm-sourced vegetable."),
+        unit: String(body.unit || "kg"),
+        b2cPrice,
+        b2bPrice,
+        stock,
+        isAvailable: body.isAvailable !== false,
+        isFeatured: body.isFeatured !== false,
+        isBestSeller: Boolean(body.isBestSeller),
+        isFreshArrival: body.isFreshArrival !== false,
+        isTodaySpecial: Boolean(body.isTodaySpecial),
+        createdAt: now,
+        updatedAt: now,
+        category: { id: cat.id, name: cat.name, slug: cat.slug },
+        images: imageUrls.map((url, idx) => ({ id: `${id}-img-${idx}`, url, displayOrder: idx })),
+        bulkTiers: [],
+      };
+      catalog.products.unshift(newProd);
+      await writeS3Catalog(catalog);
+      recordAdminActivity({
+        adminName: admin.name,
+        action: "PRODUCT_ADDED",
+        recordId: newProd.id,
+        summary: `Added product "${newProd.name}" (B2C ₹${newProd.b2cPrice}, B2B ₹${newProd.b2bPrice}/${newProd.unit})`,
+        newValue: newProd.name,
+      });
+      revalidateStorefront(newProd.slug);
+      return NextResponse.json({ product: newProd });
+    } catch (s3Err) {
+      console.error("POST /api/admin/products error:", s3Err);
+      return NextResponse.json(
+        { error: dbErrorMessage(s3Err, "create") },
+        { status: 500 }
+      );
+    }
   }
 }
 
@@ -256,11 +312,81 @@ export async function PATCH(req: NextRequest) {
     revalidateStorefront(updated.slug);
     return NextResponse.json({ product: freshProduct || updated });
   } catch (error) {
-    console.error("PATCH /api/admin/products error:", error);
-    return NextResponse.json(
-      { error: dbErrorMessage(error, "update") },
-      { status: 500 }
-    );
+    console.warn("PATCH /api/admin/products Prisma fallback -> S3:", error);
+    try {
+      const catalog = await readS3Catalog();
+      const idx = catalog.products.findIndex((p) => p.id === id);
+      if (idx === -1) {
+        return NextResponse.json({ error: "Product not found." }, { status: 404 });
+      }
+
+      if (body.b2cPrice !== undefined) {
+        const n = Number(body.b2cPrice);
+        if (!Number.isFinite(n) || n < 0) {
+          return NextResponse.json({ error: "Invalid B2C price." }, { status: 400 });
+        }
+      }
+      if (body.b2bPrice !== undefined) {
+        const n = Number(body.b2bPrice);
+        if (!Number.isFinite(n) || n < 0) {
+          return NextResponse.json({ error: "Invalid B2B price." }, { status: 400 });
+        }
+      }
+      if (body.stock !== undefined) {
+        const n = Number(body.stock);
+        if (!Number.isFinite(n) || n < 0) {
+          return NextResponse.json({ error: "Invalid stock quantity." }, { status: 400 });
+        }
+      }
+
+      const p = catalog.products[idx];
+      const prevSummary = `₹${p.b2cPrice}/₹${p.b2bPrice}`;
+      if (body.name !== undefined) p.name = String(body.name).trim();
+      if (body.categoryId !== undefined && String(body.categoryId).trim() !== "") {
+        const rawCat = String(body.categoryId).trim();
+        const cat = catalog.categories.find((c) => c.id === rawCat || c.slug === rawCat);
+        if (cat) {
+          p.categoryId = cat.id;
+          p.category = { id: cat.id, name: cat.name, slug: cat.slug };
+        }
+      }
+      if (body.description !== undefined) p.description = String(body.description);
+      if (body.unit !== undefined) p.unit = String(body.unit);
+      if (body.b2cPrice !== undefined) p.b2cPrice = Number(body.b2cPrice);
+      if (body.b2bPrice !== undefined) p.b2bPrice = Number(body.b2bPrice);
+      if (body.stock !== undefined) p.stock = Number(body.stock);
+      if (body.isAvailable !== undefined) p.isAvailable = Boolean(body.isAvailable);
+      if (body.isFeatured !== undefined) p.isFeatured = Boolean(body.isFeatured);
+      if (body.isBestSeller !== undefined) p.isBestSeller = Boolean(body.isBestSeller);
+      if (body.isFreshArrival !== undefined) p.isFreshArrival = Boolean(body.isFreshArrival);
+      if (body.isTodaySpecial !== undefined) p.isTodaySpecial = Boolean(body.isTodaySpecial);
+      if (Array.isArray(body.images) && body.images.length > 0) {
+        p.images = (body.images as string[])
+          .filter((u) => Boolean(u && u.trim()))
+          .map((url, i) => ({ id: `${id}-img-${i}`, url: url.trim(), displayOrder: i }));
+      } else if (body.imageUrl) {
+        p.images = [{ id: `${id}-img-0`, url: String(body.imageUrl).trim(), displayOrder: 0 }];
+      }
+      p.updatedAt = new Date().toISOString();
+
+      await writeS3Catalog(catalog);
+      recordAdminActivity({
+        adminName: admin.name,
+        action: "PRODUCT_EDITED",
+        recordId: p.id,
+        summary: `Updated product "${p.name}"`,
+        previousValue: prevSummary,
+        newValue: `₹${p.b2cPrice}/₹${p.b2bPrice}`,
+      });
+      revalidateStorefront(p.slug);
+      return NextResponse.json({ product: p });
+    } catch (s3Err) {
+      console.error("PATCH /api/admin/products error:", s3Err);
+      return NextResponse.json(
+        { error: dbErrorMessage(s3Err, "update") },
+        { status: 500 }
+      );
+    }
   }
 }
 
@@ -298,10 +424,29 @@ export async function DELETE(req: NextRequest) {
     revalidateStorefront(existing.slug);
     return NextResponse.json({ ok: true });
   } catch (error) {
-    console.error("DELETE /api/admin/products error:", error);
-    return NextResponse.json(
-      { error: dbErrorMessage(error, "delete") },
-      { status: 500 }
-    );
+    console.warn("DELETE /api/admin/products Prisma fallback -> S3:", error);
+    try {
+      const catalog = await readS3Catalog();
+      const target = catalog.products.find((p) => p.id === id);
+      if (!target) {
+        return NextResponse.json({ error: "Product not found." }, { status: 404 });
+      }
+      catalog.products = catalog.products.filter((p) => p.id !== id);
+      await writeS3Catalog(catalog);
+      recordAdminActivity({
+        adminName: admin.name,
+        action: "PRODUCT_DELETED",
+        recordId: id,
+        summary: `Deleted product "${target.name}"`,
+      });
+      revalidateStorefront(target.slug);
+      return NextResponse.json({ ok: true });
+    } catch (s3Err) {
+      console.error("DELETE /api/admin/products error:", s3Err);
+      return NextResponse.json(
+        { error: dbErrorMessage(s3Err, "delete") },
+        { status: 500 }
+      );
+    }
   }
 }
