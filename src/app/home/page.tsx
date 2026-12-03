@@ -7,7 +7,6 @@ import { AppShell } from "@/components/AppShell";
 import { ProductCard, ProductCardItem } from "@/components/ProductCard";
 import { RevealOnScroll } from "@/components/RevealOnScroll";
 import { useApp } from "@/components/AppProvider";
-import { FALLBACK_CATEGORIES, FALLBACK_PRODUCTS } from "@/lib/fallback-catalog";
 
 interface CategoryItem {
   id: string;
@@ -91,19 +90,12 @@ const PASTEL_BG = [
 
 export default function HomePage() {
   const { user } = useApp();
-  const [categories, setCategories] = useState<CategoryItem[]>(FALLBACK_CATEGORIES);
-  const [featured, setFeatured] = useState<ProductCardItem[]>(
-    FALLBACK_PRODUCTS.filter((p) => p.isFeatured).slice(0, 6)
-  );
-  const [bestSellers, setBestSellers] = useState<ProductCardItem[]>(
-    FALLBACK_PRODUCTS.filter((p) => p.isBestSeller).slice(0, 6)
-  );
-  const [specials, setSpecials] = useState<ProductCardItem[]>(
-    FALLBACK_PRODUCTS.filter((p) => p.isTodaySpecial).slice(0, 4)
-  );
-  const [freshArrivals, setFreshArrivals] = useState<ProductCardItem[]>(
-    FALLBACK_PRODUCTS.filter((p) => p.isFreshArrival).slice(0, 4)
-  );
+  const [categories, setCategories] = useState<CategoryItem[]>([]);
+  const [featured, setFeatured] = useState<ProductCardItem[]>([]);
+  const [bestSellers, setBestSellers] = useState<ProductCardItem[]>([]);
+  const [specials, setSpecials] = useState<ProductCardItem[]>([]);
+  const [freshArrivals, setFreshArrivals] = useState<ProductCardItem[]>([]);
+  const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [heroIdx, setHeroIdx] = useState(0);
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
 
@@ -115,26 +107,32 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
+    let active = true;
     Promise.all([
       fetch("/api/categories", { cache: "no-store" }).then((r) => r.json()),
       fetch("/api/products", { cache: "no-store" }).then((r) => r.json()),
     ])
       .then(([catRes, prodRes]) => {
-        if (catRes.categories?.length) setCategories(catRes.categories);
+        if (!active) return;
+        setCategories(catRes.categories || []);
         const all: (ProductCardItem & {
           isFeatured?: boolean;
           isBestSeller?: boolean;
           isTodaySpecial?: boolean;
           isFreshArrival?: boolean;
         })[] = prodRes.products || [];
-        if (all.length > 0) {
-          setFeatured(all.filter((p) => p.isFeatured).slice(0, 8));
-          setBestSellers(all.filter((p) => p.isBestSeller).slice(0, 8));
-          setSpecials(all.filter((p) => p.isTodaySpecial).slice(0, 6));
-          setFreshArrivals(all.filter((p) => p.isFreshArrival).slice(0, 8));
-        }
+        setFeatured(all.filter((p) => p.isFeatured).slice(0, 8));
+        setBestSellers(all.filter((p) => p.isBestSeller).slice(0, 8));
+        setSpecials(all.filter((p) => p.isTodaySpecial).slice(0, 6));
+        setFreshArrivals(all.filter((p) => p.isFreshArrival).slice(0, 8));
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoadingCatalog(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [user]);
 
   const activeHero = HERO_SLIDES[heroIdx];
@@ -282,9 +280,14 @@ export default function HomePage() {
           </Link>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4">
-          {featured.map((p) => (
-            <ProductCard key={p.id} product={p} />
-          ))}
+          {loadingCatalog
+            ? Array.from({ length: 6 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="h-56 rounded-3xl bg-white border border-[#E5EEDB] animate-pulse"
+                />
+              ))
+            : featured.map((p) => <ProductCard key={p.id} product={p} />)}
         </div>
       </RevealOnScroll>
 

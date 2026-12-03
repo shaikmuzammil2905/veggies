@@ -248,6 +248,9 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
     if (pRes.ok) {
       const p = await pRes.json();
       setProducts(p.products || []);
+    } else {
+      const err = await pRes.json().catch(() => ({}));
+      showToast(err.error || "Failed to load products from database.", "error");
     }
     if (cRes.ok) {
       const c = await cRes.json();
