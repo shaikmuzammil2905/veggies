@@ -95,7 +95,7 @@ export async function GET(req: NextRequest) {
           ? { b2cPrice: "asc" }
           : sort === "price_desc"
           ? { b2cPrice: "desc" }
-          : [{ isBestSeller: "desc" }, { isFeatured: "desc" }, { name: "asc" }],
+          : [{ createdAt: "desc" }, { isFeatured: "desc" }],
     });
 
     const mapped = products

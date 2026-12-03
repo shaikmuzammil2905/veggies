@@ -869,12 +869,19 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-1.5">
-                <input
-                  placeholder="Image 1 (Primary URL)"
-                  value={prodForm.imageUrl}
-                  onChange={(e) => setProdForm({ ...prodForm, imageUrl: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm"
-                />
+                <div className="flex items-center gap-2">
+                  <img
+                    src={prodForm.imageUrl || "/images/products/tomato.jpg"}
+                    alt="Preview 1"
+                    className="w-10 h-10 rounded-xl object-cover border border-[#DCE8CF] bg-[#FAFCF7] shrink-0"
+                  />
+                  <input
+                    placeholder="Image 1 (Primary URL)"
+                    value={prodForm.imageUrl}
+                    onChange={(e) => setProdForm({ ...prodForm, imageUrl: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm"
+                  />
+                </div>
                 <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#478D19] cursor-pointer hover:underline">
                   <span>{uploadingImage ? "Uploading to S3..." : "Upload Image to S3"}</span>
                   <input
@@ -893,18 +900,36 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
                   />
                 </label>
               </div>
-              <input
-                placeholder="Image 2 URL (Optional)"
-                value={prodForm.imageUrl2}
-                onChange={(e) => setProdForm({ ...prodForm, imageUrl2: e.target.value })}
-                className="px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm h-10"
-              />
-              <input
-                placeholder="Image 3 URL (Optional)"
-                value={prodForm.imageUrl3}
-                onChange={(e) => setProdForm({ ...prodForm, imageUrl3: e.target.value })}
-                className="px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm h-10"
-              />
+              <div className="flex items-center gap-2 h-10">
+                {prodForm.imageUrl2 && (
+                  <img
+                    src={prodForm.imageUrl2}
+                    alt="Preview 2"
+                    className="w-10 h-10 rounded-xl object-cover border border-[#DCE8CF] shrink-0"
+                  />
+                )}
+                <input
+                  placeholder="Image 2 URL (Optional)"
+                  value={prodForm.imageUrl2}
+                  onChange={(e) => setProdForm({ ...prodForm, imageUrl2: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm h-10"
+                />
+              </div>
+              <div className="flex items-center gap-2 h-10">
+                {prodForm.imageUrl3 && (
+                  <img
+                    src={prodForm.imageUrl3}
+                    alt="Preview 3"
+                    className="w-10 h-10 rounded-xl object-cover border border-[#DCE8CF] shrink-0"
+                  />
+                )}
+                <input
+                  placeholder="Image 3 URL (Optional)"
+                  value={prodForm.imageUrl3}
+                  onChange={(e) => setProdForm({ ...prodForm, imageUrl3: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm h-10"
+                />
+              </div>
             </div>
             <input
               placeholder="Product Description"
@@ -946,11 +971,18 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
                 className="bg-white rounded-2xl border border-[#E5EEDB] p-4 shadow-xs space-y-2.5"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="font-extrabold text-sm text-[#1B2418]">{p.name}</p>
-                    <p className="text-[11px] text-gray-500">{p.category?.name}</p>
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <img
+                      src={p.images?.[0]?.url || "/images/products/tomato.jpg"}
+                      alt={p.name}
+                      className="w-11 h-11 rounded-xl object-cover border border-[#E5EEDB] shrink-0 bg-[#FAFCF7]"
+                    />
+                    <div className="min-w-0">
+                      <p className="font-extrabold text-sm text-[#1B2418] truncate">{p.name}</p>
+                      <p className="text-[11px] text-gray-500 truncate">{p.category?.name}</p>
+                    </div>
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#EFF8E5] text-[#28630E] text-[11px] font-bold whitespace-nowrap">
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#EFF8E5] text-[#28630E] text-[11px] font-bold whitespace-nowrap shrink-0">
                     Stock: {p.stock}
                   </span>
                 </div>
@@ -1019,7 +1051,16 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
               <tbody className="divide-y divide-[#E5EEDB]">
                 {products.map((p) => (
                   <tr key={p.id}>
-                    <td className="p-3 font-bold">{p.name}</td>
+                    <td className="p-3 font-bold">
+                      <div className="flex items-center gap-2.5">
+                        <img
+                          src={p.images?.[0]?.url || "/images/products/tomato.jpg"}
+                          alt={p.name}
+                          className="w-9 h-9 rounded-lg object-cover border border-[#E5EEDB] shrink-0 bg-[#FAFCF7]"
+                        />
+                        <span>{p.name}</span>
+                      </div>
+                    </td>
                     <td className="p-3">{p.category?.name}</td>
                     <td className="p-3">
                       ₹{p.b2cPrice}/{p.unit}
@@ -1173,6 +1214,11 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
                     Primary Image URL / Upload
                   </label>
                   <div className="flex items-center gap-2">
+                    <img
+                      src={prodForm.imageUrl || "/images/products/tomato.jpg"}
+                      alt="Product Preview"
+                      className="w-11 h-11 rounded-xl object-cover border border-[#DCE8CF] bg-[#FAFCF7] shrink-0"
+                    />
                     <input
                       value={prodForm.imageUrl}
                       onChange={(e) => setProdForm({ ...prodForm, imageUrl: e.target.value })}

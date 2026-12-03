@@ -116,8 +116,8 @@ export default function HomePage() {
 
   useEffect(() => {
     Promise.all([
-      fetch("/api/categories").then((r) => r.json()),
-      fetch("/api/products").then((r) => r.json()),
+      fetch("/api/categories", { cache: "no-store" }).then((r) => r.json()),
+      fetch("/api/products", { cache: "no-store" }).then((r) => r.json()),
     ])
       .then(([catRes, prodRes]) => {
         if (catRes.categories?.length) setCategories(catRes.categories);
@@ -128,10 +128,10 @@ export default function HomePage() {
           isFreshArrival?: boolean;
         })[] = prodRes.products || [];
         if (all.length > 0) {
-          setFeatured(all.filter((p) => p.isFeatured).slice(0, 6));
-          setBestSellers(all.filter((p) => p.isBestSeller).slice(0, 6));
-          setSpecials(all.filter((p) => p.isTodaySpecial).slice(0, 4));
-          setFreshArrivals(all.filter((p) => p.isFreshArrival).slice(0, 4));
+          setFeatured(all.filter((p) => p.isFeatured).slice(0, 8));
+          setBestSellers(all.filter((p) => p.isBestSeller).slice(0, 8));
+          setSpecials(all.filter((p) => p.isTodaySpecial).slice(0, 6));
+          setFreshArrivals(all.filter((p) => p.isFreshArrival).slice(0, 8));
         }
       })
       .catch(() => {});
