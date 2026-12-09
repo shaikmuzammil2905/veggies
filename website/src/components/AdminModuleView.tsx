@@ -246,7 +246,7 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
   });
 
   const loadAll = useCallback(async () => {
-    const [dRes, pRes, cRes, oRes, uRes, prRes, sRes, nRes, rRes] = await Promise.all([
+    const results = await Promise.allSettled([
       fetch("/api/admin/dashboard", { cache: "no-store" }),
       fetch("/api/admin/products", { cache: "no-store" }),
       fetch("/api/admin/categories", { cache: "no-store" }),
@@ -258,47 +258,57 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
       fetch("/api/admin/riders", { cache: "no-store" }),
     ]);
 
-    if (dRes.ok) {
+    const dRes = results[0].status === "fulfilled" ? results[0].value : null;
+    const pRes = results[1].status === "fulfilled" ? results[1].value : null;
+    const cRes = results[2].status === "fulfilled" ? results[2].value : null;
+    const oRes = results[3].status === "fulfilled" ? results[3].value : null;
+    const uRes = results[4].status === "fulfilled" ? results[4].value : null;
+    const prRes = results[5].status === "fulfilled" ? results[5].value : null;
+    const sRes = results[6].status === "fulfilled" ? results[6].value : null;
+    const nRes = results[7].status === "fulfilled" ? results[7].value : null;
+    const rRes = results[8].status === "fulfilled" ? results[8].value : null;
+
+    if (dRes && dRes.ok) {
       const d = await dRes.json();
       setStats(d.stats);
       setPayments(d.payments || []);
     }
-    if (pRes.ok) {
+    if (pRes && pRes.ok) {
       const p = await pRes.json();
       setProducts(p.products || []);
-    } else {
+    } else if (pRes) {
       const err = await pRes.json().catch(() => ({}));
       showToast(err.error || "Failed to load products from database.", "error");
     }
-    if (cRes.ok) {
+    if (cRes && cRes.ok) {
       const c = await cRes.json();
       setCategories(c.categories || []);
       if (c.categories?.length > 0 && !prodForm.categoryId) {
         setProdForm((prev) => ({ ...prev, categoryId: c.categories[0].id }));
       }
     }
-    if (oRes.ok) {
+    if (oRes && oRes.ok) {
       const o = await oRes.json();
       setOrders(o.orders || []);
     }
-    if (uRes.ok) {
+    if (uRes && uRes.ok) {
       const u = await uRes.json();
       setUsers(u.users || []);
     }
-    if (prRes.ok) {
+    if (prRes && prRes.ok) {
       const pr = await prRes.json();
       setProcurement(pr.items || []);
     }
-    if (sRes.ok) {
+    if (sRes && sRes.ok) {
       const s = await sRes.json();
       setSettings(s.settings);
       setSlots(s.slots || []);
     }
-    if (nRes.ok) {
+    if (nRes && nRes.ok) {
       const n = await nRes.json();
       setNotifications(n.notifications || []);
     }
-    if (rRes.ok) {
+    if (rRes && rRes.ok) {
       const r = await rRes.json();
       const drivers = (r.riders || []).filter(
         (drv: { approvalStatus: string }) => drv.approvalStatus === "APPROVED"

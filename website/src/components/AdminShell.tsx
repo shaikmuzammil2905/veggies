@@ -61,6 +61,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [adminLoginError, setAdminLoginError] = useState("");
 
   useEffect(() => {
+    setDrawerOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
     if (!user || user.role !== "ADMIN") return;
     fetch("/api/notifications")
       .then((r) => r.json())
@@ -377,20 +381,17 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   const Icon = item.icon;
                   const active = isItemActive(item.href);
                   return (
-                    <button
+                    <Link
                       key={item.href}
-                      type="button"
-                      onClick={() => {
-                        setDrawerOpen(false);
-                        router.push(item.href);
-                      }}
+                      href={item.href}
+                      onClick={() => setDrawerOpen(false)}
                       className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold cursor-pointer ${
                         active ? "bg-[#478D19] text-white" : "text-[#1B2418] hover:bg-[#EFF8E5]"
                       }`}
                     >
-                      <Icon className="w-4 h-4" />
+                      <Icon className="w-4 h-4 shrink-0" />
                       <span>{item.label}</span>
-                    </button>
+                    </Link>
                   );
                 })}
               </div>
