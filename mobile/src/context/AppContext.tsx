@@ -1,0 +1,509 @@
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import * as Notifications from "expo-notifications";
+import {
+  apiFetch,
+  getApiBaseUrl,
+  initApiClient,
+  setApiBaseUrl as persistApiBaseUrl,
+  setAuthToken,
+} from "../api/client";
+import {
+  Address,
+  CartItem,
+  CartSummary,
+  NotificationItem,
+  UserSession,
+} from "../types";
+import {
+  registerForExpoPushNotificationsAsync,
+  scheduleLocalExpoNotification,
+  syncPushTokenWithBackend,
+} from "../services/notifications";
+import { BannerPayload } from "../components/InAppNotificationBanner";
+
+const EMPTY_SUMMARY: CartSummary = {
+  itemCount: 0,
+  totalUnits: 0,
+  itemTotal: 0,
+  discount: 0,
+  deliveryCharge: 0,
+  freeDeliveryAbove: 500,
+  taxAmount: 0,
+  totalPayable: 0,
+};
+
+interface ProductHint {
+  slug: string;
+  name: string;
+  unit: string;
+  effectivePrice: number;
+  b2cPrice: number;
+  primaryImage: string;
+  stock: number;
+}
+
+interface AppContextValue {
+  user: UserSession | null;
+  loadingUser: boolean;
+  apiUrl: string;
+  expoPushToken: string | null;
+  cartItems: CartItem[];
+  cartSummary: CartSummary;
+  wishlistIds: string[];
+  selectedAddress: Address | null;
+  setSelectedAddressId: (id: string) => void;
+  notifications: NotificationItem[];
+  unreadCount: number;
+  banner: BannerPayload | null;
+  dismissBanner: () => void;
+  showInAppBanner: (payload: BannerPayload) => void;
+  updateApiUrl: (url: string) => Promise<void>;
+  refreshSession: () => Promise<void>;
+  refreshCart: () => Promise<void>;
+  refreshNotifications: () => Promise<void>;
+  completeAuth: (token: string | null, userData: UserSession) => Promise<void>;
+  addToCart: (productId: string, quantity?: number, hint?: ProductHint) => Promise<boolean>;
+  updateCartQty: (productId: string, quantity: number) => Promise<void>;
+  removeFromCart: (productId: string) => Promise<void>;
+  clearCart: () => Promise<void>;
+  toggleWishlist: (productId: string) => Promise<void>;
+  markNotificationRead: (id?: string) => Promise<void>;
+  sendTestPush: () => Promise<void>;
+  logout: () => Promise<void>;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+export function AppProvider({
+  children,
+  onNotificationNavigate,
+}: {
+  children: React.ReactNode;
+  onNotificationNavigate?: (link?: string | null) => void;
+}) {
+  const [user, setUser] = useState<UserSession | null>(null);
+  const [loadingUser, setLoadingUser] = useState(true);
+  const [apiUrl, setApiUrl] = useState(getApiBaseUrl());
+  const [expoPushToken, setExpoPushToken] = useState<string | null>(null);
+  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [cartSummary, setCartSummary] = useState<CartSummary>(EMPTY_SUMMARY);
+  const [wishlistIds, setWishlistIds] = useState<string[]>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [banner, setBanner] = useState<BannerPayload | null>(null);
+
+  const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const dismissBanner = useCallback(() => {
+    setBanner(null);
+  }, []);
+
+  const showInAppBanner = useCallback((payload: BannerPayload) => {
+    if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
+    setBanner(payload);
+    bannerTimerRef.current = setTimeout(() => {
+      setBanner(null);
+    }, 4500);
+  }, []);
+
+  const recomputeLocalCart = useCallback((items: CartItem[]) => {
+    const itemTotal = items.reduce((s, i) => s + i.lineTotal, 0);
+    const totalUnits = items.reduce((s, i) => s + i.quantity, 0);
+    const deliveryCharge = itemTotal > 0 && itemTotal < 500 ? 20 : 0;
+    setCartItems(items);
+    setCartSummary({
+      itemCount: items.length,
+      totalUnits,
+      itemTotal,
+      discount: 0,
+      deliveryCharge,
+      freeDeliveryAbove: 500,
+      taxAmount: 0,
+      totalPayable: itemTotal + deliveryCharge,
+    });
+  }, []);
+
+  const refreshCart = useCallback(async () => {
+    try {
+      const data = await apiFetch<{ items?: CartItem[]; summary?: CartSummary }>("/api/cart", {
+        cache: "no-store",
+      });
+      setCartItems(data.items || []);
+      setCartSummary(data.summary || EMPTY_SUMMARY);
+    } catch {
+      // keep current state when unauthenticated or offline
+    }
+  }, []);
+
+  const refreshWishlist = useCallback(async () => {
+    try {
+      const data = await apiFetch<{ items?: { productId: string }[] }>("/api/wishlist", {
+        cache: "no-store",
+      });
+      setWishlistIds((data.items || []).map((i) => i.productId));
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const refreshNotifications = useCallback(async () => {
+    try {
+      const data = await apiFetch<{ notifications?: NotificationItem[] }>("/api/notifications", {
+        cache: "no-store",
+      });
+      setNotifications(data.notifications || []);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const registerAndSyncPush = useCallback(async (loggedInUser: UserSession | null) => {
+    const token = await registerForExpoPushNotificationsAsync();
+    if (token) {
+      setExpoPushToken(token);
+      if (loggedInUser) {
+        await syncPushTokenWithBackend(token);
+      }
+    }
+  }, []);
+
+  const refreshSession = useCallback(async () => {
+    try {
+      const data = await apiFetch<{ user?: UserSession | null }>("/api/auth/session", {
+        cache: "no-store",
+      });
+      const current = data.user || null;
+      setUser(current);
+      if (current?.addresses?.length) {
+        const def = current.addresses.find((a) => a.isDefault) || current.addresses[0];
+        setSelectedAddressId(def.id);
+      } else {
+        setSelectedAddressId(null);
+      }
+      if (current) {
+        await Promise.all([refreshCart(), refreshWishlist(), refreshNotifications()]);
+        registerAndSyncPush(current);
+      } else {
+        setNotifications([]);
+      }
+    } catch {
+      setUser(null);
+    } finally {
+      setLoadingUser(false);
+    }
+  }, [registerAndSyncPush, refreshCart, refreshNotifications, refreshWishlist]);
+
+  useEffect(() => {
+    (async () => {
+      const { baseUrl } = await initApiClient();
+      setApiUrl(baseUrl);
+      await refreshSession();
+    })();
+  }, [refreshSession]);
+
+  // Listen for incoming Expo push notifications (foreground) and taps (background/killed)
+  useEffect(() => {
+    const receivedSub = Notifications.addNotificationReceivedListener((notification) => {
+      const content = notification.request.content;
+      showInAppBanner({
+        title: content.title || "THE VEGGIES",
+        message: content.body || "You have a new update.",
+        type: ((content.data?.type as string) || "INFO") as BannerPayload["type"],
+        link: (content.data?.link as string) || "/account/notifications",
+      });
+      refreshNotifications();
+    });
+
+    const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
+      const data = response.notification.request.content.data as { link?: string } | undefined;
+      if (onNotificationNavigate) {
+        onNotificationNavigate(data?.link || "/account/notifications");
+      }
+    });
+
+    return () => {
+      receivedSub.remove();
+      responseSub.remove();
+    };
+  }, [onNotificationNavigate, refreshNotifications, showInAppBanner]);
+
+  const updateApiUrl = useCallback(
+    async (url: string) => {
+      const updated = await persistApiBaseUrl(url);
+      setApiUrl(updated);
+      showInAppBanner({
+        title: "Backend URL Updated",
+        message: `Connected to ${updated}`,
+        type: "INFO",
+      });
+      await refreshSession();
+    },
+    [refreshSession, showInAppBanner]
+  );
+
+  const completeAuth = useCallback(
+    async (token: string | null, userData: UserSession) => {
+      if (token) {
+        await setAuthToken(token);
+      }
+      setUser(userData);
+      await refreshSession();
+    },
+    [refreshSession]
+  );
+
+  const addToCart = useCallback(
+    async (productId: string, quantity = 1, hint?: ProductHint): Promise<boolean> => {
+      if (user) {
+        try {
+          await apiFetch("/api/cart", {
+            method: "POST",
+            body: JSON.stringify({ productId, quantity }),
+          });
+          await refreshCart();
+          showInAppBanner({
+            title: "Added to Cart",
+            message: `${hint?.name || "Item"} added to your basket.`,
+            type: "INFO",
+            link: "/cart",
+          });
+          return true;
+        } catch (err) {
+          showInAppBanner({
+            title: "Cart Error",
+            message: err instanceof Error ? err.message : "Could not add item",
+            type: "ERROR",
+          });
+          return false;
+        }
+      }
+
+      if (hint) {
+        const existing = cartItems.find((c) => c.productId === productId);
+        const nextQty = (existing?.quantity || 0) + quantity;
+        const updated = existing
+          ? cartItems.map((c) =>
+              c.productId === productId
+                ? { ...c, quantity: nextQty, lineTotal: nextQty * c.unitPrice }
+                : c
+            )
+          : [
+              ...cartItems,
+              {
+                id: `guest-${productId}`,
+                productId,
+                slug: hint.slug,
+                name: hint.name,
+                unit: hint.unit,
+                stock: hint.stock,
+                isAvailable: true,
+                image: hint.primaryImage,
+                quantity,
+                unitPrice: hint.effectivePrice,
+                retailPrice: hint.b2cPrice,
+                isB2BApplied: false,
+                tierApplied: false,
+                lineTotal: quantity * hint.effectivePrice,
+              },
+            ];
+        recomputeLocalCart(updated);
+        showInAppBanner({
+          title: "Added to Cart",
+          message: `${hint.name} added to your basket.`,
+          type: "INFO",
+          link: "/cart",
+        });
+        return true;
+      }
+      return false;
+    },
+    [cartItems, recomputeLocalCart, refreshCart, showInAppBanner, user]
+  );
+
+  const updateCartQty = useCallback(
+    async (productId: string, quantity: number) => {
+      if (user) {
+        try {
+          await apiFetch("/api/cart", {
+            method: "PATCH",
+            body: JSON.stringify({ productId, quantity }),
+          });
+          await refreshCart();
+        } catch (err) {
+          showInAppBanner({
+            title: "Cart Error",
+            message: err instanceof Error ? err.message : "Update failed",
+            type: "ERROR",
+          });
+        }
+        return;
+      }
+
+      if (quantity <= 0) {
+        recomputeLocalCart(cartItems.filter((c) => c.productId !== productId));
+      } else {
+        recomputeLocalCart(
+          cartItems.map((c) =>
+            c.productId === productId
+              ? { ...c, quantity, lineTotal: quantity * c.unitPrice }
+              : c
+          )
+        );
+      }
+    },
+    [cartItems, recomputeLocalCart, refreshCart, showInAppBanner, user]
+  );
+
+  const removeFromCart = useCallback(
+    async (productId: string) => {
+      await updateCartQty(productId, 0);
+    },
+    [updateCartQty]
+  );
+
+  const clearCart = useCallback(async () => {
+    if (user) {
+      await apiFetch("/api/cart", { method: "DELETE" });
+    }
+    setCartItems([]);
+    setCartSummary(EMPTY_SUMMARY);
+  }, [user]);
+
+  const toggleWishlist = useCallback(
+    async (productId: string) => {
+      if (!user) {
+        showInAppBanner({
+          title: "Sign In Required",
+          message: "Please sign in to save items to your wishlist.",
+          type: "INFO",
+          link: "/login",
+        });
+        return;
+      }
+      try {
+        const data = await apiFetch<{ wishlisted: boolean }>("/api/wishlist", {
+          method: "POST",
+          body: JSON.stringify({ productId }),
+        });
+        setWishlistIds((prev) =>
+          data.wishlisted
+            ? Array.from(new Set([...prev, productId]))
+            : prev.filter((id) => id !== productId)
+        );
+      } catch {
+        // ignore
+      }
+    },
+    [showInAppBanner, user]
+  );
+
+  const markNotificationRead = useCallback(
+    async (id?: string) => {
+      try {
+        await apiFetch("/api/notifications", {
+          method: "PATCH",
+          body: JSON.stringify(id ? { id } : { markAll: true }),
+        });
+        await refreshNotifications();
+      } catch {
+        // ignore
+      }
+    },
+    [refreshNotifications]
+  );
+
+  const sendTestPush = useCallback(async () => {
+    try {
+      if (user) {
+        await apiFetch("/api/notifications/test-push", {
+          method: "POST",
+          body: JSON.stringify({
+            title: "THE VEGGIES Fresh Update",
+            message: "Farm-fresh produce is packed and ready for your next-day slot!",
+          }),
+        });
+        await refreshNotifications();
+      }
+      // Also fire an immediate local Expo notification so it works even on emulator / offline
+      await scheduleLocalExpoNotification({
+        title: "THE VEGGIES Fresh Update",
+        body: "Farm-fresh produce is packed and ready for your next-day slot!",
+        data: { link: "/account/notifications", type: "ORDER" },
+      });
+    } catch (err) {
+      showInAppBanner({
+        title: "Notification Error",
+        message: err instanceof Error ? err.message : "Could not send test notification",
+        type: "ERROR",
+      });
+    }
+  }, [refreshNotifications, showInAppBanner, user]);
+
+  const logout = useCallback(async () => {
+    try {
+      if (expoPushToken) {
+        await apiFetch("/api/notifications/push-token", {
+          method: "DELETE",
+          body: JSON.stringify({ token: expoPushToken }),
+        }).catch(() => {});
+      }
+      await apiFetch("/api/auth/session", { method: "DELETE" }).catch(() => {});
+    } finally {
+      await setAuthToken(null);
+      setUser(null);
+      setCartItems([]);
+      setCartSummary(EMPTY_SUMMARY);
+      setWishlistIds([]);
+      setNotifications([]);
+    }
+  }, [expoPushToken]);
+
+  const selectedAddress =
+    user?.addresses?.find((a) => a.id === selectedAddressId) ||
+    user?.addresses?.[0] ||
+    null;
+
+  const unreadCount = notifications.filter((n) => !n.isRead).length;
+
+  return (
+    <AppContext.Provider
+      value={{
+        user,
+        loadingUser,
+        apiUrl,
+        expoPushToken,
+        cartItems,
+        cartSummary,
+        wishlistIds,
+        selectedAddress,
+        setSelectedAddressId,
+        notifications,
+        unreadCount,
+        banner,
+        dismissBanner,
+        showInAppBanner,
+        updateApiUrl,
+        refreshSession,
+        refreshCart,
+        refreshNotifications,
+        completeAuth,
+        addToCart,
+        updateCartQty,
+        removeFromCart,
+        clearCart,
+        toggleWishlist,
+        markNotificationRead,
+        sendTestPush,
+        logout,
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  );
+}
+
+export function useApp() {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error("useApp must be used inside AppProvider");
+  return ctx;
+}

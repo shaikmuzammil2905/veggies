@@ -1,0 +1,47 @@
+{
+  "expo": {
+    "name": "THE VEGGIES",
+    "slug": "the-veggies",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/logo.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#f6fbef"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.theveggies.app"
+    },
+    "android": {
+      "package": "com.theveggies.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#eff8e5",
+        "foregroundImage": "./assets/logo.png"
+      },
+      "permissions": [
+        "RECEIVE_BOOT_COMPLETED",
+        "VIBRATE"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/logo.png",
+          "color": "#478d19",
+          "defaultChannel": "orders"
+        }
+      ]
+    ],
+    "extra": {
+      "apiUrl": "https://veggies-five.vercel.app",
+      "eas": {
+        "projectId": "42b428c8-73d4-4caa-9660-f03795decb57"
+      }
+    }
+  }
+}
