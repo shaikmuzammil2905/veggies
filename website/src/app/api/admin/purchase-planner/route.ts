@@ -104,10 +104,10 @@ export async function GET(req: NextRequest) {
         orderBy: { createdAt: "desc" },
       });
     } else {
-      rawOrders = getFallbackStore().orders;
+      rawOrders = [];
     }
   } catch {
-    rawOrders = getFallbackStore().orders;
+    rawOrders = [];
   }
 
   // Date filtering

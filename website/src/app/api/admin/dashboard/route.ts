@@ -102,10 +102,6 @@ export async function GET() {
       }),
     ]);
 
-    if (totalOrders === 0 && totalUsers === 0) {
-      return NextResponse.json(buildFallbackDashboard());
-    }
-
     const totalRevenue = paidOrders.reduce((sum, o) => sum + o.totalAmount, 0);
     const b2bRevenue = paidOrders
       .filter((o) => o.buyerAccountType === "B2B")
@@ -114,23 +110,44 @@ export async function GET() {
       .filter((o) => o.buyerAccountType === "B2C")
       .reduce((sum, o) => sum + o.totalAmount, 0);
 
-    return NextResponse.json({
-      stats: {
-        totalOrders,
-        todayOrders,
-        totalRevenue,
-        b2bRevenue,
-        b2cRevenue,
-        totalUsers,
-        b2bUsers,
-        b2cUsers,
-        pendingDeliveries,
-        pendingApprovals,
+    return NextResponse.json(
+      {
+        stats: {
+          totalOrders,
+          todayOrders,
+          totalRevenue,
+          b2bRevenue,
+          b2cRevenue,
+          totalUsers,
+          b2bUsers,
+          b2cUsers,
+          pendingDeliveries,
+          pendingApprovals,
+        },
+        recentOrders,
+        payments,
       },
-      recentOrders,
-      payments,
-    });
+      { headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
   } catch {
-    return NextResponse.json(buildFallbackDashboard());
+    return NextResponse.json(
+      {
+        stats: {
+          totalOrders: 0,
+          todayOrders: 0,
+          totalRevenue: 0,
+          b2bRevenue: 0,
+          b2cRevenue: 0,
+          totalUsers: 0,
+          b2bUsers: 0,
+          b2cUsers: 0,
+          pendingDeliveries: 0,
+          pendingApprovals: 0,
+        },
+        recentOrders: [],
+        payments: [],
+      },
+      { headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
   }
 }

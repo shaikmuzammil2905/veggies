@@ -65,7 +65,12 @@ export async function GET(req: NextRequest) {
     }
 
     const totalCount = await prisma.order.count();
-    if (totalCount === 0) return filterFallback();
+    if (totalCount === 0) {
+      return NextResponse.json(
+        { orders: [] },
+        { headers: { "Cache-Control": "no-store, max-age=0" } }
+      );
+    }
 
     const orders = await prisma.order.findMany({
       where,
