@@ -8,17 +8,24 @@ datasource db {
 }
 
 model User {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   name           String
-  email          String?  @unique
-  mobile         String   @unique
+  email          String?   @unique
+  mobile         String?   @unique
   passwordHash   String?
-  accountType    String   @default("B2C") // "B2C" | "B2B"
-  role           String   @default("CUSTOMER") // "CUSTOMER" | "ADMIN"
-  businessStatus String   @default("NONE") // "NONE" | "PENDING" | "APPROVED" | "REJECTED"
-  isBlocked      Boolean  @default(false)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  emailVerified  Boolean   @default(false)
+  googleId       String?   @unique
+  avatar         String?
+  otpCodeHash    String?
+  otpExpiresAt   DateTime?
+  resetToken     String?   @unique
+  resetExpiresAt DateTime?
+  accountType    String    @default("B2C") // "B2C" | "B2B"
+  role           String    @default("CUSTOMER") // "CUSTOMER" | "ADMIN" | "RIDER"
+  businessStatus String    @default("NONE") // "NONE" | "PENDING" | "APPROVED" | "REJECTED"
+  isBlocked      Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   businessProfile BusinessProfile?
   addresses       Address[]

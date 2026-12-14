@@ -15,6 +15,7 @@ import { useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { apiFetch, resolveImageUrl } from "../api/client";
 import { useApp } from "../context/AppContext";
+import { useExpoLocation } from "../hooks/useExpoLocation";
 import { CategoryItem, ProductItem } from "../types";
 import { ProductCard } from "../components/ProductCard";
 import { COLORS, PASTEL_BG, SHADOW } from "../theme";
@@ -58,6 +59,7 @@ export function HomeScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const { user, selectedAddress, unreadCount } = useApp();
+  const { addressText, refreshLocation } = useExpoLocation();
 
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [featured, setFeatured] = useState<ProductItem[]>([]);
@@ -157,14 +159,14 @@ export function HomeScreen() {
               resizeMode="contain"
             />
           </View>
-          <View style={{ flex: 1 }}>
+          <TouchableOpacity activeOpacity={0.8} onPress={refreshLocation} style={{ flex: 1 }}>
             <Text style={styles.brandTitle}>THE VEGGIES</Text>
             <Text style={styles.locationText} numberOfLines={1}>
               {selectedAddress
                 ? `${selectedAddress.label} • ${selectedAddress.area}`
-                : "Hyderabad • Next-Day Morning Delivery"}
+                : addressText}
             </Text>
-          </View>
+          </TouchableOpacity>
         </View>
 
         <View style={styles.headerActions}>

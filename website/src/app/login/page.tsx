@@ -3,41 +3,95 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, Lock, Mail, Smartphone, X } from "lucide-react";
+import { Eye, EyeOff, KeyRound, Lock, Mail, X } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
+import GoogleLoginButton from "@/components/GoogleLoginButton";
 
 export default function LoginPage() {
   const router = useRouter();
   const { refreshSession, refreshCart, showToast } = useApp();
 
-  const [mode, setMode] = useState<"MOBILE" | "EMAIL">("MOBILE");
-  const [mobile, setMobile] = useState("");
+  const [mode, setMode] = useState<"OTP" | "PASSWORD">("OTP");
   const [email, setEmail] = useState("");
+  const [otp, setOtp] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [info, setInfo] = useState("");
 
   // Forgot Password Modal
   const [showForgot, setShowForgot] = useState(false);
-  const [forgotIdentifier, setForgotIdentifier] = useState("");
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotLoading, setForgotLoading] = useState(false);
+  const [forgotError, setForgotError] = useState("");
   const [forgotSent, setForgotSent] = useState(false);
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSendEmailOtp = async () => {
     setError("");
-
-    const identifier = mode === "MOBILE" ? mobile.trim() : email.trim().toLowerCase();
-    if (mode === "MOBILE" && !/^[6-9]\d{9}$/.test(identifier)) {
-      setError("Please enter a valid 10-digit mobile number.");
-      return;
-    }
-    if (mode === "EMAIL" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)) {
+    setInfo("");
+    const cleanEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       setError("Please enter a valid email address.");
       return;
     }
-    if (!password) {
-      setError("Please enter your password.");
+
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/send-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: cleanEmail }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to send OTP.");
+      setOtpSent(true);
+      setInfo("6-digit OTP sent to your email inbox.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to send OTP.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyEmailOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/verify-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim().toLowerCase(), otp: otp.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Invalid OTP.");
+      await refreshSession();
+      await refreshCart();
+      showToast("Signed in successfully!");
+      router.push(
+        data.user?.role === "ADMIN"
+          ? "/admin"
+          : data.user?.role === "RIDER"
+          ? "/partner/dashboard"
+          : "/home"
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "OTP verification failed.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePasswordLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    const cleanId = identifier.trim();
+    if (!cleanId || !password) {
+      setError("Please enter your email/mobile and password.");
       return;
     }
 
@@ -46,7 +100,7 @@ export default function LoginPage() {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifier, password }),
+        body: JSON.stringify({ identifier: cleanId, password }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -72,23 +126,35 @@ export default function LoginPage() {
 
   const handleForgotSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!forgotIdentifier.trim()) return;
-    await fetch("/api/auth/forgot-password", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ identifier: forgotIdentifier.trim() }),
-    }).catch(() => {});
-    setForgotSent(true);
+    setForgotError("");
+    const clean = forgotEmail.trim().toLowerCase();
+    if (!clean) return;
+
+    setForgotLoading(true);
+    try {
+      const res = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: clean }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to send reset link.");
+      setForgotSent(true);
+    } catch (err) {
+      setForgotError(err instanceof Error ? err.message : "Failed to send reset link.");
+    } finally {
+      setForgotLoading(false);
+    }
   };
 
   return (
     <div className="min-h-screen flex flex-col justify-between items-center px-5 pt-8 pb-0">
-      <div className="w-full max-w-md mx-auto flex flex-col items-center animate-fade-up bg-white/90 backdrop-blur-sm rounded-3xl p-6 shadow-sm border border-[#E5EEDB]">
+      <div className="w-full max-w-md mx-auto flex flex-col items-center animate-fade-up bg-white/95 backdrop-blur-sm rounded-3xl p-6 shadow-sm border border-[#E5EEDB]">
         <Link href="/home" className="flex flex-col items-center">
           <img
             src="/images/logo.png"
             alt="THE VEGGIES"
-            className="w-32 h-32 sm:w-36 sm:h-36 object-contain drop-shadow-sm"
+            className="w-28 h-28 sm:w-32 sm:h-32 object-contain drop-shadow-sm rounded-full"
           />
           <span className="mt-1 font-black text-2xl sm:text-3xl tracking-tight">
             <span className="text-[#3D8B16]">THE </span>
@@ -101,35 +167,48 @@ export default function LoginPage() {
           </span>
         </Link>
 
-        <h1 className="mt-5 text-2xl font-extrabold text-[#1B2418]">Login to Your Account</h1>
+        <h1 className="mt-4 text-xl font-extrabold text-[#1B2418]">Login to Your Account</h1>
 
-        {/* Clear Tabs: Mobile Login | Email Login */}
-        <div className="mt-5 w-full bg-[#F2F4F0] p-1 rounded-full grid grid-cols-2">
+        {/* Continue with Google */}
+        <div className="mt-4 w-full">
+          <GoogleLoginButton />
+        </div>
+
+        <div className="my-4 w-full flex items-center gap-3 text-xs text-gray-400 font-semibold">
+          <div className="h-px flex-1 bg-[#E5EEDB]" />
+          <span>or</span>
+          <div className="h-px flex-1 bg-[#E5EEDB]" />
+        </div>
+
+        {/* Email OTP | Password */}
+        <div className="w-full bg-[#F2F4F0] p-1 rounded-full grid grid-cols-2">
           <button
             type="button"
             onClick={() => {
-              setMode("MOBILE");
+              setMode("OTP");
               setError("");
+              setInfo("");
             }}
             className={`py-2.5 rounded-full text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-              mode === "MOBILE" ? "bg-[#3D8B16] text-white shadow-sm" : "text-[#222222]"
+              mode === "OTP" ? "bg-[#3D8B16] text-white shadow-sm" : "text-[#222222]"
             }`}
           >
-            <Smartphone className="w-4 h-4" />
-            <span>Mobile Login</span>
+            <Mail className="w-4 h-4" />
+            <span>Email OTP</span>
           </button>
           <button
             type="button"
             onClick={() => {
-              setMode("EMAIL");
+              setMode("PASSWORD");
               setError("");
+              setInfo("");
             }}
             className={`py-2.5 rounded-full text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-              mode === "EMAIL" ? "bg-[#3D8B16] text-white shadow-sm" : "text-[#222222]"
+              mode === "PASSWORD" ? "bg-[#3D8B16] text-white shadow-sm" : "text-[#222222]"
             }`}
           >
-            <Mail className="w-4 h-4" />
-            <span>Email Login</span>
+            <KeyRound className="w-4 h-4" />
+            <span>Password</span>
           </button>
         </div>
 
@@ -138,34 +217,19 @@ export default function LoginPage() {
             {error}
           </div>
         )}
+        {info && (
+          <div className="mt-4 w-full px-4 py-2.5 rounded-xl bg-[#EFF8E5] border border-[#DCE8CF] text-[#28630E] text-xs font-semibold">
+            {info}
+          </div>
+        )}
 
-        <form onSubmit={handleLogin} className="mt-5 w-full space-y-4">
-          {mode === "MOBILE" ? (
-            <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1.5 ml-1">
-                Mobile Number
-              </label>
-              <div className="flex items-center border border-[#DCE8CF] rounded-full bg-white px-4 py-3.5 focus-within:ring-2 focus-within:ring-[#478D19]">
-                <span className="text-sm font-bold text-[#222222] pr-3 border-r border-gray-300 flex items-center gap-1.5">
-                  <span aria-hidden="true">🇮🇳</span> +91
-                </span>
-                <input
-                  type="tel"
-                  maxLength={10}
-                  required
-                  value={mobile}
-                  onChange={(e) => setMobile(e.target.value.replace(/\D/g, ""))}
-                  placeholder="Enter 10-digit mobile number"
-                  className="flex-1 pl-3 bg-transparent text-sm focus:outline-none"
-                />
-              </div>
-            </div>
-          ) : (
+        {mode === "OTP" ? (
+          <form onSubmit={handleVerifyEmailOtp} className="mt-4 w-full space-y-4">
             <div>
               <label className="block text-xs font-bold text-gray-700 mb-1.5 ml-1">
                 Email Address
               </label>
-              <div className="flex items-center border border-[#DCE8CF] rounded-full bg-white px-4 py-3.5 focus-within:ring-2 focus-within:ring-[#478D19]">
+              <div className="flex items-center border border-[#DCE8CF] rounded-full bg-white px-4 py-3 focus-within:ring-2 focus-within:ring-[#478D19]">
                 <Mail className="w-4 h-4 text-[#478D19] mr-2.5 shrink-0" />
                 <input
                   type="email"
@@ -177,52 +241,114 @@ export default function LoginPage() {
                 />
               </div>
             </div>
-          )}
 
-          <div>
-            <div className="flex items-center justify-between mb-1.5 px-1">
-              <label className="text-xs font-bold text-gray-700">Password</label>
+            {!otpSent ? (
               <button
                 type="button"
-                onClick={() => {
-                  setForgotIdentifier(mode === "MOBILE" ? mobile : email);
-                  setForgotSent(false);
-                  setShowForgot(true);
-                }}
-                className="text-xs font-bold text-[#3D8B16] hover:underline cursor-pointer"
+                disabled={loading}
+                onClick={handleSendEmailOtp}
+                className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#4B9B18] to-[#2E730D] hover:brightness-105 text-white font-bold text-sm shadow-md transition disabled:opacity-60 cursor-pointer"
               >
-                Forgot Password?
+                {loading ? "Sending OTP..." : "Send OTP to Email"}
               </button>
+            ) : (
+              <>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1.5 ml-1">
+                    6-Digit Email OTP
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={6}
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
+                    placeholder="Enter 6-digit OTP from inbox"
+                    className="w-full border border-[#DCE8CF] rounded-full bg-white px-4 py-3 text-sm tracking-widest text-center font-bold focus:outline-none focus:ring-2 focus:ring-[#478D19]"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#4B9B18] to-[#2E730D] hover:brightness-105 text-white font-bold text-sm shadow-md transition disabled:opacity-60 cursor-pointer"
+                >
+                  {loading ? "Verifying..." : "Verify OTP & Login"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSendEmailOtp}
+                  className="w-full text-xs font-bold text-[#3D8B16] hover:underline cursor-pointer"
+                >
+                  Resend OTP
+                </button>
+              </>
+            )}
+          </form>
+        ) : (
+          <form onSubmit={handlePasswordLogin} className="mt-4 w-full space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1.5 ml-1">
+                Email or Mobile
+              </label>
+              <div className="flex items-center border border-[#DCE8CF] rounded-full bg-white px-4 py-3 focus-within:ring-2 focus-within:ring-[#478D19]">
+                <Mail className="w-4 h-4 text-[#478D19] mr-2.5 shrink-0" />
+                <input
+                  type="text"
+                  required
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  placeholder="Enter email or mobile"
+                  className="flex-1 bg-transparent text-sm focus:outline-none"
+                />
+              </div>
             </div>
-            <div className="flex items-center border border-[#DCE8CF] rounded-full bg-white px-4 py-3.5 focus-within:ring-2 focus-within:ring-[#478D19]">
-              <Lock className="w-4 h-4 text-[#478D19] mr-2.5 shrink-0" />
-              <input
-                type={showPassword ? "text" : "password"}
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your password"
-                className="flex-1 bg-transparent text-sm focus:outline-none"
-              />
-              <button
-                type="button"
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                onClick={() => setShowPassword((s) => !s)}
-                className="text-gray-500 hover:text-[#1B2418] p-1 cursor-pointer"
-              >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
-          </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#4B9B18] to-[#2E730D] hover:brightness-105 text-white font-bold text-base shadow-md transition disabled:opacity-60 cursor-pointer"
-          >
-            {loading ? "Please wait..." : "Login"}
-          </button>
-        </form>
+            <div>
+              <div className="flex items-center justify-between mb-1.5 px-1">
+                <label className="text-xs font-bold text-gray-700">Password</label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForgotEmail(identifier.includes("@") ? identifier : "");
+                    setForgotError("");
+                    setForgotSent(false);
+                    setShowForgot(true);
+                  }}
+                  className="text-xs font-bold text-[#3D8B16] hover:underline cursor-pointer"
+                >
+                  Forgot Password?
+                </button>
+              </div>
+              <div className="flex items-center border border-[#DCE8CF] rounded-full bg-white px-4 py-3 focus-within:ring-2 focus-within:ring-[#478D19]">
+                <Lock className="w-4 h-4 text-[#478D19] mr-2.5 shrink-0" />
+                <input
+                  type={showPassword ? "text" : "password"}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                  className="flex-1 bg-transparent text-sm focus:outline-none"
+                />
+                <button
+                  type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  onClick={() => setShowPassword((s) => !s)}
+                  className="text-gray-500 hover:text-[#1B2418] p-1 cursor-pointer"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#4B9B18] to-[#2E730D] hover:brightness-105 text-white font-bold text-base shadow-md transition disabled:opacity-60 cursor-pointer"
+            >
+              {loading ? "Please wait..." : "Login"}
+            </button>
+          </form>
+        )}
 
         <p className="mt-5 text-sm text-gray-600">
           New to THE VEGGIES?{" "}
@@ -244,7 +370,7 @@ export default function LoginPage() {
       <div className="w-full max-w-md mx-auto mt-6 pointer-events-none select-none overflow-hidden rounded-t-3xl">
         <img
           src="/images/checkout-banner.png"
-          alt="Fresh Vegetables"
+          alt="Fresh Products"
           className="w-full h-32 object-cover object-bottom"
         />
       </div>
@@ -264,9 +390,8 @@ export default function LoginPage() {
             {forgotSent ? (
               <div className="space-y-3 text-sm text-gray-600">
                 <p>
-                  If an account matches <strong>{forgotIdentifier}</strong>, password reset
-                  instructions have been sent. You can also contact{" "}
-                  <span className="font-semibold text-[#3D8B16]">support@theveggies.in</span>.
+                  Password reset link sent to <strong>{forgotEmail}</strong>. Open the link in
+                  your inbox to set a new password.
                 </p>
                 <button
                   type="button"
@@ -279,20 +404,25 @@ export default function LoginPage() {
             ) : (
               <form onSubmit={handleForgotSubmit} className="space-y-3">
                 <p className="text-xs text-gray-600">
-                  Enter your registered mobile number or email address.
+                  Enter your registered email address to receive a password reset link.
                 </p>
+                {forgotError && (
+                  <p className="text-xs font-semibold text-red-600">{forgotError}</p>
+                )}
                 <input
+                  type="email"
                   required
-                  value={forgotIdentifier}
-                  onChange={(e) => setForgotIdentifier(e.target.value)}
-                  placeholder="Mobile number or email"
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                  placeholder="Enter registered email"
                   className="w-full px-4 py-2.5 rounded-full border border-[#DCE8CF] text-sm"
                 />
                 <button
                   type="submit"
-                  className="w-full py-2.5 rounded-full bg-[#478D19] text-white font-bold text-sm cursor-pointer"
+                  disabled={forgotLoading}
+                  className="w-full py-2.5 rounded-full bg-[#478D19] text-white font-bold text-sm cursor-pointer disabled:opacity-60"
                 >
-                  Send Reset Link
+                  {forgotLoading ? "Sending..." : "Send Reset Link to Inbox"}
                 </button>
               </form>
             )}

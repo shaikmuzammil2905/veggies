@@ -2,6 +2,7 @@
   "expo": {
     "name": "THE VEGGIES",
     "slug": "the-veggies",
+    "scheme": "theveggies",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/logo.png",
@@ -23,7 +24,9 @@
       },
       "permissions": [
         "RECEIVE_BOOT_COMPLETED",
-        "VIBRATE"
+        "VIBRATE",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
       ],
       "predictiveBackGestureEnabled": false
     },
@@ -34,6 +37,13 @@
           "icon": "./assets/logo.png",
           "color": "#478d19",
           "defaultChannel": "orders"
+        }
+      ],
+      "expo-web-browser",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Allow THE VEGGIES to detect your delivery address automatically."
         }
       ]
     ],

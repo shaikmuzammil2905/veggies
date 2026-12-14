@@ -12,29 +12,49 @@ import {
 import { useNavigation } from "@react-navigation/native";
 import { apiFetch } from "../api/client";
 import { useApp } from "../context/AppContext";
+import { useGoogleAuth } from "../hooks/useGoogleAuth";
 import { UserSession } from "../types";
 import { COLORS, SHADOW } from "../theme";
 
 export function LoginScreen() {
   const navigation = useNavigation<any>();
   const { completeAuth, showInAppBanner } = useApp();
+  const { request: googleRequest, signInWithGoogle } = useGoogleAuth();
 
-  const [mode, setMode] = useState<"OTP" | "PASSWORD">("OTP");
-  const [mobile, setMobile] = useState("");
+  const [mode, setMode] = useState<"OTP" | "PASSWORD" | "FORGOT">("OTP");
+  const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
-  const [otpToken, setOtpToken] = useState<string | null>(null);
   const [otpSent, setOtpSent] = useState(false);
 
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const handleSendOtp = async () => {
-    const clean = mobile.replace(/\D/g, "").slice(-10);
-    if (!/^[6-9]\d{9}$/.test(clean)) {
+  const handleGoogleLogin = async () => {
+    setLoading(true);
+    try {
+      const data = await signInWithGoogle();
+      if (data?.user) {
+        await completeAuth(data.token || null, data.user);
+        navigation.goBack();
+      }
+    } catch (err) {
       showInAppBanner({
-        title: "Invalid Mobile",
-        message: "Please enter a valid 10-digit Indian mobile number.",
+        title: "Google Sign-In Failed",
+        message: err instanceof Error ? err.message : "Could not sign in with Google",
+        type: "ERROR",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSendOtp = async () => {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      showInAppBanner({
+        title: "Invalid Email",
+        message: "Please enter a valid email address.",
         type: "ERROR",
       });
       return;
@@ -42,27 +62,20 @@ export function LoginScreen() {
 
     setLoading(true);
     try {
-      const res = await apiFetch<{ ok: boolean; otpToken?: string; devOtp?: string }>(
-        "/api/auth/otp/send",
-        {
-          method: "POST",
-          body: JSON.stringify({ mobile: clean }),
-        }
-      );
-      setOtpToken(res.otpToken || null);
+      await apiFetch("/api/auth/send-otp", {
+        method: "POST",
+        body: JSON.stringify({ email: cleanEmail }),
+      });
       setOtpSent(true);
-      if (res.devOtp) setOtp(res.devOtp);
       showInAppBanner({
         title: "OTP Sent",
-        message: res.devOtp
-          ? `Verification OTP: ${res.devOtp}`
-          : `6-digit OTP sent to +91 ${clean}`,
+        message: `6-digit OTP sent to ${cleanEmail}`,
         type: "INFO",
       });
     } catch (err) {
       showInAppBanner({
         title: "OTP Error",
-        message: err instanceof Error ? err.message : "Could not send OTP",
+        message: err instanceof Error ? err.message : "Could not send OTP email",
         type: "ERROR",
       });
     } finally {
@@ -71,11 +84,11 @@ export function LoginScreen() {
   };
 
   const handleVerifyOtp = async () => {
-    const clean = mobile.replace(/\D/g, "").slice(-10);
+    const cleanEmail = email.trim().toLowerCase();
     if (!/^\d{6}$/.test(otp.trim())) {
       showInAppBanner({
         title: "Invalid OTP",
-        message: "Enter the 6-digit OTP.",
+        message: "Enter the 6-digit OTP from your email inbox.",
         type: "ERROR",
       });
       return;
@@ -83,20 +96,13 @@ export function LoginScreen() {
 
     setLoading(true);
     try {
-      const res = await apiFetch<{
-        ok: boolean;
-        token?: string;
-        needsRegistration?: boolean;
-        user?: UserSession;
-      }>("/api/auth/otp/verify", {
-        method: "POST",
-        body: JSON.stringify({ mobile: clean, otp: otp.trim(), otpToken }),
-      });
-
-      if (res.needsRegistration) {
-        navigation.replace("Register", { initialType: "B2C", mobile: clean });
-        return;
-      }
+      const res = await apiFetch<{ ok: boolean; token?: string; user?: UserSession }>(
+        "/api/auth/verify-otp",
+        {
+          method: "POST",
+          body: JSON.stringify({ email: cleanEmail, otp: otp.trim() }),
+        }
+      );
 
       if (res.user) {
         await completeAuth(res.token || null, res.user);
@@ -117,7 +123,7 @@ export function LoginScreen() {
     if (!identifier.trim() || !password) {
       showInAppBanner({
         title: "Missing Credentials",
-        message: "Enter mobile/email and password.",
+        message: "Enter email/mobile and password.",
         type: "ERROR",
       });
       return;
@@ -138,6 +144,40 @@ export function LoginScreen() {
       showInAppBanner({
         title: "Sign In Failed",
         message: err instanceof Error ? err.message : "Invalid credentials",
+        type: "ERROR",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      showInAppBanner({
+        title: "Invalid Email",
+        message: "Enter your registered email address.",
+        type: "ERROR",
+      });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await apiFetch("/api/auth/forgot-password", {
+        method: "POST",
+        body: JSON.stringify({ email: cleanEmail }),
+      });
+      showInAppBanner({
+        title: "Reset Link Sent",
+        message: `Password reset link sent to ${cleanEmail}. Check your inbox.`,
+        type: "INFO",
+      });
+      setMode("PASSWORD");
+    } catch (err) {
+      showInAppBanner({
+        title: "Reset Failed",
+        message: err instanceof Error ? err.message : "Could not send reset email",
         type: "ERROR",
       });
     } finally {
@@ -166,13 +206,21 @@ export function LoginScreen() {
       <View style={[styles.card, SHADOW]}>
         <Text style={styles.title}>Login to Your Account</Text>
 
+        <TouchableOpacity
+          disabled={!googleRequest || loading}
+          onPress={handleGoogleLogin}
+          style={styles.googleBtn}
+        >
+          <Text style={styles.googleBtnText}>Continue with Google</Text>
+        </TouchableOpacity>
+
         <View style={styles.toggleRow}>
           <TouchableOpacity
             onPress={() => setMode("OTP")}
             style={[styles.toggleBtn, mode === "OTP" && styles.toggleActive]}
           >
             <Text style={[styles.toggleText, mode === "OTP" && styles.toggleTextActive]}>
-              Mobile (OTP)
+              Email OTP
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -180,31 +228,28 @@ export function LoginScreen() {
             style={[styles.toggleBtn, mode === "PASSWORD" && styles.toggleActive]}
           >
             <Text style={[styles.toggleText, mode === "PASSWORD" && styles.toggleTextActive]}>
-              Email / Password
+              Password
             </Text>
           </TouchableOpacity>
         </View>
 
-        {mode === "OTP" ? (
+        {mode === "OTP" && (
           <>
-            <View style={styles.phoneWrap}>
-              <Text style={styles.prefix}>+91</Text>
-              <TextInput
-                value={mobile}
-                onChangeText={setMobile}
-                placeholder="Enter mobile number"
-                placeholderTextColor={COLORS.muted}
-                keyboardType="phone-pad"
-                maxLength={10}
-                style={styles.phoneInput}
-              />
-            </View>
+            <TextInput
+              value={email}
+              onChangeText={setEmail}
+              placeholder="Enter your email address"
+              placeholderTextColor={COLORS.muted}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              style={styles.input}
+            />
 
             {otpSent && (
               <TextInput
                 value={otp}
                 onChangeText={setOtp}
-                placeholder="Enter 6-digit OTP"
+                placeholder="Enter 6-digit OTP from inbox"
                 placeholderTextColor={COLORS.muted}
                 keyboardType="number-pad"
                 maxLength={6}
@@ -221,17 +266,19 @@ export function LoginScreen() {
                 <ActivityIndicator color={COLORS.white} />
               ) : (
                 <Text style={styles.submitText}>
-                  {otpSent ? "Verify & Sign In" : "Send OTP"}
+                  {otpSent ? "Verify & Sign In" : "Send OTP to Email"}
                 </Text>
               )}
             </TouchableOpacity>
           </>
-        ) : (
+        )}
+
+        {mode === "PASSWORD" && (
           <>
             <TextInput
               value={identifier}
               onChangeText={setIdentifier}
-              placeholder="Mobile number or Email"
+              placeholder="Email or Mobile number"
               placeholderTextColor={COLORS.muted}
               autoCapitalize="none"
               style={styles.input}
@@ -245,6 +292,16 @@ export function LoginScreen() {
               style={styles.input}
             />
             <TouchableOpacity
+              onPress={() => {
+                setEmail(identifier.includes("@") ? identifier : "");
+                setMode("FORGOT");
+              }}
+              style={{ alignSelf: "flex-end" }}
+            >
+              <Text style={styles.forgotLink}>Forgot Password?</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
               disabled={loading}
               onPress={handlePasswordLogin}
               style={styles.submitBtn}
@@ -255,32 +312,34 @@ export function LoginScreen() {
                 <Text style={styles.submitText}>Sign In</Text>
               )}
             </TouchableOpacity>
+          </>
+        )}
 
-            <View style={styles.demoBox}>
-              <Text style={styles.demoTitle}>Quick Demo Accounts:</Text>
-              <View style={styles.demoRow}>
-                <TouchableOpacity
-                  onPress={() => {
-                    setIdentifier("9876543210");
-                    setPassword("Veggies@123");
-                  }}
-                  style={styles.demoChip}
-                >
-                  <Text style={styles.demoText}>B2C (Ravi)</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => {
-                    setIdentifier("9876500001");
-                    setPassword("Veggies@123");
-                  }}
-                  style={[styles.demoChip, { borderColor: COLORS.brandPurple }]}
-                >
-                  <Text style={[styles.demoText, { color: COLORS.brandPurple }]}>
-                    B2B (Spice Garden)
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
+        {mode === "FORGOT" && (
+          <>
+            <TextInput
+              value={email}
+              onChangeText={setEmail}
+              placeholder="Enter registered email"
+              placeholderTextColor={COLORS.muted}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              style={styles.input}
+            />
+            <TouchableOpacity
+              disabled={loading}
+              onPress={handleForgotPassword}
+              style={styles.submitBtn}
+            >
+              {loading ? (
+                <ActivityIndicator color={COLORS.white} />
+              ) : (
+                <Text style={styles.submitText}>Send Reset Link to Inbox</Text>
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setMode("PASSWORD")} style={styles.switchBtn}>
+              <Text style={styles.switchText}>Back to Password Login</Text>
+            </TouchableOpacity>
           </>
         )}
 
@@ -322,6 +381,16 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   title: { fontSize: 19, fontWeight: "900", color: COLORS.foreground, textAlign: "center" },
+  googleBtn: {
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.white,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  googleBtnText: { fontSize: 14, fontWeight: "800", color: COLORS.foreground },
   toggleRow: {
     flexDirection: "row",
     backgroundColor: COLORS.background,
@@ -339,19 +408,6 @@ const styles = StyleSheet.create({
   toggleActive: { backgroundColor: COLORS.primaryGreen },
   toggleText: { fontSize: 13, fontWeight: "700", color: COLORS.muted },
   toggleTextActive: { color: COLORS.white },
-  phoneWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: COLORS.background,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingHorizontal: 14,
-    height: 46,
-    gap: 10,
-  },
-  prefix: { fontSize: 14, fontWeight: "800", color: COLORS.darkGreen },
-  phoneInput: { flex: 1, fontSize: 14, color: COLORS.foreground },
   input: {
     backgroundColor: COLORS.background,
     borderRadius: 12,
@@ -362,6 +418,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: COLORS.foreground,
   },
+  forgotLink: { fontSize: 12, fontWeight: "700", color: COLORS.primaryGreen },
   submitBtn: {
     height: 46,
     borderRadius: 12,
@@ -371,24 +428,6 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   submitText: { color: COLORS.white, fontSize: 15, fontWeight: "800" },
-  demoBox: {
-    backgroundColor: COLORS.lightGreen,
-    borderRadius: 12,
-    padding: 12,
-    marginTop: 4,
-  },
-  demoTitle: { fontSize: 12, fontWeight: "700", color: COLORS.darkGreen, marginBottom: 8 },
-  demoRow: { flexDirection: "row", gap: 8 },
-  demoChip: {
-    flex: 1,
-    backgroundColor: COLORS.white,
-    borderWidth: 1,
-    borderColor: COLORS.primaryGreen,
-    borderRadius: 10,
-    paddingVertical: 8,
-    alignItems: "center",
-  },
-  demoText: { fontSize: 12, fontWeight: "700", color: COLORS.primaryGreen },
   switchBtn: { alignItems: "center", marginTop: 6 },
   switchMuted: { fontSize: 13, color: COLORS.muted },
   switchText: { fontSize: 13, fontWeight: "800", color: COLORS.primaryGreen },
