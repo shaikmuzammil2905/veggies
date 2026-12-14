@@ -28,10 +28,17 @@ export default function MyOrdersPage() {
   const [orders, setOrders] = useState<OrderListItem[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const isAdmin = user?.role === "ADMIN";
+  const effectiveTab = isAdmin
+    ? tab
+    : user?.accountType === "B2B"
+    ? "B2B"
+    : "B2C";
+
   useEffect(() => {
     if (!user) return;
     let active = true;
-    fetch(`/api/orders?type=${tab}`)
+    fetch(`/api/orders?type=${effectiveTab}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
         if (active) setOrders(d.orders || []);
@@ -42,7 +49,7 @@ export default function MyOrdersPage() {
     return () => {
       active = false;
     };
-  }, [user, tab]);
+  }, [user, effectiveTab]);
 
   const handleReorder = async (orderId: string) => {
     const res = await fetch(`/api/orders/${orderId}/reorder`, { method: "POST" });
@@ -70,21 +77,29 @@ export default function MyOrdersPage() {
           <div className="w-9" />
         </div>
 
-        {/* Segmented Tabs matching image copy 14.png */}
-        <div className="grid grid-cols-3 bg-[#F2F4F0] p-1 rounded-2xl mb-5 max-w-md mx-auto">
-          {(["ALL", "B2C", "B2B"] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setTab(t)}
-              className={`py-2 rounded-xl text-xs md:text-sm font-bold transition cursor-pointer ${
-                tab === t ? "bg-[#3D8B16] text-white shadow-xs" : "text-[#1B2418]"
-              }`}
-            >
-              {t === "ALL" ? "All Orders" : `${t} Orders`}
-            </button>
-          ))}
-        </div>
+        {/* Show All/B2C/B2B tabs only for Admin; customers see strictly their own B2C or B2B orders */}
+        {isAdmin ? (
+          <div className="grid grid-cols-3 bg-[#F2F4F0] p-1 rounded-2xl mb-5 max-w-md mx-auto">
+            {(["ALL", "B2C", "B2B"] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setTab(t)}
+                className={`py-2 rounded-xl text-xs md:text-sm font-bold transition cursor-pointer ${
+                  tab === t ? "bg-[#3D8B16] text-white shadow-xs" : "text-[#1B2418]"
+                }`}
+              >
+                {t === "ALL" ? "All Orders" : `${t} Orders`}
+              </button>
+            ))}
+          </div>
+        ) : user ? (
+          <div className="mb-5 flex justify-center">
+            <span className="px-4 py-1.5 rounded-full bg-[#EFF8E5] border border-[#DCE8CF] text-xs font-bold text-[#28630E]">
+              {user.accountType === "B2B" ? "B2B Business Orders" : "B2C Personal Orders"}
+            </span>
+          </div>
+        ) : null}
 
         {!user ? (
           <div className="bg-white rounded-3xl border border-[#E5EEDB] p-8 text-center">

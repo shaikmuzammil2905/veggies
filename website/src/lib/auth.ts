@@ -14,6 +14,8 @@ export interface SessionPayload {
   userId: string;
   role: string;
   accountType: string;
+  email?: string | null;
+  name?: string | null;
 }
 
 export const DEMO_USERS = [
@@ -151,6 +153,8 @@ export async function verifySessionToken(token: string): Promise<SessionPayload 
       userId: payload.userId,
       role: String(payload.role || "CUSTOMER"),
       accountType: String(payload.accountType || "B2C"),
+      email: typeof payload.email === "string" ? payload.email : null,
+      name: typeof payload.name === "string" ? payload.name : null,
     };
   } catch {
     return null;
@@ -233,6 +237,25 @@ export async function getCurrentUser() {
     }
   }
   if (demo) return demo;
+
+  // Stateless Email OTP / Google OAuth session fallback when DB is read-only (e.g. Vercel serverless)
+  if (session.userId.startsWith("email-") || session.userId.startsWith("google-") || session.email) {
+    const fallbackEmail = session.email || session.userId.replace(/^(email-|google-)/, "");
+    return {
+      id: session.userId,
+      name: session.name || (fallbackEmail ? fallbackEmail.split("@")[0] : "Customer"),
+      email: fallbackEmail || null,
+      mobile: null,
+      accountType: session.accountType === "B2B" ? ("B2B" as const) : ("B2C" as const),
+      role: (session.role as "CUSTOMER" | "ADMIN" | "RIDER") || ("CUSTOMER" as const),
+      businessStatus: session.accountType === "B2B" ? ("APPROVED" as const) : ("NONE" as const),
+      isBlocked: false,
+      createdAt: new Date(),
+      businessProfile: null,
+      riderProfile: null,
+      addresses: [],
+    };
+  }
 
   const fallbackPartner = getFallbackStore().riders.find((r) => r.userId === session.userId);
   if (fallbackPartner) {

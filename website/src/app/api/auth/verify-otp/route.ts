@@ -99,6 +99,8 @@ export async function POST(req: NextRequest) {
       userId: finalUser.id,
       role: finalUser.role,
       accountType: finalUser.accountType,
+      email: finalUser.email,
+      name: finalUser.name,
     });
 
     return NextResponse.json({
