@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import {
   ActivityIndicator,
   Image,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,6 +15,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { apiFetch } from "../api/client";
 import { useApp } from "../context/AppContext";
+import { ScreenBackground } from "../components/ScreenBackground";
 import { UserSession } from "../types";
 import { COLORS, SHADOW } from "../theme";
 
@@ -75,7 +78,17 @@ export function RegisterScreen() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.scroll}>
+    <ScreenBackground>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 80 : 60}
+      >
+        <ScrollView
+          style={styles.container}
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+        >
       <View style={styles.brandBlock}>
         <View style={styles.logoRing}>
           <Image
@@ -207,13 +220,15 @@ export function RegisterScreen() {
           )}
         </TouchableOpacity>
       </View>
-    </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
-  scroll: { padding: 20 },
+  container: { flex: 1, backgroundColor: "transparent" },
+  scroll: { padding: 20, paddingBottom: 60 },
   brandBlock: { alignItems: "center", marginBottom: 14 },
   logoRing: {
     width: 88,

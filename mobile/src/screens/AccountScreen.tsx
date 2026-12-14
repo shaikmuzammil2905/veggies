@@ -208,7 +208,7 @@ export function AccountScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1, backgroundColor: "transparent" },
   scroll: { padding: 16, gap: 14 },
   profileCard: {
     flexDirection: "row",

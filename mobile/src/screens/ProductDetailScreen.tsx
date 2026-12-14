@@ -191,7 +191,7 @@ export function ProductDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1, backgroundColor: "transparent" },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   notFound: { fontSize: 15, color: COLORS.muted },
   imgBox: { height: 270, backgroundColor: COLORS.lightGreen, position: "relative" },

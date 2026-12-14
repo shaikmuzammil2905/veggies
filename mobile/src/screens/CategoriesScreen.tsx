@@ -113,14 +113,14 @@ export function CategoriesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
+    backgroundColor: "transparent",
   },
   center: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
     padding: 32,
-    backgroundColor: COLORS.background,
+    backgroundColor: "transparent",
   },
   list: {
     padding: 16,

@@ -153,13 +153,13 @@ export function OrdersScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1, backgroundColor: "transparent" },
   center: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
     padding: 32,
-    backgroundColor: COLORS.background,
+    backgroundColor: "transparent",
   },
   list: { padding: 16, gap: 12 },
   emptyTitle: { fontSize: 16, fontWeight: "800", color: COLORS.foreground, marginTop: 12 },

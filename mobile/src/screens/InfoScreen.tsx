@@ -34,7 +34,7 @@ export function InfoScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1, backgroundColor: "transparent" },
   scroll: { padding: 16 },
   card: {
     backgroundColor: COLORS.white,

@@ -124,7 +124,7 @@ export function SearchScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
+    backgroundColor: "transparent",
   },
   searchWrap: {
     backgroundColor: COLORS.white,

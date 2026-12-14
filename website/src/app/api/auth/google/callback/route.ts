@@ -17,6 +17,18 @@ export async function GET() {
       var hash = window.location.hash ? window.location.hash.substring(1) : "";
       var params = new URLSearchParams(hash);
       var accessToken = params.get("access_token");
+      var state = params.get("state") || "";
+      var err = new URLSearchParams(window.location.search).get("error") || params.get("error");
+
+      if (state === "mobile") {
+        if (accessToken) {
+          window.location.replace("theveggies://auth/google?access_token=" + encodeURIComponent(accessToken));
+          return;
+        }
+        window.location.replace("theveggies://auth/google" + (err ? "?error=" + encodeURIComponent(err) : ""));
+        return;
+      }
+
       if (accessToken) {
         if (window.opener && !window.opener.closed) {
           window.opener.postMessage(
@@ -29,7 +41,6 @@ export async function GET() {
         window.location.replace("/login?google_access_token=" + encodeURIComponent(accessToken));
         return;
       }
-      var err = new URLSearchParams(window.location.search).get("error");
       window.location.replace("/login" + (err ? "?google_error=" + encodeURIComponent(err) : ""));
     })();
   </script>

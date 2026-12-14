@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import {
   ActivityIndicator,
   Image,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,13 +15,14 @@ import { useNavigation } from "@react-navigation/native";
 import { apiFetch } from "../api/client";
 import { useApp } from "../context/AppContext";
 import { useGoogleAuth } from "../hooks/useGoogleAuth";
+import { ScreenBackground } from "../components/ScreenBackground";
 import { UserSession } from "../types";
 import { COLORS, SHADOW } from "../theme";
 
 export function LoginScreen() {
   const navigation = useNavigation<any>();
   const { completeAuth, showInAppBanner } = useApp();
-  const { request: googleRequest, signInWithGoogle } = useGoogleAuth();
+  const { googleRequest, signInWithGoogle } = useGoogleAuth();
 
   const [mode, setMode] = useState<"OTP" | "PASSWORD" | "FORGOT">("OTP");
   const [email, setEmail] = useState("");
@@ -188,201 +191,214 @@ export function LoginScreen() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.scroll}>
-      <View style={styles.brandBlock}>
-        <View style={styles.logoRing}>
-          <Image
-            source={require("../../assets/logo.png")}
-            style={styles.logo}
-            resizeMode="contain"
-          />
-        </View>
-        <View style={styles.wordmarkRow}>
-          <Text style={[styles.wordmark, { color: COLORS.primaryGreen }]}>THE </Text>
-          <Text style={[styles.wordmark, { color: COLORS.brandOrange }]}>VEG</Text>
-          <Text style={[styles.wordmark, { color: COLORS.brandPurple }]}>GI</Text>
-          <Text style={[styles.wordmark, { color: COLORS.brandOrange }]}>ES</Text>
-        </View>
-      </View>
-
-      <View style={[styles.card, SHADOW]}>
-        <Text style={styles.title}>Login to Your Account</Text>
-
-        <TouchableOpacity
-          disabled={!googleRequest || loading}
-          onPress={handleGoogleLogin}
-          style={styles.googleBtn}
+    <ScreenBackground>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 80 : 60}
+      >
+        <ScrollView
+          style={styles.container}
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
-          <Text style={styles.googleBtnText}>Continue with Google</Text>
-        </TouchableOpacity>
-
-        <View style={styles.toggleRow}>
-          <TouchableOpacity
-            onPress={() => setMode("OTP")}
-            style={[styles.toggleBtn, mode === "OTP" && styles.toggleActive]}
-          >
-            <Text style={[styles.toggleText, mode === "OTP" && styles.toggleTextActive]}>
-              Email OTP
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => setMode("PASSWORD")}
-            style={[styles.toggleBtn, mode === "PASSWORD" && styles.toggleActive]}
-          >
-            <Text style={[styles.toggleText, mode === "PASSWORD" && styles.toggleTextActive]}>
-              Password
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {mode === "OTP" && (
-          <>
-            <TextInput
-              value={email}
-              onChangeText={setEmail}
-              placeholder="Enter your email address"
-              placeholderTextColor={COLORS.muted}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              style={styles.input}
-            />
-
-            {otpSent && (
-              <TextInput
-                value={otp}
-                onChangeText={setOtp}
-                placeholder="Enter 6-digit OTP from inbox"
-                placeholderTextColor={COLORS.muted}
-                keyboardType="number-pad"
-                maxLength={6}
-                style={styles.input}
+          <View style={styles.brandBlock}>
+            <View style={styles.logoRing}>
+              <Image
+                source={require("../../assets/logo.png")}
+                style={styles.logo}
+                resizeMode="contain"
               />
+            </View>
+            <View style={styles.wordmarkRow}>
+              <Text style={[styles.wordmark, { color: COLORS.primaryGreen }]}>THE </Text>
+              <Text style={[styles.wordmark, { color: COLORS.brandOrange }]}>VEG</Text>
+              <Text style={[styles.wordmark, { color: COLORS.brandPurple }]}>GI</Text>
+              <Text style={[styles.wordmark, { color: COLORS.brandOrange }]}>ES</Text>
+            </View>
+          </View>
+
+          <View style={[styles.card, SHADOW]}>
+            <Text style={styles.title}>Login to Your Account</Text>
+
+            <TouchableOpacity
+              disabled={!googleRequest || loading}
+              onPress={handleGoogleLogin}
+              style={styles.googleBtn}
+            >
+              <Text style={styles.googleBtnText}>Continue with Google</Text>
+            </TouchableOpacity>
+
+            <View style={styles.toggleRow}>
+              <TouchableOpacity
+                onPress={() => setMode("OTP")}
+                style={[styles.toggleBtn, mode === "OTP" && styles.toggleActive]}
+              >
+                <Text style={[styles.toggleText, mode === "OTP" && styles.toggleTextActive]}>
+                  Email OTP
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setMode("PASSWORD")}
+                style={[styles.toggleBtn, mode === "PASSWORD" && styles.toggleActive]}
+              >
+                <Text style={[styles.toggleText, mode === "PASSWORD" && styles.toggleTextActive]}>
+                  Password
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {mode === "OTP" && (
+              <>
+                <TextInput
+                  value={email}
+                  onChangeText={setEmail}
+                  placeholder="Enter your email address"
+                  placeholderTextColor={COLORS.muted}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  style={styles.input}
+                />
+
+                {otpSent && (
+                  <TextInput
+                    value={otp}
+                    onChangeText={setOtp}
+                    placeholder="Enter 6-digit OTP from inbox"
+                    placeholderTextColor={COLORS.muted}
+                    keyboardType="number-pad"
+                    maxLength={6}
+                    style={styles.input}
+                  />
+                )}
+
+                <TouchableOpacity
+                  disabled={loading}
+                  onPress={otpSent ? handleVerifyOtp : handleSendOtp}
+                  style={styles.submitBtn}
+                >
+                  {loading ? (
+                    <ActivityIndicator color={COLORS.white} />
+                  ) : (
+                    <Text style={styles.submitText}>
+                      {otpSent ? "Verify & Sign In" : "Send OTP to Email"}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              </>
+            )}
+
+            {mode === "PASSWORD" && (
+              <>
+                <TextInput
+                  value={identifier}
+                  onChangeText={setIdentifier}
+                  placeholder="Email or Mobile number"
+                  placeholderTextColor={COLORS.muted}
+                  autoCapitalize="none"
+                  style={styles.input}
+                />
+                <TextInput
+                  value={password}
+                  onChangeText={setPassword}
+                  placeholder="Password"
+                  placeholderTextColor={COLORS.muted}
+                  secureTextEntry
+                  style={styles.input}
+                />
+                <TouchableOpacity
+                  onPress={() => {
+                    setEmail(identifier.includes("@") ? identifier : "");
+                    setMode("FORGOT");
+                  }}
+                  style={{ alignSelf: "flex-end" }}
+                >
+                  <Text style={styles.forgotLink}>Forgot Password?</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  disabled={loading}
+                  onPress={handlePasswordLogin}
+                  style={styles.submitBtn}
+                >
+                  {loading ? (
+                    <ActivityIndicator color={COLORS.white} />
+                  ) : (
+                    <Text style={styles.submitText}>Sign In</Text>
+                  )}
+                </TouchableOpacity>
+              </>
+            )}
+
+            {mode === "FORGOT" && (
+              <>
+                <TextInput
+                  value={email}
+                  onChangeText={setEmail}
+                  placeholder="Enter registered email"
+                  placeholderTextColor={COLORS.muted}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  style={styles.input}
+                />
+                <TouchableOpacity
+                  disabled={loading}
+                  onPress={handleForgotPassword}
+                  style={styles.submitBtn}
+                >
+                  {loading ? (
+                    <ActivityIndicator color={COLORS.white} />
+                  ) : (
+                    <Text style={styles.submitText}>Send Reset Link to Inbox</Text>
+                  )}
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => setMode("PASSWORD")} style={styles.switchBtn}>
+                  <Text style={styles.switchText}>Back to Password Login</Text>
+                </TouchableOpacity>
+              </>
             )}
 
             <TouchableOpacity
-              disabled={loading}
-              onPress={otpSent ? handleVerifyOtp : handleSendOtp}
-              style={styles.submitBtn}
+              onPress={() => navigation.replace("Register", { initialType: "B2C" })}
+              style={styles.switchBtn}
             >
-              {loading ? (
-                <ActivityIndicator color={COLORS.white} />
-              ) : (
-                <Text style={styles.submitText}>
-                  {otpSent ? "Verify & Sign In" : "Send OTP to Email"}
-                </Text>
-              )}
+              <Text style={styles.switchMuted}>
+                New to THE VEGGIES? <Text style={styles.switchText}>Create Account</Text>
+              </Text>
             </TouchableOpacity>
-          </>
-        )}
-
-        {mode === "PASSWORD" && (
-          <>
-            <TextInput
-              value={identifier}
-              onChangeText={setIdentifier}
-              placeholder="Email or Mobile number"
-              placeholderTextColor={COLORS.muted}
-              autoCapitalize="none"
-              style={styles.input}
-            />
-            <TextInput
-              value={password}
-              onChangeText={setPassword}
-              placeholder="Password"
-              placeholderTextColor={COLORS.muted}
-              secureTextEntry
-              style={styles.input}
-            />
-            <TouchableOpacity
-              onPress={() => {
-                setEmail(identifier.includes("@") ? identifier : "");
-                setMode("FORGOT");
-              }}
-              style={{ alignSelf: "flex-end" }}
-            >
-              <Text style={styles.forgotLink}>Forgot Password?</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              disabled={loading}
-              onPress={handlePasswordLogin}
-              style={styles.submitBtn}
-            >
-              {loading ? (
-                <ActivityIndicator color={COLORS.white} />
-              ) : (
-                <Text style={styles.submitText}>Sign In</Text>
-              )}
-            </TouchableOpacity>
-          </>
-        )}
-
-        {mode === "FORGOT" && (
-          <>
-            <TextInput
-              value={email}
-              onChangeText={setEmail}
-              placeholder="Enter registered email"
-              placeholderTextColor={COLORS.muted}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              style={styles.input}
-            />
-            <TouchableOpacity
-              disabled={loading}
-              onPress={handleForgotPassword}
-              style={styles.submitBtn}
-            >
-              {loading ? (
-                <ActivityIndicator color={COLORS.white} />
-              ) : (
-                <Text style={styles.submitText}>Send Reset Link to Inbox</Text>
-              )}
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => setMode("PASSWORD")} style={styles.switchBtn}>
-              <Text style={styles.switchText}>Back to Password Login</Text>
-            </TouchableOpacity>
-          </>
-        )}
-
-        <TouchableOpacity
-          onPress={() => navigation.replace("Register", { initialType: "B2C" })}
-          style={styles.switchBtn}
-        >
-          <Text style={styles.switchMuted}>
-            New to THE VEGGIES? <Text style={styles.switchText}>Create Account</Text>
-          </Text>
-        </TouchableOpacity>
-      </View>
-    </ScrollView>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
-  scroll: { padding: 20, justifyContent: "center", flexGrow: 1 },
-  brandBlock: { alignItems: "center", marginBottom: 16 },
+  container: { flex: 1, backgroundColor: "transparent" },
+  scroll: { padding: 20, paddingBottom: 60, justifyContent: "flex-start" },
+  brandBlock: { alignItems: "center", marginBottom: 14, marginTop: 6 },
   logoRing: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
+    width: 84,
+    height: 84,
+    borderRadius: 42,
     backgroundColor: COLORS.white,
     padding: 5,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  logo: { width: "100%", height: "100%", borderRadius: 44 },
-  wordmarkRow: { flexDirection: "row", marginTop: 8 },
-  wordmark: { fontSize: 22, fontWeight: "900", letterSpacing: 0.8 },
+  logo: { width: "100%", height: "100%", borderRadius: 38 },
+  wordmarkRow: { flexDirection: "row", marginTop: 6 },
+  wordmark: { fontSize: 20, fontWeight: "900", letterSpacing: 0.8 },
   card: {
-    backgroundColor: COLORS.white,
+    backgroundColor: "rgba(255,255,255,0.96)",
     borderRadius: 20,
-    padding: 20,
+    padding: 18,
     borderWidth: 1,
     borderColor: COLORS.border,
-    gap: 12,
+    gap: 11,
   },
-  title: { fontSize: 19, fontWeight: "900", color: COLORS.foreground, textAlign: "center" },
+  title: { fontSize: 18, fontWeight: "900", color: COLORS.foreground, textAlign: "center" },
   googleBtn: {
     height: 44,
     borderRadius: 12,
@@ -411,7 +427,7 @@ const styles = StyleSheet.create({
   toggleText: { fontSize: 13, fontWeight: "700", color: COLORS.muted },
   toggleTextActive: { color: COLORS.white },
   input: {
-    backgroundColor: COLORS.background,
+    backgroundColor: COLORS.white,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -427,10 +443,10 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primaryGreen,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 4,
+    marginTop: 2,
   },
   submitText: { color: COLORS.white, fontSize: 15, fontWeight: "800" },
-  switchBtn: { alignItems: "center", marginTop: 6 },
+  switchBtn: { alignItems: "center", marginTop: 4 },
   switchMuted: { fontSize: 13, color: COLORS.muted },
   switchText: { fontSize: 13, fontWeight: "800", color: COLORS.primaryGreen },
 });

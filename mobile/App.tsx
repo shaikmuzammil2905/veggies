@@ -10,6 +10,7 @@ import { Ionicons } from "@expo/vector-icons";
 
 import { AppProvider, useApp } from "./src/context/AppContext";
 import { InAppNotificationBanner, BannerPayload } from "./src/components/InAppNotificationBanner";
+import { ScreenBackground } from "./src/components/ScreenBackground";
 import { SplashScreen } from "./src/screens/SplashScreen";
 import { OnboardingScreen } from "./src/screens/OnboardingScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
@@ -43,6 +44,7 @@ function MainTabs() {
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
+        sceneStyle: { backgroundColor: "transparent" },
         headerStyle: { backgroundColor: COLORS.white },
         headerTitleStyle: { fontWeight: "800", color: COLORS.darkGreen },
         headerShadowVisible: true,
@@ -130,6 +132,7 @@ function RootNavigator({
     <>
       <Stack.Navigator
         screenOptions={{
+          contentStyle: { backgroundColor: "transparent" },
           headerStyle: { backgroundColor: COLORS.white },
           headerTintColor: COLORS.darkGreen,
           headerTitleStyle: { fontWeight: "800" },
@@ -235,17 +238,19 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <AppProvider onNotificationNavigate={handleNotificationNavigate}>
-        <NavigationContainer ref={navRef}>
-          <StatusBar style="dark" />
-          {showOnboarding && !showSplash ? (
-            <OnboardingScreen onDone={() => setShowOnboarding(false)} />
-          ) : (
-            <RootNavigator navRef={navRef} />
-          )}
-          {showSplash && <SplashScreen onFinish={() => setShowSplash(false)} />}
-        </NavigationContainer>
-      </AppProvider>
+      <ScreenBackground>
+        <AppProvider onNotificationNavigate={handleNotificationNavigate}>
+          <NavigationContainer ref={navRef}>
+            <StatusBar style="dark" />
+            {showOnboarding && !showSplash ? (
+              <OnboardingScreen onDone={() => setShowOnboarding(false)} />
+            ) : (
+              <RootNavigator navRef={navRef} />
+            )}
+            {showSplash && <SplashScreen onFinish={() => setShowSplash(false)} />}
+          </NavigationContainer>
+        </AppProvider>
+      </ScreenBackground>
     </SafeAreaProvider>
   );
 }

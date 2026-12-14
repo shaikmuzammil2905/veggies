@@ -12,6 +12,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { apiFetch } from "../api/client";
 import { useApp } from "../context/AppContext";
+import { ScreenBackground } from "../components/ScreenBackground";
 import { DeliverySlot } from "../types";
 import { COLORS, SHADOW } from "../theme";
 
@@ -93,7 +94,8 @@ export function CheckoutScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <ScreenBackground>
+      <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.scroll}>
         {/* Delivery Address */}
         <View style={[styles.card, SHADOW]}>
@@ -210,12 +212,13 @@ export function CheckoutScreen() {
           )}
         </TouchableOpacity>
       </View>
-    </View>
+      </View>
+    </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1, backgroundColor: "transparent" },
   scroll: { padding: 16, paddingBottom: 110, gap: 14 },
   card: {
     backgroundColor: COLORS.white,

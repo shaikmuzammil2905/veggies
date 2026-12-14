@@ -153,13 +153,13 @@ export function CartScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1, backgroundColor: "transparent" },
   emptyWrap: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
     padding: 32,
-    backgroundColor: COLORS.background,
+    backgroundColor: "transparent",
   },
   emptyIcon: {
     width: 82,

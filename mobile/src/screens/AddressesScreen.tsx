@@ -1,5 +1,7 @@
 import React, { useState } from "react";
 import {
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,6 +13,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { apiFetch } from "../api/client";
 import { useApp } from "../context/AppContext";
 import { useExpoLocation } from "../hooks/useExpoLocation";
+import { ScreenBackground } from "../components/ScreenBackground";
 import { COLORS, SHADOW } from "../theme";
 
 export function AddressesScreen() {
@@ -72,7 +75,17 @@ export function AddressesScreen() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.scroll}>
+    <ScreenBackground>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 80 : 60}
+      >
+        <ScrollView
+          style={styles.container}
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+        >
       {(user?.addresses || []).map((addr) => {
         const active = selectedAddress?.id === addr.id;
         return (
@@ -195,13 +208,15 @@ export function AddressesScreen() {
           </TouchableOpacity>
         </View>
       )}
-    </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
-  scroll: { padding: 16, gap: 12 },
+  container: { flex: 1, backgroundColor: "transparent" },
+  scroll: { padding: 16, paddingBottom: 60, gap: 12 },
   card: {
     backgroundColor: COLORS.white,
     borderRadius: 16,

@@ -94,7 +94,7 @@ export function OrderTrackScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1, backgroundColor: "transparent" },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   empty: { fontSize: 14, color: COLORS.muted },
   scroll: { padding: 16, gap: 14 },
