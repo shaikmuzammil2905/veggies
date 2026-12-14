@@ -15,12 +15,19 @@ import { apiFetch } from "../api/client";
 import { useApp } from "../context/AppContext";
 import { useExpoLocation } from "../hooks/useExpoLocation";
 import { ScreenBackground } from "../components/ScreenBackground";
+import { Address } from "../types";
 import { COLORS, SHADOW } from "../theme";
 
 export function AddressesScreen() {
   const navigation = useNavigation<any>();
-  const { user, selectedAddress, setSelectedAddressId, refreshSession, showInAppBanner } =
-    useApp();
+  const {
+    user,
+    addresses,
+    selectedAddress,
+    setSelectedAddressId,
+    addLocalAddress,
+    showInAppBanner,
+  } = useApp();
   const { detecting, refreshLocation } = useExpoLocation();
 
   const [showForm, setShowForm] = useState(false);
@@ -62,7 +69,7 @@ export function AddressesScreen() {
     }
 
     try {
-      await apiFetch("/api/addresses", {
+      const res = await apiFetch<{ address?: Address }>("/api/addresses", {
         method: "POST",
         body: JSON.stringify({
           label: label.trim() || "Home",
@@ -77,7 +84,9 @@ export function AddressesScreen() {
           isDefault: true,
         }),
       });
-      await refreshSession();
+      if (res.address) {
+        await addLocalAddress(res.address);
+      }
       setShowForm(false);
       showInAppBanner({
         title: "Address Saved",
@@ -105,7 +114,7 @@ export function AddressesScreen() {
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
         >
-          {(user.addresses || []).map((addr) => {
+          {addresses.map((addr) => {
             const active = selectedAddress?.id === addr.id;
             return (
               <TouchableOpacity

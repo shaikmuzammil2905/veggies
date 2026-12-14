@@ -51,8 +51,10 @@ interface AppContextValue {
   cartItems: CartItem[];
   cartSummary: CartSummary;
   wishlistIds: string[];
+  addresses: Address[];
   selectedAddress: Address | null;
   setSelectedAddressId: (id: string) => void;
+  addLocalAddress: (addr: Address) => Promise<void>;
   notifications: NotificationItem[];
   unreadCount: number;
   banner: BannerPayload | null;
@@ -89,6 +91,7 @@ export function AppProvider({
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [cartSummary, setCartSummary] = useState<CartSummary>(EMPTY_SUMMARY);
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
+  const [addresses, setAddresses] = useState<Address[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [banner, setBanner] = useState<BannerPayload | null>(null);
@@ -205,13 +208,48 @@ export function AppProvider({
       });
       const current = data.user || null;
       setUser(current);
-      if (current?.addresses?.length) {
-        const def = current.addresses.find((a) => a.isDefault) || current.addresses[0];
-        setSelectedAddressId(def.id);
-      } else {
-        setSelectedAddressId(null);
-      }
       if (current) {
+        let mergedAddrs: Address[] = current.addresses || [];
+        try {
+          const addrRes = await apiFetch<{ addresses?: Address[]; stateless?: boolean }>(
+            "/api/addresses",
+            { cache: "no-store" }
+          );
+          if (!addrRes.stateless && Array.isArray(addrRes.addresses) && addrRes.addresses.length > 0) {
+            mergedAddrs = addrRes.addresses;
+          }
+        } catch {
+          // ignore
+        }
+
+        const addrKey = `veggies_addresses_${current.id}`;
+        try {
+          const savedRaw = await AsyncStorage.getItem(addrKey);
+          const savedAddrs = savedRaw ? (JSON.parse(savedRaw) as Address[]) : [];
+          if (mergedAddrs.length === 0 && savedAddrs.length > 0) {
+            mergedAddrs = savedAddrs;
+          } else if (savedAddrs.length > 0) {
+            const existingIds = new Set(mergedAddrs.map((a) => a.id));
+            mergedAddrs = [
+              ...mergedAddrs,
+              ...savedAddrs.filter((a) => !existingIds.has(a.id)),
+            ];
+          }
+          await AsyncStorage.setItem(addrKey, JSON.stringify(mergedAddrs));
+        } catch {
+          // ignore
+        }
+
+        setAddresses(mergedAddrs);
+        if (mergedAddrs.length > 0) {
+          const def = mergedAddrs.find((a) => a.isDefault) || mergedAddrs[0];
+          setSelectedAddressId((prev) =>
+            prev && mergedAddrs.some((a) => a.id === prev) ? prev : def.id
+          );
+        } else {
+          setSelectedAddressId(null);
+        }
+
         await Promise.all([
           refreshCart(current.id),
           refreshWishlist(),
@@ -219,6 +257,8 @@ export function AppProvider({
         ]);
         registerAndSyncPush(current);
       } else {
+        setAddresses([]);
+        setSelectedAddressId(null);
         setNotifications([]);
         await refreshCart("guest");
       }
@@ -479,6 +519,21 @@ export function AppProvider({
     }
   }, [refreshNotifications, showInAppBanner, user]);
 
+  const addLocalAddress = useCallback(
+    async (addr: Address) => {
+      const next = [addr, ...addresses.filter((a) => a.id !== addr.id)];
+      setAddresses(next);
+      setSelectedAddressId(addr.id);
+      if (user?.id) {
+        await AsyncStorage.setItem(
+          `veggies_addresses_${user.id}`,
+          JSON.stringify(next)
+        ).catch(() => {});
+      }
+    },
+    [addresses, user?.id]
+  );
+
   const logout = useCallback(async () => {
     try {
       if (expoPushToken) {
@@ -491,6 +546,8 @@ export function AppProvider({
     } finally {
       await setAuthToken(null);
       setUser(null);
+      setAddresses([]);
+      setSelectedAddressId(null);
       setCartItems([]);
       setCartSummary(EMPTY_SUMMARY);
       setWishlistIds([]);
@@ -499,9 +556,7 @@ export function AppProvider({
   }, [expoPushToken]);
 
   const selectedAddress =
-    user?.addresses?.find((a) => a.id === selectedAddressId) ||
-    user?.addresses?.[0] ||
-    null;
+    addresses.find((a) => a.id === selectedAddressId) || addresses[0] || null;
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
@@ -515,8 +570,10 @@ export function AppProvider({
         cartItems,
         cartSummary,
         wishlistIds,
+        addresses,
         selectedAddress,
         setSelectedAddressId,
+        addLocalAddress,
         notifications,
         unreadCount,
         banner,

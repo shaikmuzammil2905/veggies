@@ -1,8 +1,7 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import { StatusBar } from "expo-status-bar";
 import * as ExpoSplashScreen from "expo-splash-screen";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { NavigationContainer, NavigationContainerRef } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
@@ -12,7 +11,6 @@ import { AppProvider, useApp } from "./src/context/AppContext";
 import { InAppNotificationBanner, BannerPayload } from "./src/components/InAppNotificationBanner";
 import { ScreenBackground } from "./src/components/ScreenBackground";
 import { SplashScreen } from "./src/screens/SplashScreen";
-import { OnboardingScreen } from "./src/screens/OnboardingScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
 import { CategoriesScreen } from "./src/screens/CategoriesScreen";
 import { CategoryProductsScreen } from "./src/screens/CategoryProductsScreen";
@@ -217,15 +215,6 @@ function RootNavigator({
 export default function App() {
   const navRef = useRef<NavigationContainerRef<any> | null>(null);
   const [showSplash, setShowSplash] = useState(true);
-  const [showOnboarding, setShowOnboarding] = useState(false);
-
-  useEffect(() => {
-    AsyncStorage.getItem("veggies_onboarded")
-      .then((val) => {
-        if (val !== "1") setShowOnboarding(true);
-      })
-      .catch(() => {});
-  }, []);
 
   const handleNotificationNavigate = (link?: string | null) => {
     if (!navRef.current) return;
@@ -242,11 +231,7 @@ export default function App() {
         <AppProvider onNotificationNavigate={handleNotificationNavigate}>
           <NavigationContainer ref={navRef}>
             <StatusBar style="dark" />
-            {showOnboarding && !showSplash ? (
-              <OnboardingScreen onDone={() => setShowOnboarding(false)} />
-            ) : (
-              <RootNavigator navRef={navRef} />
-            )}
+            <RootNavigator navRef={navRef} />
             {showSplash && <SplashScreen onFinish={() => setShowSplash(false)} />}
           </NavigationContainer>
         </AppProvider>
