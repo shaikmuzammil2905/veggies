@@ -11,15 +11,22 @@ import {
   getNextDayDateString,
 } from "@/lib/pricing";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const typeFilter = req.nextUrl.searchParams.get("type"); // ALL | B2C | B2B
-  const where: Record<string, unknown> = { userId: user.id };
-  if (typeFilter === "B2C" || typeFilter === "B2B") {
-    where.buyerAccountType = typeFilter;
-  }
+  const accountMode = user.accountType === "B2B" ? "B2B" : "B2C";
+  const where: Record<string, unknown> = {
+    userId: user.id,
+    ...(user.role === "ADMIN"
+      ? typeFilter === "B2C" || typeFilter === "B2B"
+        ? { buyerAccountType: typeFilter }
+        : {}
+      : { buyerAccountType: accountMode }),
+  };
 
   const orders = await prisma.order.findMany({
     where,

@@ -30,10 +30,15 @@ export function OrdersScreen() {
       return;
     }
     try {
-      const res = await apiFetch<{ orders?: OrderRecord[] }>("/api/orders", {
-        cache: "no-store",
-      });
-      setOrders(res.orders || []);
+      const accountMode = user.accountType === "B2B" ? "B2B" : "B2C";
+      const res = await apiFetch<{ orders?: OrderRecord[] }>(
+        `/api/orders?type=${accountMode}`,
+        { cache: "no-store" }
+      );
+      const strictOrders = (res.orders || []).filter(
+        (o) => o.buyerAccountType === accountMode
+      );
+      setOrders(strictOrders);
     } catch {
       // ignore
     } finally {
