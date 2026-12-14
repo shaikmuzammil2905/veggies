@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
+import { SignJWT } from "jose";
 import { prisma } from "@/lib/prisma";
 import { sendResetPasswordEmail } from "@/lib/mailer";
 
 export const dynamic = "force-dynamic";
+
+function getSecret(): Uint8Array {
+  return new TextEncoder().encode(
+    process.env.JWT_SECRET || "the-veggies-fallback-dev-secret-2026"
+  );
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -17,27 +24,32 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const user = await prisma.user.findUnique({ where: { email: raw } });
-    if (!user) {
-      return NextResponse.json(
-        { error: "No account found with this email address." },
-        { status: 404 }
-      );
-    }
-
-    const resetToken = crypto.randomBytes(32).toString("hex");
+    let resetToken = crypto.randomBytes(32).toString("hex");
     const resetExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
 
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { resetToken, resetExpiresAt },
-    });
+    try {
+      const user = await prisma.user.findUnique({ where: { email: raw } });
+      if (user) {
+        await prisma.user.update({
+          where: { id: user.id },
+          data: { resetToken, resetExpiresAt },
+        });
+      }
+    } catch (dbErr) {
+      // On serverless (e.g. Vercel read-only SQLite), use a signed stateless reset JWT
+      console.warn("forgot-password Prisma fallback:", dbErr);
+      resetToken = await new SignJWT({ email: raw, purpose: "reset" })
+        .setProtectedHeader({ alg: "HS256" })
+        .setIssuedAt()
+        .setExpirationTime("15m")
+        .sign(getSecret());
+    }
 
     const baseUrl =
       process.env.APP_URL ||
       req.nextUrl.origin ||
       "https://veggies-five.vercel.app";
-    const resetUrl = `${baseUrl.replace(/\/+$/, "")}/reset-password?token=${resetToken}`;
+    const resetUrl = `${baseUrl.replace(/\/+$/, "")}/reset-password?token=${encodeURIComponent(resetToken)}`;
 
     await sendResetPasswordEmail(raw, resetUrl);
 

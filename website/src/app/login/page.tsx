@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, KeyRound, Lock, Mail, X } from "lucide-react";
@@ -14,6 +14,7 @@ export default function LoginPage() {
   const [mode, setMode] = useState<"OTP" | "PASSWORD">("OTP");
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
+  const [otpToken, setOtpToken] = useState("");
   const [otpSent, setOtpSent] = useState(false);
 
   const [identifier, setIdentifier] = useState("");
@@ -29,6 +30,43 @@ export default function LoginPage() {
   const [forgotLoading, setForgotLoading] = useState(false);
   const [forgotError, setForgotError] = useState("");
   const [forgotSent, setForgotSent] = useState(false);
+
+  // Handle full-page Google OAuth redirect fallback (mobile Chrome)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const accessToken = params.get("google_access_token");
+    const googleError = params.get("google_error");
+    if (googleError) {
+      setError(`Google sign-in failed: ${googleError}`);
+      return;
+    }
+    if (!accessToken) return;
+
+    setLoading(true);
+    fetch("/api/auth/google", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accessToken }),
+    })
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Google login failed");
+        await refreshSession();
+        await refreshCart();
+        showToast("Signed in with Google!");
+        router.replace(
+          data.user?.role === "ADMIN"
+            ? "/admin"
+            : data.user?.role === "RIDER"
+            ? "/partner/dashboard"
+            : "/home"
+        );
+      })
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : "Google login failed");
+      })
+      .finally(() => setLoading(false));
+  }, [refreshCart, refreshSession, router, showToast]);
 
   const handleSendEmailOtp = async () => {
     setError("");
@@ -48,6 +86,7 @@ export default function LoginPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to send OTP.");
+      if (data.otpToken) setOtpToken(data.otpToken);
       setOtpSent(true);
       setInfo("6-digit OTP sent to your email inbox.");
     } catch (err) {
@@ -65,7 +104,11 @@ export default function LoginPage() {
       const res = await fetch("/api/auth/verify-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim().toLowerCase(), otp: otp.trim() }),
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          otp: otp.trim(),
+          otpToken,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Invalid OTP.");

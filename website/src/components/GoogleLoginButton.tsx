@@ -23,7 +23,7 @@ export default function GoogleLoginButton({
         process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
         "147530967987-6unspp4td8nd6hadq33p3tshd0ji1l2v.apps.googleusercontent.com";
 
-      const redirectUri = `${window.location.origin}/auth/google/callback`;
+      const redirectUri = `${window.location.origin}/api/auth/google/callback`;
       const scope = encodeURIComponent("openid email profile");
       const authUrl =
         `https://accounts.google.com/o/oauth2/v2/auth` +

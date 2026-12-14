@@ -24,6 +24,7 @@ export function LoginScreen() {
   const [mode, setMode] = useState<"OTP" | "PASSWORD" | "FORGOT">("OTP");
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
+  const [otpToken, setOtpToken] = useState("");
   const [otpSent, setOtpSent] = useState(false);
 
   const [identifier, setIdentifier] = useState("");
@@ -62,10 +63,11 @@ export function LoginScreen() {
 
     setLoading(true);
     try {
-      await apiFetch("/api/auth/send-otp", {
+      const res = await apiFetch<{ otpToken?: string }>("/api/auth/send-otp", {
         method: "POST",
         body: JSON.stringify({ email: cleanEmail }),
       });
+      if (res.otpToken) setOtpToken(res.otpToken);
       setOtpSent(true);
       showInAppBanner({
         title: "OTP Sent",
@@ -100,7 +102,7 @@ export function LoginScreen() {
         "/api/auth/verify-otp",
         {
           method: "POST",
-          body: JSON.stringify({ email: cleanEmail, otp: otp.trim() }),
+          body: JSON.stringify({ email: cleanEmail, otp: otp.trim(), otpToken }),
         }
       );
 
