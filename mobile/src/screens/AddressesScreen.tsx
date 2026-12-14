@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useNavigation } from "@react-navigation/native";
 import { apiFetch } from "../api/client";
 import { useApp } from "../context/AppContext";
 import { useExpoLocation } from "../hooks/useExpoLocation";
@@ -17,6 +18,7 @@ import { ScreenBackground } from "../components/ScreenBackground";
 import { COLORS, SHADOW } from "../theme";
 
 export function AddressesScreen() {
+  const navigation = useNavigation<any>();
   const { user, selectedAddress, setSelectedAddressId, refreshSession, showInAppBanner } =
     useApp();
   const { detecting, refreshLocation } = useExpoLocation();
@@ -30,13 +32,30 @@ export function AddressesScreen() {
   const [area, setArea] = useState("");
   const [city, setCity] = useState("Hyderabad");
   const [state, setState] = useState("Telangana");
-  const [pincode, setPincode] = useState("500049");
+  const [pincode, setPincode] = useState("");
+
+  if (!user) {
+    return (
+      <ScreenBackground>
+        <View style={styles.authGate}>
+          <Ionicons name="location-outline" size={46} color={COLORS.primaryGreen} />
+          <Text style={styles.authTitle}>Sign in to manage delivery addresses</Text>
+          <TouchableOpacity
+            onPress={() => navigation.navigate("Login")}
+            style={styles.loginBtn}
+          >
+            <Text style={styles.loginBtnText}>Sign In</Text>
+          </TouchableOpacity>
+        </View>
+      </ScreenBackground>
+    );
+  }
 
   const saveAddress = async () => {
     if (!houseNo.trim() || !area.trim() || !pincode.trim()) {
       showInAppBanner({
         title: "Missing Details",
-        message: "Please fill House/Plot No, Area, and Pincode.",
+        message: "Please fill Flat / House No, Area, and Pincode.",
         type: "ERROR",
       });
       return;
@@ -46,15 +65,15 @@ export function AddressesScreen() {
       await apiFetch("/api/addresses", {
         method: "POST",
         body: JSON.stringify({
-          label,
-          fullName,
-          mobile,
-          houseNo,
-          street: street || area,
-          area,
-          city,
-          state,
-          pincode,
+          label: label.trim() || "Home",
+          fullName: fullName.trim() || user.name,
+          mobile: mobile.trim() || user.mobile || "9999999999",
+          houseNo: houseNo.trim(),
+          street: street.trim() || area.trim(),
+          area: area.trim(),
+          city: city.trim() || "Hyderabad",
+          state: state.trim() || "Telangana",
+          pincode: pincode.trim(),
           isDefault: true,
         }),
       });
@@ -62,7 +81,7 @@ export function AddressesScreen() {
       setShowForm(false);
       showInAppBanner({
         title: "Address Saved",
-        message: "Your delivery address has been added.",
+        message: "Your delivery address has been saved.",
         type: "INFO",
       });
     } catch (err) {
@@ -86,128 +105,187 @@ export function AddressesScreen() {
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
         >
-      {(user?.addresses || []).map((addr) => {
-        const active = selectedAddress?.id === addr.id;
-        return (
-          <TouchableOpacity
-            key={addr.id}
-            onPress={() => setSelectedAddressId(addr.id)}
-            style={[styles.card, SHADOW, active && styles.activeCard]}
-          >
-            <View style={styles.rowHeader}>
-              <Text style={styles.label}>{addr.label}</Text>
-              {active && (
-                <View style={styles.pill}>
-                  <Text style={styles.pillText}>Selected</Text>
+          {(user.addresses || []).map((addr) => {
+            const active = selectedAddress?.id === addr.id;
+            return (
+              <TouchableOpacity
+                key={addr.id}
+                onPress={() => setSelectedAddressId(addr.id)}
+                style={[styles.card, SHADOW, active && styles.activeCard]}
+              >
+                <View style={styles.rowHeader}>
+                  <Text style={styles.label}>{addr.label}</Text>
+                  {active && (
+                    <View style={styles.pill}>
+                      <Text style={styles.pillText}>Selected</Text>
+                    </View>
+                  )}
                 </View>
-              )}
-            </View>
-            <Text style={styles.name}>{addr.fullName}</Text>
-            <Text style={styles.addr}>
-              {addr.houseNo}, {addr.street}, {addr.area}, {addr.city}, {addr.state} -{" "}
-              {addr.pincode}
-            </Text>
-            <Text style={styles.phone}>Mobile: {addr.mobile}</Text>
-          </TouchableOpacity>
-        );
-      })}
+                <Text style={styles.name}>{addr.fullName}</Text>
+                <Text style={styles.addr}>
+                  {addr.houseNo}, {addr.street}, {addr.area}, {addr.city}, {addr.state} -{" "}
+                  {addr.pincode}
+                </Text>
+                <Text style={styles.phone}>Mobile: {addr.mobile}</Text>
+              </TouchableOpacity>
+            );
+          })}
 
-      <TouchableOpacity
-        onPress={() => setShowForm((s) => !s)}
-        style={styles.addToggleBtn}
-      >
-        <Ionicons name={showForm ? "close" : "add-circle"} size={18} color={COLORS.primaryGreen} />
-        <Text style={styles.addToggleText}>
-          {showForm ? "Cancel" : "Add New Delivery Address"}
-        </Text>
-      </TouchableOpacity>
-
-      {showForm && (
-        <View style={[styles.card, SHADOW, { gap: 10 }]}>
           <TouchableOpacity
-            onPress={async () => {
-              const parts = await refreshLocation();
-              if (parts) {
-                if (parts.street) setStreet(parts.street);
-                if (parts.area) setArea(parts.area);
-                if (parts.city) setCity(parts.city);
-                if (parts.state) setState(parts.state);
-                if (parts.pincode) setPincode(parts.pincode);
-                showInAppBanner({
-                  title: "Location Detected",
-                  message: `${parts.area || parts.city} ${parts.pincode}`.trim(),
-                  type: "INFO",
-                });
-              } else {
-                showInAppBanner({
-                  title: "Location Unavailable",
-                  message: "Please grant location permission or enter address manually.",
-                  type: "ERROR",
-                });
-              }
-            }}
-            style={styles.gpsBtn}
+            onPress={() => setShowForm((s) => !s)}
+            style={styles.addToggleBtn}
           >
-            <Ionicons name="locate" size={17} color={COLORS.primaryGreen} />
-            <Text style={styles.gpsBtnText}>
-              {detecting ? "Detecting GPS..." : "Use Current GPS Location"}
+            <Ionicons
+              name={showForm ? "close" : "add-circle"}
+              size={18}
+              color={COLORS.primaryGreen}
+            />
+            <Text style={styles.addToggleText}>
+              {showForm ? "Cancel" : "Add New Delivery Address"}
             </Text>
           </TouchableOpacity>
-          <TextInput
-            value={label}
-            onChangeText={setLabel}
-            placeholder="Label (Home / Kitchen / Office)"
-            style={styles.input}
-          />
-          <TextInput
-            value={fullName}
-            onChangeText={setFullName}
-            placeholder="Full Name"
-            style={styles.input}
-          />
-          <TextInput
-            value={mobile}
-            onChangeText={setMobile}
-            placeholder="10-digit Mobile"
-            keyboardType="phone-pad"
-            style={styles.input}
-          />
-          <TextInput
-            value={houseNo}
-            onChangeText={setHouseNo}
-            placeholder="Flat / House / Plot No *"
-            style={styles.input}
-          />
-          <TextInput
-            value={street}
-            onChangeText={setStreet}
-            placeholder="Street / Landmark"
-            style={styles.input}
-          />
-          <TextInput
-            value={area}
-            onChangeText={setArea}
-            placeholder="Area / Locality *"
-            style={styles.input}
-          />
-          <TextInput
-            value={city}
-            onChangeText={setCity}
-            placeholder="City"
-            style={styles.input}
-          />
-          <TextInput
-            value={pincode}
-            onChangeText={setPincode}
-            placeholder="Pincode *"
-            keyboardType="number-pad"
-            style={styles.input}
-          />
-          <TouchableOpacity onPress={saveAddress} style={styles.saveBtn}>
-            <Text style={styles.saveText}>Save Address</Text>
-          </TouchableOpacity>
-        </View>
-      )}
+
+          {showForm && (
+            <View style={[styles.card, SHADOW, { gap: 10 }]}>
+              <TouchableOpacity
+                onPress={async () => {
+                  const parts = await refreshLocation();
+                  if (parts) {
+                    if (parts.street) setStreet(parts.street);
+                    if (parts.area) setArea(parts.area);
+                    if (parts.city) setCity(parts.city);
+                    if (parts.state) setState(parts.state);
+                    if (parts.pincode) setPincode(parts.pincode);
+                    showInAppBanner({
+                      title: "Location Detected",
+                      message: `${parts.area || parts.city} ${parts.pincode}`.trim(),
+                      type: "INFO",
+                    });
+                  } else {
+                    showInAppBanner({
+                      title: "Location Unavailable",
+                      message: "Please grant location permission or enter address manually.",
+                      type: "ERROR",
+                    });
+                  }
+                }}
+                style={styles.gpsBtn}
+              >
+                <Ionicons name="locate" size={17} color={COLORS.primaryGreen} />
+                <Text style={styles.gpsBtnText}>
+                  {detecting ? "Detecting GPS..." : "Use Current GPS Location"}
+                </Text>
+              </TouchableOpacity>
+
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>Address Label (Home / Kitchen / Office) *</Text>
+                <TextInput
+                  value={label}
+                  onChangeText={setLabel}
+                  placeholder="e.g. Home, Restaurant Kitchen"
+                  placeholderTextColor={COLORS.muted}
+                  style={styles.input}
+                />
+              </View>
+
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>Recipient Full Name *</Text>
+                <TextInput
+                  value={fullName}
+                  onChangeText={setFullName}
+                  placeholder="Enter full name"
+                  placeholderTextColor={COLORS.muted}
+                  style={styles.input}
+                />
+              </View>
+
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>Contact Mobile Number *</Text>
+                <TextInput
+                  value={mobile}
+                  onChangeText={setMobile}
+                  placeholder="10-digit mobile number"
+                  placeholderTextColor={COLORS.muted}
+                  keyboardType="phone-pad"
+                  maxLength={10}
+                  style={styles.input}
+                />
+              </View>
+
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>Flat / House / Plot No *</Text>
+                <TextInput
+                  value={houseNo}
+                  onChangeText={setHouseNo}
+                  placeholder="e.g. Flat 302, Sai Residency"
+                  placeholderTextColor={COLORS.muted}
+                  style={styles.input}
+                />
+              </View>
+
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>Street / Road / Landmark</Text>
+                <TextInput
+                  value={street}
+                  onChangeText={setStreet}
+                  placeholder="e.g. Near Metro Pillar 12"
+                  placeholderTextColor={COLORS.muted}
+                  style={styles.input}
+                />
+              </View>
+
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>Area / Locality *</Text>
+                <TextInput
+                  value={area}
+                  onChangeText={setArea}
+                  placeholder="e.g. Miyapur, Madhapur"
+                  placeholderTextColor={COLORS.muted}
+                  style={styles.input}
+                />
+              </View>
+
+              <View style={styles.rowTwo}>
+                <View style={[styles.fieldGroup, { flex: 1 }]}>
+                  <Text style={styles.fieldLabel}>City *</Text>
+                  <TextInput
+                    value={city}
+                    onChangeText={setCity}
+                    placeholder="Hyderabad"
+                    placeholderTextColor={COLORS.muted}
+                    style={styles.input}
+                  />
+                </View>
+                <View style={[styles.fieldGroup, { flex: 1 }]}>
+                  <Text style={styles.fieldLabel}>Pincode *</Text>
+                  <TextInput
+                    value={pincode}
+                    onChangeText={setPincode}
+                    placeholder="500049"
+                    placeholderTextColor={COLORS.muted}
+                    keyboardType="number-pad"
+                    maxLength={6}
+                    style={styles.input}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>State</Text>
+                <TextInput
+                  value={state}
+                  onChangeText={setState}
+                  placeholder="Telangana"
+                  placeholderTextColor={COLORS.muted}
+                  style={styles.input}
+                />
+              </View>
+
+              <TouchableOpacity onPress={saveAddress} style={styles.saveBtn}>
+                <Text style={styles.saveText}>Save Delivery Address</Text>
+              </TouchableOpacity>
+            </View>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </ScreenBackground>
@@ -217,6 +295,16 @@ export function AddressesScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "transparent" },
   scroll: { padding: 16, paddingBottom: 60, gap: 12 },
+  authGate: { flex: 1, alignItems: "center", justifyContent: "center", padding: 32 },
+  authTitle: { fontSize: 16, fontWeight: "800", color: COLORS.foreground, marginTop: 12 },
+  loginBtn: {
+    marginTop: 14,
+    backgroundColor: COLORS.primaryGreen,
+    paddingHorizontal: 22,
+    paddingVertical: 11,
+    borderRadius: 12,
+  },
+  loginBtnText: { color: COLORS.white, fontSize: 14, fontWeight: "800" },
   card: {
     backgroundColor: COLORS.white,
     borderRadius: 16,
@@ -249,6 +337,9 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.white,
   },
   addToggleText: { fontSize: 14, fontWeight: "800", color: COLORS.primaryGreen },
+  fieldGroup: { gap: 4 },
+  fieldLabel: { fontSize: 12, fontWeight: "700", color: COLORS.darkGreen, marginLeft: 2 },
+  rowTwo: { flexDirection: "row", gap: 10 },
   input: {
     backgroundColor: COLORS.background,
     borderRadius: 10,
@@ -265,7 +356,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 4,
+    marginTop: 6,
   },
   saveText: { color: COLORS.white, fontSize: 14, fontWeight: "800" },
   gpsBtn: {

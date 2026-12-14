@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(
   _req: NextRequest,
   context: { params: Promise<{ id: string }> }
@@ -10,12 +12,16 @@ export async function GET(
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await context.params;
+  const accountMode = user.accountType === "B2B" ? "B2B" : "B2C";
 
-  const order = await prisma.order.findFirst({
-    where: {
-      OR: [{ id }, { orderNumber: id }],
-      ...(user.role === "ADMIN" ? {} : { userId: user.id }),
-    },
+  try {
+    const order = await prisma.order.findFirst({
+      where: {
+        OR: [{ id }, { orderNumber: id }],
+        ...(user.role === "ADMIN"
+          ? {}
+          : { userId: user.id, buyerAccountType: accountMode }),
+      },
     include: {
       items: true,
       statusHistory: { orderBy: { createdAt: "asc" } },
@@ -39,4 +45,7 @@ export async function GET(
   }
 
   return NextResponse.json({ order });
+  } catch {
+    return NextResponse.json({ error: "Order not found." }, { status: 404 });
+  }
 }

@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import * as Notifications from "expo-notifications";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   apiFetch,
   getApiBaseUrl,
@@ -106,34 +107,64 @@ export function AppProvider({
     }, 4500);
   }, []);
 
-  const recomputeLocalCart = useCallback((items: CartItem[]) => {
-    const itemTotal = items.reduce((s, i) => s + i.lineTotal, 0);
-    const totalUnits = items.reduce((s, i) => s + i.quantity, 0);
-    const deliveryCharge = itemTotal > 0 && itemTotal < 500 ? 20 : 0;
-    setCartItems(items);
-    setCartSummary({
-      itemCount: items.length,
-      totalUnits,
-      itemTotal,
-      discount: 0,
-      deliveryCharge,
-      freeDeliveryAbove: 500,
-      taxAmount: 0,
-      totalPayable: itemTotal + deliveryCharge,
-    });
-  }, []);
-
-  const refreshCart = useCallback(async () => {
-    try {
-      const data = await apiFetch<{ items?: CartItem[]; summary?: CartSummary }>("/api/cart", {
-        cache: "no-store",
+  const recomputeLocalCart = useCallback(
+    (items: CartItem[], ownerId?: string | null) => {
+      const itemTotal = items.reduce((s, i) => s + i.lineTotal, 0);
+      const totalUnits = items.reduce((s, i) => s + i.quantity, 0);
+      const deliveryCharge = itemTotal > 0 && itemTotal < 500 ? 20 : 0;
+      setCartItems(items);
+      setCartSummary({
+        itemCount: items.length,
+        totalUnits,
+        itemTotal,
+        discount: 0,
+        deliveryCharge,
+        freeDeliveryAbove: 500,
+        taxAmount: 0,
+        totalPayable: itemTotal + deliveryCharge,
       });
-      setCartItems(data.items || []);
-      setCartSummary(data.summary || EMPTY_SUMMARY);
-    } catch {
-      // keep current state when unauthenticated or offline
-    }
-  }, []);
+      const storageKey = `veggies_cart_${ownerId || "guest"}`;
+      AsyncStorage.setItem(storageKey, JSON.stringify(items)).catch(() => {});
+    },
+    []
+  );
+
+  const refreshCart = useCallback(
+    async (ownerId?: string | null) => {
+      const targetId = ownerId ?? user?.id ?? "guest";
+      const storageKey = `veggies_cart_${targetId}`;
+      try {
+        const data = await apiFetch<{
+          stateless?: boolean;
+          items?: CartItem[];
+          summary?: CartSummary;
+        }>("/api/cart", {
+          cache: "no-store",
+        });
+        if (!data.stateless && Array.isArray(data.items)) {
+          setCartItems(data.items);
+          setCartSummary(data.summary || EMPTY_SUMMARY);
+          AsyncStorage.setItem(storageKey, JSON.stringify(data.items)).catch(() => {});
+          return;
+        }
+      } catch {
+        // fall through to per-user AsyncStorage cart
+      }
+      try {
+        const saved = await AsyncStorage.getItem(storageKey);
+        if (saved) {
+          const parsed = JSON.parse(saved) as CartItem[];
+          recomputeLocalCart(parsed, targetId);
+          return;
+        }
+      } catch {
+        // ignore
+      }
+      setCartItems([]);
+      setCartSummary(EMPTY_SUMMARY);
+    },
+    [recomputeLocalCart, user?.id]
+  );
 
   const refreshWishlist = useCallback(async () => {
     try {
@@ -181,10 +212,15 @@ export function AppProvider({
         setSelectedAddressId(null);
       }
       if (current) {
-        await Promise.all([refreshCart(), refreshWishlist(), refreshNotifications()]);
+        await Promise.all([
+          refreshCart(current.id),
+          refreshWishlist(),
+          refreshNotifications(),
+        ]);
         registerAndSyncPush(current);
       } else {
         setNotifications([]);
+        await refreshCart("guest");
       }
     } catch {
       setUser(null);
@@ -254,29 +290,7 @@ export function AppProvider({
 
   const addToCart = useCallback(
     async (productId: string, quantity = 1, hint?: ProductHint): Promise<boolean> => {
-      if (user) {
-        try {
-          await apiFetch("/api/cart", {
-            method: "POST",
-            body: JSON.stringify({ productId, quantity }),
-          });
-          await refreshCart();
-          showInAppBanner({
-            title: "Added to Cart",
-            message: `${hint?.name || "Item"} added to your basket.`,
-            type: "INFO",
-            link: "/cart",
-          });
-          return true;
-        } catch (err) {
-          showInAppBanner({
-            title: "Cart Error",
-            message: err instanceof Error ? err.message : "Could not add item",
-            type: "ERROR",
-          });
-          return false;
-        }
-      }
+      const ownerId = user?.id || "guest";
 
       if (hint) {
         const existing = cartItems.find((c) => c.productId === productId);
@@ -290,7 +304,7 @@ export function AppProvider({
           : [
               ...cartItems,
               {
-                id: `guest-${productId}`,
+                id: `${ownerId}-${productId}`,
                 productId,
                 slug: hint.slug,
                 name: hint.name,
@@ -306,52 +320,78 @@ export function AppProvider({
                 lineTotal: quantity * hint.effectivePrice,
               },
             ];
-        recomputeLocalCart(updated);
-        showInAppBanner({
-          title: "Added to Cart",
-          message: `${hint.name} added to your basket.`,
-          type: "INFO",
-          link: "/cart",
-        });
-        return true;
+        recomputeLocalCart(updated, ownerId);
       }
-      return false;
+
+      if (user) {
+        try {
+          const res = await apiFetch<{
+            stateless?: boolean;
+            items?: CartItem[];
+            summary?: CartSummary;
+          }>("/api/cart", {
+            method: "POST",
+            body: JSON.stringify({ productId, quantity }),
+          });
+          if (!res.stateless && Array.isArray(res.items)) {
+            setCartItems(res.items);
+            setCartSummary(res.summary || EMPTY_SUMMARY);
+          }
+        } catch {
+          // keep local per-user cart when backend DB is unavailable
+        }
+      }
+
+      showInAppBanner({
+        title: "Added to Cart",
+        message: `${hint?.name || "Item"} added to your basket.`,
+        type: "INFO",
+        link: "/cart",
+      });
+      return true;
     },
-    [cartItems, recomputeLocalCart, refreshCart, showInAppBanner, user]
+    [cartItems, recomputeLocalCart, showInAppBanner, user]
   );
 
   const updateCartQty = useCallback(
     async (productId: string, quantity: number) => {
-      if (user) {
-        try {
-          await apiFetch("/api/cart", {
-            method: "PATCH",
-            body: JSON.stringify({ productId, quantity }),
-          });
-          await refreshCart();
-        } catch (err) {
-          showInAppBanner({
-            title: "Cart Error",
-            message: err instanceof Error ? err.message : "Update failed",
-            type: "ERROR",
-          });
-        }
-        return;
-      }
-
+      const ownerId = user?.id || "guest";
       if (quantity <= 0) {
-        recomputeLocalCart(cartItems.filter((c) => c.productId !== productId));
+        recomputeLocalCart(
+          cartItems.filter((c) => c.productId !== productId),
+          ownerId
+        );
       } else {
         recomputeLocalCart(
           cartItems.map((c) =>
             c.productId === productId
               ? { ...c, quantity, lineTotal: quantity * c.unitPrice }
               : c
-          )
+          ),
+          ownerId
         );
       }
+
+      if (user) {
+        try {
+          const res = await apiFetch<{
+            stateless?: boolean;
+            items?: CartItem[];
+            summary?: CartSummary;
+          }>("/api/cart", {
+            method: "PATCH",
+            body: JSON.stringify({ productId, quantity }),
+          });
+          if (!res.stateless && Array.isArray(res.items)) {
+            setCartItems(res.items);
+            setCartSummary(res.summary || EMPTY_SUMMARY);
+          }
+        } catch {
+          // keep local per-user cart
+        }
+      }
     },
-    [cartItems, recomputeLocalCart, refreshCart, showInAppBanner, user]
+    [cartItems, recomputeLocalCart, user]
   );
 
   const removeFromCart = useCallback(

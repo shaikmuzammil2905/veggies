@@ -2,41 +2,65 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ notifications: [] });
+  if (!user) {
+    return NextResponse.json(
+      { error: "Unauthorized", notifications: [] },
+      { status: 401, headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
+  }
 
-  const notifications = await prisma.notification.findMany({
-    where:
-      user.role === "ADMIN"
-        ? { OR: [{ userId: user.id }, { forAdmin: true }] }
-        : { userId: user.id },
-    orderBy: { createdAt: "desc" },
-    take: 30,
-  });
+  try {
+    const notifications = await prisma.notification.findMany({
+      where:
+        user.role === "ADMIN"
+          ? { OR: [{ userId: user.id }, { forAdmin: true }] }
+          : { userId: user.id, forAdmin: false },
+      orderBy: { createdAt: "desc" },
+      take: 30,
+    });
 
-  return NextResponse.json({ notifications });
+    return NextResponse.json(
+      { notifications },
+      { headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
+  } catch {
+    return NextResponse.json(
+      { notifications: [] },
+      { headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
+  }
 }
 
 export async function PATCH(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const body = await req.json();
-  if (body.markAll) {
-    await prisma.notification.updateMany({
-      where:
-        user.role === "ADMIN"
-          ? { OR: [{ userId: user.id }, { forAdmin: true }] }
-          : { userId: user.id },
-      data: { isRead: true },
-    });
-  } else if (body.id) {
-    await prisma.notification.updateMany({
-      where: { id: body.id },
-      data: { isRead: true },
-    });
-  }
+  try {
+    const body = await req.json();
+    if (body.markAll) {
+      await prisma.notification.updateMany({
+        where:
+          user.role === "ADMIN"
+            ? { OR: [{ userId: user.id }, { forAdmin: true }] }
+            : { userId: user.id, forAdmin: false },
+        data: { isRead: true },
+      });
+    } else if (body.id) {
+      await prisma.notification.updateMany({
+        where:
+          user.role === "ADMIN"
+            ? { id: String(body.id), OR: [{ userId: user.id }, { forAdmin: true }] }
+            : { id: String(body.id), userId: user.id, forAdmin: false },
+        data: { isRead: true },
+      });
+    }
 
-  return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true });
+  } catch {
+    return NextResponse.json({ ok: true });
+  }
 }

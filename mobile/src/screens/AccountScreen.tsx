@@ -1,9 +1,8 @@
-import React, { useState } from "react";
+import React from "react";
 import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -14,18 +13,7 @@ import { COLORS, SHADOW } from "../theme";
 
 export function AccountScreen() {
   const navigation = useNavigation<any>();
-  const {
-    user,
-    apiUrl,
-    expoPushToken,
-    unreadCount,
-    updateApiUrl,
-    sendTestPush,
-    logout,
-  } = useApp();
-
-  const [serverInput, setServerInput] = useState(apiUrl);
-  const [editingUrl, setEditingUrl] = useState(false);
+  const { user, unreadCount, logout } = useApp();
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.scroll}>
@@ -38,7 +26,9 @@ export function AccountScreen() {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.name}>{user.name}</Text>
-            <Text style={styles.sub}>{user.mobile} • {user.email || "No email"}</Text>
+            <Text style={styles.sub}>
+              {user.mobile || user.email || "Verified Customer"}
+            </Text>
             <View style={styles.badgeRow}>
               <View
                 style={[
@@ -53,8 +43,8 @@ export function AccountScreen() {
                   ]}
                 >
                   {user.accountType === "B2B"
-                    ? `B2B (${user.businessStatus})`
-                    : "B2C Retail"}
+                    ? `B2B Business (${user.businessStatus})`
+                    : "B2C Personal Account"}
                 </Text>
               </View>
             </View>
@@ -64,7 +54,7 @@ export function AccountScreen() {
         <View style={[styles.guestCard, SHADOW]}>
           <Text style={styles.guestTitle}>Welcome to THE VEGGIES</Text>
           <Text style={styles.guestSub}>
-            Sign in for B2B wholesale rates, order tracking, and push alerts.
+            Sign in for B2B wholesale rates, live order tracking, and instant updates.
           </Text>
           <View style={styles.guestBtns}>
             <TouchableOpacity
@@ -83,15 +73,15 @@ export function AccountScreen() {
         </View>
       )}
 
-      {/* Quick Actions */}
+      {/* Account Menu */}
       <View style={[styles.menuCard, SHADOW]}>
         <TouchableOpacity
           onPress={() => navigation.navigate("Notifications")}
           style={styles.menuRow}
         >
           <Ionicons name="notifications-outline" size={20} color={COLORS.primaryGreen} />
-          <Text style={styles.menuLabel}>In-App & Push Notifications</Text>
-          {unreadCount > 0 && (
+          <Text style={styles.menuLabel}>Notifications</Text>
+          {user && unreadCount > 0 && (
             <View style={styles.countPill}>
               <Text style={styles.countText}>{unreadCount}</Text>
             </View>
@@ -106,7 +96,9 @@ export function AccountScreen() {
               style={styles.menuRow}
             >
               <Ionicons name="receipt-outline" size={20} color={COLORS.primaryGreen} />
-              <Text style={styles.menuLabel}>My Orders</Text>
+              <Text style={styles.menuLabel}>
+                {user.accountType === "B2B" ? "B2B Business Orders" : "My Orders"}
+              </Text>
               <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
             </TouchableOpacity>
 
@@ -120,12 +112,6 @@ export function AccountScreen() {
             </TouchableOpacity>
           </>
         )}
-
-        <TouchableOpacity onPress={sendTestPush} style={styles.menuRow}>
-          <Ionicons name="paper-plane-outline" size={20} color={COLORS.brandOrange} />
-          <Text style={styles.menuLabel}>Send Test Expo Notification</Text>
-          <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
-        </TouchableOpacity>
 
         <TouchableOpacity
           onPress={() => navigation.navigate("Info", { topic: "contact" })}
@@ -153,48 +139,6 @@ export function AccountScreen() {
           <Text style={styles.menuLabel}>Terms & Conditions</Text>
           <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
         </TouchableOpacity>
-      </View>
-
-      {/* Expo Push + Backend Connection Card */}
-      <View style={[styles.menuCard, SHADOW, { padding: 14, gap: 8 }]}>
-        <Text style={styles.connTitle}>Shared Backend & Expo Push</Text>
-        <Text style={styles.connMeta}>API URL: {apiUrl}</Text>
-        <Text style={styles.connMeta} numberOfLines={1}>
-          Expo Token: {expoPushToken || "Local/Emulator mode (Physical device gets ExponentPushToken)"}
-        </Text>
-
-        {editingUrl ? (
-          <View style={{ gap: 8, marginTop: 6 }}>
-            <TextInput
-              value={serverInput}
-              onChangeText={setServerInput}
-              placeholder="http://192.168.1.5:3000"
-              autoCapitalize="none"
-              style={styles.urlInput}
-            />
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <TouchableOpacity
-                onPress={async () => {
-                  await updateApiUrl(serverInput);
-                  setEditingUrl(false);
-                }}
-                style={[styles.primaryBtn, { flex: 1, height: 38 }]}
-              >
-                <Text style={styles.primaryText}>Save URL</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => setEditingUrl(false)}
-                style={[styles.secondaryBtn, { flex: 1, height: 38 }]}
-              >
-                <Text style={styles.secondaryText}>Cancel</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        ) : (
-          <TouchableOpacity onPress={() => setEditingUrl(true)}>
-            <Text style={styles.editUrlLink}>Change Backend Server URL</Text>
-          </TouchableOpacity>
-        )}
       </View>
 
       {user && (
@@ -279,7 +223,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 14,
-    paddingVertical: 14,
+    paddingVertical: 15,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.lightGreen,
     gap: 12,
@@ -292,18 +236,6 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   countText: { color: COLORS.white, fontSize: 11, fontWeight: "800" },
-  connTitle: { fontSize: 13, fontWeight: "800", color: COLORS.foreground },
-  connMeta: { fontSize: 11, color: COLORS.muted },
-  editUrlLink: { fontSize: 12, fontWeight: "800", color: COLORS.primaryGreen, marginTop: 4 },
-  urlInput: {
-    backgroundColor: COLORS.background,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingHorizontal: 10,
-    height: 40,
-    fontSize: 13,
-  },
   logoutBtn: {
     flexDirection: "row",
     alignItems: "center",

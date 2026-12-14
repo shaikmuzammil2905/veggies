@@ -14,38 +14,48 @@ import { COLORS, SHADOW } from "../theme";
 export function NotificationsScreen() {
   const navigation = useNavigation<any>();
   const {
+    user,
     notifications,
     unreadCount,
-    expoPushToken,
     markNotificationRead,
     refreshNotifications,
-    sendTestPush,
   } = useApp();
+
+  if (!user) {
+    return (
+      <View style={styles.authGate}>
+        <Ionicons name="lock-closed-outline" size={46} color={COLORS.primaryGreen} />
+        <Text style={styles.authTitle}>Sign in to view your notifications</Text>
+        <Text style={styles.authSub}>
+          Order updates and account alerts are private to your signed-in account.
+        </Text>
+        <TouchableOpacity
+          onPress={() => navigation.navigate("Login")}
+          style={styles.loginBtn}
+        >
+          <Text style={styles.loginBtnText}>Sign In</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
       <View style={styles.topBar}>
         <View>
-          <Text style={styles.topTitle}>Notifications</Text>
+          <Text style={styles.topTitle}>Your Notifications</Text>
           <Text style={styles.topSub}>
-            {unreadCount > 0 ? `${unreadCount} unread` : "All caught up"} •{" "}
-            {expoPushToken ? "Expo Push Active" : "In-App Alerts Active"}
+            {unreadCount > 0 ? `${unreadCount} unread` : "All caught up"}
           </Text>
         </View>
-        <View style={styles.topActions}>
-          <TouchableOpacity onPress={sendTestPush} style={styles.testBtn}>
-            <Ionicons name="paper-plane" size={14} color={COLORS.white} />
-            <Text style={styles.testBtnText}>Test Push</Text>
+        {unreadCount > 0 && (
+          <TouchableOpacity
+            onPress={() => markNotificationRead()}
+            style={styles.markAllBtn}
+          >
+            <Text style={styles.markAllText}>Mark All Read</Text>
           </TouchableOpacity>
-          {unreadCount > 0 && (
-            <TouchableOpacity
-              onPress={() => markNotificationRead()}
-              style={styles.markAllBtn}
-            >
-              <Text style={styles.markAllText}>Mark All</Text>
-            </TouchableOpacity>
-          )}
-        </View>
+        )}
       </View>
 
       <FlatList
@@ -59,7 +69,7 @@ export function NotificationsScreen() {
             <Ionicons name="notifications-off-outline" size={42} color={COLORS.muted} />
             <Text style={styles.emptyTitle}>No notifications yet</Text>
             <Text style={styles.emptySub}>
-              Tap "Test Push" above to preview in-app & external Expo push notifications.
+              Updates for your orders and account will appear here.
             </Text>
           </View>
         }
@@ -105,6 +115,22 @@ export function NotificationsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "transparent" },
+  authGate: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 32,
+  },
+  authTitle: { fontSize: 17, fontWeight: "800", color: COLORS.foreground, marginTop: 12 },
+  authSub: { fontSize: 13, color: COLORS.muted, textAlign: "center", marginTop: 6 },
+  loginBtn: {
+    marginTop: 16,
+    backgroundColor: COLORS.primaryGreen,
+    paddingHorizontal: 24,
+    paddingVertical: 11,
+    borderRadius: 12,
+  },
+  loginBtnText: { color: COLORS.white, fontSize: 14, fontWeight: "800" },
   topBar: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -116,19 +142,8 @@ const styles = StyleSheet.create({
   },
   topTitle: { fontSize: 16, fontWeight: "800", color: COLORS.foreground },
   topSub: { fontSize: 11, color: COLORS.muted, marginTop: 2 },
-  topActions: { flexDirection: "row", gap: 8 },
-  testBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    backgroundColor: COLORS.primaryGreen,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 10,
-  },
-  testBtnText: { color: COLORS.white, fontSize: 12, fontWeight: "700" },
   markAllBtn: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 10,
     backgroundColor: COLORS.lightGreen,

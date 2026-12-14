@@ -496,20 +496,20 @@ const styles = StyleSheet.create({
   },
   heroCard: {
     margin: 16,
-    borderRadius: 20,
+    borderRadius: 22,
     overflow: "hidden",
-    height: 225,
-    backgroundColor: COLORS.darkGreen,
+    height: 235,
+    backgroundColor: "#28630e",
   },
   heroImage: {
     ...StyleSheet.absoluteFill,
-    opacity: 0.42,
+    opacity: 0.92,
   },
   heroOverlay: {
     flex: 1,
     padding: 18,
     justifyContent: "space-between",
-    backgroundColor: "rgba(27, 36, 24, 0.45)",
+    backgroundColor: "rgba(20, 48, 12, 0.28)",
   },
   heroBadge: {
     alignSelf: "flex-start",
