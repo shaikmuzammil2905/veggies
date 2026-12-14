@@ -7,11 +7,6 @@
     "orientation": "portrait",
     "icon": "./assets/logo.png",
     "userInterfaceStyle": "light",
-    "splash": {
-      "image": "./assets/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#f6fbef"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.theveggies.app"
@@ -46,7 +41,16 @@
           "locationAlwaysAndWhenInUsePermission": "Allow THE VEGGIES to detect your delivery address automatically."
         }
       ],
-      "expo-splash-screen"
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#f6fbef"
+        }
+      ],
+      "expo-font",
+      "expo-status-bar"
     ],
     "extra": {
       "apiUrl": "https://veggies-five.vercel.app",
