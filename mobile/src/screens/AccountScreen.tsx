@@ -121,9 +121,36 @@ export function AccountScreen() {
           </>
         )}
 
-        <TouchableOpacity onPress={sendTestPush} style={[styles.menuRow, { borderBottomWidth: 0 }]}>
+        <TouchableOpacity onPress={sendTestPush} style={styles.menuRow}>
           <Ionicons name="paper-plane-outline" size={20} color={COLORS.brandOrange} />
           <Text style={styles.menuLabel}>Send Test Expo Notification</Text>
+          <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={() => navigation.navigate("Info", { topic: "contact" })}
+          style={styles.menuRow}
+        >
+          <Ionicons name="help-circle-outline" size={20} color={COLORS.primaryGreen} />
+          <Text style={styles.menuLabel}>Contact & Support</Text>
+          <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={() => navigation.navigate("Info", { topic: "privacy" })}
+          style={styles.menuRow}
+        >
+          <Ionicons name="shield-checkmark-outline" size={20} color={COLORS.primaryGreen} />
+          <Text style={styles.menuLabel}>Privacy Policy</Text>
+          <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={() => navigation.navigate("Info", { topic: "terms" })}
+          style={[styles.menuRow, { borderBottomWidth: 0 }]}
+        >
+          <Ionicons name="document-text-outline" size={20} color={COLORS.primaryGreen} />
+          <Text style={styles.menuLabel}>Terms & Conditions</Text>
           <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
         </TouchableOpacity>
       </View>

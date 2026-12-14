@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { StatusBar } from "expo-status-bar";
+import * as ExpoSplashScreen from "expo-splash-screen";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { NavigationContainer, NavigationContainerRef } from "@react-navigation/native";
@@ -26,7 +27,10 @@ import { AddressesScreen } from "./src/screens/AddressesScreen";
 import { AccountScreen } from "./src/screens/AccountScreen";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { RegisterScreen } from "./src/screens/RegisterScreen";
+import { InfoScreen } from "./src/screens/InfoScreen";
 import { COLORS } from "./src/theme";
+
+ExpoSplashScreen.preventAutoHideAsync().catch(() => {});
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -190,6 +194,11 @@ function RootNavigator({
           name="Register"
           component={RegisterScreen}
           options={{ title: "Create Account" }}
+        />
+        <Stack.Screen
+          name="Info"
+          component={InfoScreen}
+          options={{ title: "THE VEGGIES Info" }}
         />
       </Stack.Navigator>
 

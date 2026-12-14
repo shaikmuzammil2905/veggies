@@ -45,7 +45,8 @@
         {
           "locationAlwaysAndWhenInUsePermission": "Allow THE VEGGIES to detect your delivery address automatically."
         }
-      ]
+      ],
+      "expo-splash-screen"
     ],
     "extra": {
       "apiUrl": "https://veggies-five.vercel.app",

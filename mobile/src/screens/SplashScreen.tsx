@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { Animated, Image, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import * as ExpoSplashScreen from "expo-splash-screen";
 import { COLORS } from "../theme";
 
 interface Props {
@@ -10,7 +11,7 @@ interface Props {
 export function SplashScreen({ onFinish }: Props) {
   const insets = useSafeAreaInsets();
   const opacity = useRef(new Animated.Value(1)).current;
-  const scale = useRef(new Animated.Value(0.92)).current;
+  const scale = useRef(new Animated.Value(0.95)).current;
 
   useEffect(() => {
     Animated.spring(scale, {
@@ -23,16 +24,19 @@ export function SplashScreen({ onFinish }: Props) {
     const fadeTimer = setTimeout(() => {
       Animated.timing(opacity, {
         toValue: 0,
-        duration: 320,
+        duration: 300,
         useNativeDriver: true,
       }).start(() => onFinish());
-    }, 1500);
+    }, 1400);
 
     return () => clearTimeout(fadeTimer);
   }, [onFinish, opacity, scale]);
 
   return (
     <Animated.View
+      onLayout={() => {
+        ExpoSplashScreen.hideAsync().catch(() => {});
+      }}
       style={[
         styles.container,
         {

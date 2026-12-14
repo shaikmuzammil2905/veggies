@@ -10,11 +10,13 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { apiFetch } from "../api/client";
 import { useApp } from "../context/AppContext";
+import { useExpoLocation } from "../hooks/useExpoLocation";
 import { COLORS, SHADOW } from "../theme";
 
 export function AddressesScreen() {
   const { user, selectedAddress, setSelectedAddressId, refreshSession, showInAppBanner } =
     useApp();
+  const { detecting, refreshLocation } = useExpoLocation();
 
   const [showForm, setShowForm] = useState(false);
   const [label, setLabel] = useState("Home");
@@ -109,6 +111,35 @@ export function AddressesScreen() {
 
       {showForm && (
         <View style={[styles.card, SHADOW, { gap: 10 }]}>
+          <TouchableOpacity
+            onPress={async () => {
+              const parts = await refreshLocation();
+              if (parts) {
+                if (parts.street) setStreet(parts.street);
+                if (parts.area) setArea(parts.area);
+                if (parts.city) setCity(parts.city);
+                if (parts.state) setState(parts.state);
+                if (parts.pincode) setPincode(parts.pincode);
+                showInAppBanner({
+                  title: "Location Detected",
+                  message: `${parts.area || parts.city} ${parts.pincode}`.trim(),
+                  type: "INFO",
+                });
+              } else {
+                showInAppBanner({
+                  title: "Location Unavailable",
+                  message: "Please grant location permission or enter address manually.",
+                  type: "ERROR",
+                });
+              }
+            }}
+            style={styles.gpsBtn}
+          >
+            <Ionicons name="locate" size={17} color={COLORS.primaryGreen} />
+            <Text style={styles.gpsBtnText}>
+              {detecting ? "Detecting GPS..." : "Use Current GPS Location"}
+            </Text>
+          </TouchableOpacity>
           <TextInput
             value={label}
             onChangeText={setLabel}
@@ -222,4 +253,16 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   saveText: { color: COLORS.white, fontSize: 14, fontWeight: "800" },
+  gpsBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: COLORS.lightGreen,
+    borderWidth: 1,
+    borderColor: COLORS.primaryGreen,
+    borderRadius: 10,
+    paddingVertical: 10,
+  },
+  gpsBtnText: { fontSize: 13, fontWeight: "700", color: COLORS.darkGreen },
 });

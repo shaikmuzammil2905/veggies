@@ -341,6 +341,36 @@ export function HomeScreen() {
           <Text style={styles.trustSub}>Wholesale bulk tiers</Text>
         </View>
       </View>
+
+      {/* Responsive Brand Footer */}
+      <View style={styles.footerCard}>
+        <View style={styles.footerBrandRow}>
+          <Image
+            source={require("../../assets/logo.png")}
+            style={styles.footerLogo}
+            resizeMode="contain"
+          />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.footerTitle}>THE VEGGIES</Text>
+            <Text style={styles.footerSub}>
+              Hyderabad • Next-Day Morning Delivery • support@theveggies.in
+            </Text>
+          </View>
+        </View>
+        <View style={styles.footerLinks}>
+          <TouchableOpacity onPress={() => navigation.navigate("Info", { topic: "contact" })}>
+            <Text style={styles.footerLinkText}>Contact Us</Text>
+          </TouchableOpacity>
+          <Text style={styles.footerDot}>•</Text>
+          <TouchableOpacity onPress={() => navigation.navigate("Info", { topic: "privacy" })}>
+            <Text style={styles.footerLinkText}>Privacy Policy</Text>
+          </TouchableOpacity>
+          <Text style={styles.footerDot}>•</Text>
+          <TouchableOpacity onPress={() => navigation.navigate("Info", { topic: "terms" })}>
+            <Text style={styles.footerLinkText}>Terms</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
     </ScrollView>
   );
 }
@@ -637,5 +667,53 @@ const styles = StyleSheet.create({
     color: COLORS.muted,
     marginTop: 2,
     textAlign: "center",
+  },
+  footerCard: {
+    marginHorizontal: 16,
+    marginTop: 20,
+    backgroundColor: COLORS.white,
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    gap: 10,
+  },
+  footerBrandRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  footerLogo: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+  },
+  footerTitle: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: COLORS.darkGreen,
+  },
+  footerSub: {
+    fontSize: 11,
+    color: COLORS.muted,
+    marginTop: 1,
+  },
+  footerLinks: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.lightGreen,
+  },
+  footerLinkText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: COLORS.primaryGreen,
+  },
+  footerDot: {
+    fontSize: 12,
+    color: COLORS.muted,
   },
 });
