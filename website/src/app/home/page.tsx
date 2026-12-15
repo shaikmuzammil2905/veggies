@@ -89,7 +89,7 @@ const PASTEL_BG = [
 ];
 
 export default function HomePage() {
-  const { user } = useApp();
+  const { user, language, t } = useApp();
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [featured, setFeatured] = useState<ProductCardItem[]>([]);
   const [bestSellers, setBestSellers] = useState<ProductCardItem[]>([]);
@@ -190,18 +190,24 @@ export default function HomePage() {
             {activeHero.badge}
           </span>
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-black leading-[1.1] tracking-tight">
-            <span className="block text-[#1E5C0A]">{activeHero.titleTop}</span>
-            <span className="block text-[#F27A0A]">{activeHero.titleBottom}</span>
+            {language === "en" ? (
+              <>
+                <span className="block text-[#1E5C0A]">{activeHero.titleTop}</span>
+                <span className="block text-[#F27A0A]">{activeHero.titleBottom}</span>
+              </>
+            ) : (
+              <span className="block text-[#1E5C0A]">{t("heroTitle")}</span>
+            )}
           </h1>
           <p className="mt-3 text-xs sm:text-sm md:text-base text-[#1B2418] font-medium leading-relaxed max-w-md">
-            {activeHero.subtitle}
+            {language === "en" ? activeHero.subtitle : t("heroSub")}
           </p>
           <div className="mt-5 flex flex-wrap items-center gap-2.5">
             <Link
               href={activeHero.ctaHref}
               className="inline-flex items-center gap-2 px-5 sm:px-6 py-2.5 sm:py-3 rounded-full bg-gradient-to-r from-[#4B9B18] to-[#2E730D] hover:brightness-105 text-white font-bold text-xs sm:text-sm shadow-md transition"
             >
-              <span>{activeHero.ctaLabel}</span>
+              <span>{language === "en" ? activeHero.ctaLabel : t("orderNow")}</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
             {!user && (
@@ -209,7 +215,7 @@ export default function HomePage() {
                 href={activeHero.secondaryHref}
                 className="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-full bg-white/95 border border-[#478D19]/35 text-[#28630E] font-bold text-xs sm:text-sm hover:bg-[#EFF8E5] transition"
               >
-                {activeHero.secondaryLabel}
+                {language === "en" ? activeHero.secondaryLabel : t("b2bBulk")}
               </Link>
             )}
           </div>
@@ -235,13 +241,13 @@ export default function HomePage() {
       <RevealOnScroll className="mt-7">
         <div className="flex items-center justify-between mb-3.5">
           <h2 className="text-lg md:text-xl font-extrabold text-[#1B2418]">
-            Shop by Category
+            {t("shopByCategory")}
           </h2>
           <Link
             href="/categories"
             className="text-xs md:text-sm font-bold text-[#1B2418] hover:text-[#478D19] flex items-center gap-1"
           >
-            View All <ArrowRight className="w-3.5 h-3.5" />
+            {t("viewAll")} <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
         <div className="grid grid-cols-3 md:grid-cols-6 gap-3 md:gap-4">
@@ -270,13 +276,13 @@ export default function HomePage() {
       <RevealOnScroll className="mt-8" delayMs={60}>
         <div className="flex items-center justify-between mb-3.5">
           <h2 className="text-lg md:text-xl font-extrabold text-[#1B2418]">
-            Featured Vegetables
+            {t("freshProduce")}
           </h2>
           <Link
             href="/search"
             className="text-xs md:text-sm font-bold text-[#478D19] flex items-center gap-1 hover:underline"
           >
-            Browse All <ArrowRight className="w-3.5 h-3.5" />
+            {t("viewAll")} <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4">

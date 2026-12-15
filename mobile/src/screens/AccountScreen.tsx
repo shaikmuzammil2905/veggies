@@ -13,7 +13,7 @@ import { COLORS, SHADOW } from "../theme";
 
 export function AccountScreen() {
   const navigation = useNavigation<any>();
-  const { user, unreadCount, logout } = useApp();
+  const { user, unreadCount, logout, t } = useApp();
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.scroll}>
@@ -80,7 +80,7 @@ export function AccountScreen() {
           style={styles.menuRow}
         >
           <Ionicons name="notifications-outline" size={20} color={COLORS.primaryGreen} />
-          <Text style={styles.menuLabel}>Notifications</Text>
+          <Text style={styles.menuLabel}>{t("notifications")}</Text>
           {user && unreadCount > 0 && (
             <View style={styles.countPill}>
               <Text style={styles.countText}>{unreadCount}</Text>
@@ -97,7 +97,7 @@ export function AccountScreen() {
             >
               <Ionicons name="receipt-outline" size={20} color={COLORS.primaryGreen} />
               <Text style={styles.menuLabel}>
-                {user.accountType === "B2B" ? "B2B Business Orders" : "My Orders"}
+                {user.accountType === "B2B" ? "B2B Business Orders" : t("myOrders")}
               </Text>
               <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
             </TouchableOpacity>
@@ -107,7 +107,7 @@ export function AccountScreen() {
               style={styles.menuRow}
             >
               <Ionicons name="location-outline" size={20} color={COLORS.primaryGreen} />
-              <Text style={styles.menuLabel}>Delivery Addresses</Text>
+              <Text style={styles.menuLabel}>{t("deliveryAddresses")}</Text>
               <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
             </TouchableOpacity>
           </>
@@ -118,7 +118,7 @@ export function AccountScreen() {
           style={styles.menuRow}
         >
           <Ionicons name="play-circle-outline" size={20} color={COLORS.primaryGreen} />
-          <Text style={styles.menuLabel}>Farm & Harvest Videos</Text>
+          <Text style={styles.menuLabel}>{t("farmVideos")}</Text>
           <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
         </TouchableOpacity>
 
@@ -127,7 +127,7 @@ export function AccountScreen() {
           style={styles.menuRow}
         >
           <Ionicons name="help-circle-outline" size={20} color={COLORS.primaryGreen} />
-          <Text style={styles.menuLabel}>Contact & Support</Text>
+          <Text style={styles.menuLabel}>{t("contactSupport")}</Text>
           <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
         </TouchableOpacity>
 
@@ -136,7 +136,7 @@ export function AccountScreen() {
           style={styles.menuRow}
         >
           <Ionicons name="shield-checkmark-outline" size={20} color={COLORS.primaryGreen} />
-          <Text style={styles.menuLabel}>Privacy Policy</Text>
+          <Text style={styles.menuLabel}>{t("privacyPolicy")}</Text>
           <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
         </TouchableOpacity>
 
@@ -145,7 +145,7 @@ export function AccountScreen() {
           style={[styles.menuRow, { borderBottomWidth: 0 }]}
         >
           <Ionicons name="document-text-outline" size={20} color={COLORS.primaryGreen} />
-          <Text style={styles.menuLabel}>Terms & Conditions</Text>
+          <Text style={styles.menuLabel}>{t("termsConditions")}</Text>
           <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
         </TouchableOpacity>
       </View>
@@ -153,7 +153,7 @@ export function AccountScreen() {
       {user && (
         <TouchableOpacity onPress={logout} style={styles.logoutBtn}>
           <Ionicons name="log-out-outline" size={18} color={COLORS.danger} />
-          <Text style={styles.logoutText}>Sign Out</Text>
+          <Text style={styles.logoutText}>{t("signOut")}</Text>
         </TouchableOpacity>
       )}
     </ScrollView>

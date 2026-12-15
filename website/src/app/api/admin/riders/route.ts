@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdmin, requireAdminOrStaff } from "@/lib/auth";
 import { getFallbackStore } from "@/lib/fallback-operations";
 
 export async function GET() {
-  const admin = await requireAdmin();
+  const admin = await requireAdminOrStaff();
   if (!admin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const getFallback = () => {

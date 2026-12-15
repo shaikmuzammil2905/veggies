@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import { FALLBACK_PRODUCTS } from "@/lib/fallback-catalog";
+import { AppLanguage, translate } from "@/lib/i18n";
 
 export interface Address {
   id: string;
@@ -118,6 +119,9 @@ interface AppContextValue {
   clearCart: () => Promise<void>;
   toggleWishlist: (productId: string) => Promise<void>;
   logout: () => Promise<void>;
+  language: AppLanguage;
+  setLanguage: (lang: AppLanguage) => void;
+  t: (key: string) => string;
   showToast: (message: string, type?: "success" | "error", showCartLink?: boolean) => void;
 }
 
@@ -181,6 +185,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<string>("");
   const [toast, setToast] = useState<ToastState | null>(null);
+  const [language, setLanguageState] = useState<AppLanguage>("en");
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("veggies_lang") as AppLanguage | null;
+      if (saved && ["en", "te", "hi", "ur"].includes(saved)) {
+        setLanguageState(saved);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const setLanguage = useCallback((lang: AppLanguage) => {
+    setLanguageState(lang);
+    try {
+      localStorage.setItem("veggies_lang", lang);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const t = useCallback((key: string) => translate(language, key), [language]);
 
   const showToast = useCallback(
     (message: string, type: "success" | "error" = "success", showCartLink = false) => {
@@ -461,6 +488,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         toggleWishlist,
         logout,
         showToast,
+        language,
+        setLanguage,
+        t,
       }}
     >
       {children}

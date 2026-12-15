@@ -303,6 +303,13 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
       const s = await sRes.json();
       setSettings(s.settings);
       setSlots(s.slots || []);
+    } else {
+      fetch("/api/store/config", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((cfg) => {
+          if (cfg?.slots) setSlots(cfg.slots);
+        })
+        .catch(() => {});
     }
     if (nRes && nRes.ok) {
       const n = await nRes.json();
@@ -808,6 +815,23 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
     },
   ];
 
+  const todayStr = new Date().toDateString();
+  const liveTotalOrders = Math.max(stats?.totalOrders ?? 0, orders.length);
+  const liveTodayOrders = Math.max(
+    stats?.todayOrders ?? 0,
+    orders.filter((o) => new Date(o.createdAt).toDateString() === todayStr).length
+  );
+  const livePaidRevenue = orders
+    .filter((o) => o.paymentStatus === "PAID")
+    .reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
+  const liveTotalRevenue = Math.max(stats?.totalRevenue ?? 0, livePaidRevenue);
+  const livePendingDeliveries = Math.max(
+    stats?.pendingDeliveries ?? 0,
+    orders.filter((o) =>
+      ["PLACED", "CONFIRMED", "PACKED", "OUT_FOR_DELIVERY"].includes(o.status)
+    ).length
+  );
+
   return (
     <AdminShell>
       {section === "purchases" && <AdminPurchaseEntry />}
@@ -845,7 +869,7 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
               <div>
                 <p className="text-xs font-semibold text-gray-600">Total Orders</p>
                 <p className="text-xl md:text-2xl font-black text-[#1B2418]">
-                  {stats ? stats.totalOrders : <span className="inline-block w-10 h-6 bg-[#D8ECC8] rounded animate-pulse align-middle" />}
+                  {stats ? liveTotalOrders : <span className="inline-block w-10 h-6 bg-[#D8ECC8] rounded animate-pulse align-middle" />}
                 </p>
               </div>
             </div>
@@ -857,7 +881,7 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
               <div>
                 <p className="text-xs font-semibold text-gray-600">Today&apos;s Orders</p>
                 <p className="text-xl md:text-2xl font-black text-[#1B2418]">
-                  {stats ? stats.todayOrders : <span className="inline-block w-10 h-6 bg-[#F5DEC0] rounded animate-pulse align-middle" />}
+                  {stats ? liveTodayOrders : <span className="inline-block w-10 h-6 bg-[#F5DEC0] rounded animate-pulse align-middle" />}
                 </p>
               </div>
             </div>
@@ -869,7 +893,7 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
               <div>
                 <p className="text-xs font-semibold text-gray-600">Revenue</p>
                 <p className="text-xl md:text-2xl font-black text-[#1B2418]">
-                  {stats ? `₹${stats.totalRevenue}` : <span className="inline-block w-14 h-6 bg-[#E3D4F3] rounded animate-pulse align-middle" />}
+                  {stats ? `₹${liveTotalRevenue}` : <span className="inline-block w-14 h-6 bg-[#E3D4F3] rounded animate-pulse align-middle" />}
                 </p>
               </div>
             </div>
@@ -896,7 +920,7 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
               <div>
                 <p className="text-xs font-semibold text-gray-700">Pending Deliveries</p>
                 <p className="text-2xl font-black text-[#1B2418]">
-                  {stats?.pendingDeliveries ?? 0}
+                  {livePendingDeliveries}
                 </p>
               </div>
             </div>
@@ -2530,57 +2554,122 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
       )}
 
       {/* DELIVERY & SETTINGS */}
-      {(section === "delivery" || section === "settings") && settings && (
-        <div className="space-y-5 max-w-2xl">
+      {(section === "delivery" || (section === "settings" && settings)) && (
+        <div className="space-y-5 max-w-4xl">
           <h1 className="text-2xl font-extrabold text-[#1B2418] flex items-center gap-2">
-            <Settings className="w-6 h-6 text-[#478D19]" />
+            <Truck className="w-6 h-6 text-[#478D19]" />
             {section === "delivery" ? "Delivery Management" : "Store & Admin Settings"}
           </h1>
-          <div className="bg-white rounded-2xl border border-[#E5EEDB] p-5 space-y-4">
-            <div className="grid grid-cols-2 gap-3">
+
+          {section === "delivery" && (
+            <div className="bg-white rounded-2xl border border-[#E5EEDB] p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="font-bold text-sm text-[#1E5C0A]">
+                  Active Deliveries &amp; Dispatch ({orders.filter((o) => o.status !== "DELIVERED" && o.status !== "CANCELLED").length})
+                </h2>
+              </div>
+              {orders.filter((o) => o.status !== "DELIVERED" && o.status !== "CANCELLED").length === 0 ? (
+                <p className="text-xs text-gray-500">No pending deliveries right now.</p>
+              ) : (
+                <div className="space-y-2.5">
+                  {orders
+                    .filter((o) => o.status !== "DELIVERED" && o.status !== "CANCELLED")
+                    .map((ord) => (
+                      <div
+                        key={ord.id}
+                        className="p-3.5 rounded-xl bg-[#FAFCF7] border border-[#E5EEDB] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                      >
+                        <div>
+                          <div className="font-extrabold text-sm text-[#1B2418]">
+                            #{ord.orderNumber} · {ord.user?.businessProfile?.businessName || ord.user?.name}
+                          </div>
+                          <div className="text-gray-500 mt-0.5">
+                            {ord.deliveryDate} · {ord.deliverySlotLabel} · ₹{ord.totalAmount} ({ord.paymentMethod})
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <select
+                            value={ord.status}
+                            onChange={async (e) => {
+                              const nextStatus = e.target.value;
+                              await fetch("/api/admin/orders", {
+                                method: "PATCH",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ orderId: ord.id, status: nextStatus }),
+                              });
+                              showToast(`Order #${ord.orderNumber} updated to ${nextStatus}`);
+                              await loadAll();
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg border border-[#DCE8CF] bg-white font-bold text-xs"
+                          >
+                            {["PLACED", "CONFIRMED", "PACKED", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"].map((st) => (
+                              <option key={st} value={st}>
+                                {st.replaceAll("_", " ")}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => setDetailOrder(ord)}
+                            className="px-3 py-1.5 rounded-lg bg-[#478D19] text-white font-bold text-xs cursor-pointer"
+                          >
+                            View / Assign
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {settings && (
+            <div className="bg-white rounded-2xl border border-[#E5EEDB] p-5 space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-semibold text-gray-600">Order Cut-off Time</label>
+                  <input
+                    value={settings.cutoffTime}
+                    onChange={(e) => setSettings({ ...settings, cutoffTime: e.target.value })}
+                    className="mt-1 w-full px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-gray-600">Tax Rate (%)</label>
+                  <input
+                    type="number"
+                    value={settings.taxRatePercent}
+                    onChange={(e) =>
+                      setSettings({ ...settings, taxRatePercent: Number(e.target.value) })
+                    }
+                    className="mt-1 w-full px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm"
+                  />
+                </div>
+              </div>
               <div>
-                <label className="text-xs font-semibold text-gray-600">Order Cut-off Time</label>
+                <label className="text-xs font-semibold text-gray-600">Hero Title</label>
                 <input
-                  value={settings.cutoffTime}
-                  onChange={(e) => setSettings({ ...settings, cutoffTime: e.target.value })}
+                  value={settings.heroTitle}
+                  onChange={(e) => setSettings({ ...settings, heroTitle: e.target.value })}
                   className="mt-1 w-full px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm"
                 />
               </div>
-              <div>
-                <label className="text-xs font-semibold text-gray-600">Tax Rate (%)</label>
-                <input
-                  type="number"
-                  value={settings.taxRatePercent}
-                  onChange={(e) =>
-                    setSettings({ ...settings, taxRatePercent: Number(e.target.value) })
-                  }
-                  className="mt-1 w-full px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm"
-                />
-              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  await fetch("/api/admin/settings", {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ settings }),
+                  });
+                  showToast("Settings saved!");
+                }}
+                className="px-5 py-2.5 rounded-xl bg-[#478D19] text-white text-xs font-bold cursor-pointer"
+              >
+                Save Settings
+              </button>
             </div>
-            <div>
-              <label className="text-xs font-semibold text-gray-600">Hero Title</label>
-              <input
-                value={settings.heroTitle}
-                onChange={(e) => setSettings({ ...settings, heroTitle: e.target.value })}
-                className="mt-1 w-full px-3 py-2 rounded-xl border border-[#DCE8CF] text-sm"
-              />
-            </div>
-            <button
-              type="button"
-              onClick={async () => {
-                await fetch("/api/admin/settings", {
-                  method: "PATCH",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ settings }),
-                });
-                showToast("Settings saved!");
-              }}
-              className="px-5 py-2.5 rounded-xl bg-[#478D19] text-white text-xs font-bold cursor-pointer"
-            >
-              Save Settings
-            </button>
-          </div>
+          )}
 
           <div className="bg-white rounded-2xl border border-[#E5EEDB] p-5 space-y-3">
             <h2 className="font-bold text-sm">Configured Delivery Slots</h2>

@@ -18,6 +18,7 @@ import { useApp } from "../context/AppContext";
 import { useExpoLocation } from "../hooks/useExpoLocation";
 import { CategoryItem, ProductItem } from "../types";
 import { ProductCard } from "../components/ProductCard";
+import { LANGUAGE_OPTIONS } from "../i18n";
 import { COLORS, PASTEL_BG, SHADOW } from "../theme";
 
 const HERO_SLIDES = [
@@ -58,7 +59,7 @@ const HERO_SLIDES = [
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
-  const { user, selectedAddress, unreadCount } = useApp();
+  const { user, selectedAddress, unreadCount, language, setLanguage, t } = useApp();
   const { addressText, refreshLocation } = useExpoLocation();
 
   const [categories, setCategories] = useState<CategoryItem[]>([]);
@@ -200,9 +201,31 @@ export function HomeScreen() {
       >
         <Ionicons name="search" size={17} color={COLORS.muted} />
         <Text style={styles.searchPlaceholder}>
-          Search vegetables, fruits, herbs...
+          {t("searchPlaceholder")}
         </Text>
       </TouchableOpacity>
+
+      {/* Language Selector Bar (English -> Telugu -> Hindi -> Urdu) */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.langBar}
+      >
+        {LANGUAGE_OPTIONS.map((opt) => {
+          const active = language === opt.code;
+          return (
+            <TouchableOpacity
+              key={opt.code}
+              onPress={() => setLanguage(opt.code)}
+              style={[styles.langChip, active && styles.langChipActive]}
+            >
+              <Text style={[styles.langText, active && styles.langTextActive]}>
+                {opt.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
 
       {/* Account Mode Banner */}
       <View style={styles.modeBanner}>
@@ -216,11 +239,11 @@ export function HomeScreen() {
             ? user.accountType === "B2B"
               ? `B2B Wholesale (${user.businessStatus})`
               : `Hi ${user.name.split(" ")[0]} • B2C Fresh Retail`
-            : "Sign in for B2B bulk rates & live order tracking"}
+            : t("b2bBanner")}
         </Text>
         {!user && (
           <TouchableOpacity onPress={() => navigation.navigate("Login")}>
-            <Text style={styles.modeLink}>Sign In</Text>
+            <Text style={styles.modeLink}>{t("signIn")}</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -236,17 +259,21 @@ export function HomeScreen() {
           <View style={styles.heroBadge}>
             <Text style={styles.heroBadgeText}>{activeHero.badge}</Text>
           </View>
-          <Text style={styles.heroTitle}>{activeHero.titleTop}</Text>
-          <Text style={styles.heroTitleAccent}>{activeHero.titleBottom}</Text>
+          <Text style={styles.heroTitle}>
+            {language === "en" ? activeHero.titleTop : t("heroTitle")}
+          </Text>
+          {language === "en" && (
+            <Text style={styles.heroTitleAccent}>{activeHero.titleBottom}</Text>
+          )}
           <Text style={styles.heroSub} numberOfLines={2}>
-            {activeHero.subtitle}
+            {language === "en" ? activeHero.subtitle : t("heroSub")}
           </Text>
           <View style={styles.heroBtns}>
             <TouchableOpacity
               onPress={() => navigation.navigate("Categories")}
               style={styles.heroPrimaryBtn}
             >
-              <Text style={styles.heroPrimaryText}>Order Now</Text>
+              <Text style={styles.heroPrimaryText}>{t("orderNow")}</Text>
               <Ionicons name="arrow-forward" size={15} color={COLORS.white} />
             </TouchableOpacity>
             {!user && (
@@ -254,7 +281,7 @@ export function HomeScreen() {
                 onPress={() => navigation.navigate("Register", { initialType: "B2B" })}
                 style={styles.heroSecondaryBtn}
               >
-                <Text style={styles.heroSecondaryText}>B2B Bulk</Text>
+                <Text style={styles.heroSecondaryText}>{t("b2bBulk")}</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -274,11 +301,11 @@ export function HomeScreen() {
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
           <View>
-            <Text style={styles.sectionTitle}>Shop by Category</Text>
-            <Text style={styles.sectionSub}>Handpicked farm produce</Text>
+            <Text style={styles.sectionTitle}>{t("shopByCategory")}</Text>
+            <Text style={styles.sectionSub}>{t("freshProduce")}</Text>
           </View>
           <TouchableOpacity onPress={() => navigation.navigate("Categories")}>
-            <Text style={styles.seeAll}>View All</Text>
+            <Text style={styles.seeAll}>{t("viewAll")}</Text>
           </TouchableOpacity>
         </View>
 
@@ -327,17 +354,17 @@ export function HomeScreen() {
       <View style={styles.trustGrid}>
         <View style={styles.trustItem}>
           <Ionicons name="checkmark-circle" size={22} color={COLORS.primaryGreen} />
-          <Text style={styles.trustTitle}>Triple Sorted</Text>
+          <Text style={styles.trustTitle}>{t("tripleSorted")}</Text>
           <Text style={styles.trustSub}>Hygienically packed</Text>
         </View>
         <View style={styles.trustItem}>
           <Ionicons name="time" size={22} color={COLORS.brandOrange} />
-          <Text style={styles.trustTitle}>Next-Day 6 AM</Text>
+          <Text style={styles.trustTitle}>{t("nextDay6am")}</Text>
           <Text style={styles.trustSub}>Morning slot delivery</Text>
         </View>
         <View style={styles.trustItem}>
           <Ionicons name="shield-checkmark" size={22} color={COLORS.brandPurple} />
-          <Text style={styles.trustTitle}>B2B & B2C</Text>
+          <Text style={styles.trustTitle}>{t("b2bAndB2c")}</Text>
           <Text style={styles.trustSub}>Wholesale bulk tiers</Text>
         </View>
       </View>
@@ -431,6 +458,25 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: COLORS.muted,
   },
+  langBar: {
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    gap: 8,
+  },
+  langChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  langChipActive: {
+    backgroundColor: COLORS.primaryGreen,
+    borderColor: COLORS.primaryGreen,
+  },
+  langText: { fontSize: 12, fontWeight: "700", color: COLORS.darkGreen },
+  langTextActive: { color: COLORS.white },
   brandTitle: {
     fontSize: 16,
     fontWeight: "900",

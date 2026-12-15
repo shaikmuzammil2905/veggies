@@ -459,6 +459,64 @@ export async function POST(req: NextRequest) {
         data: { orderNumber: order.orderNumber },
       });
 
+      await appendS3Order({
+        id: order.id,
+        orderNumber: order.orderNumber,
+        userId: user.id,
+        buyerAccountType: order.buyerAccountType,
+        status: order.status,
+        paymentMethod: order.paymentMethod,
+        paymentStatus: order.paymentStatus,
+        subtotal: order.subtotal,
+        discount: order.discount,
+        deliveryCharge: order.deliveryCharge,
+        taxAmount: order.taxAmount,
+        totalAmount: order.totalAmount,
+        addressSnapshot: order.addressSnapshot,
+        deliveryDate: order.deliveryDate,
+        deliverySlotLabel: order.deliverySlotLabel,
+        items: order.items.map((it) => ({
+          id: it.id,
+          productId: it.productId,
+          productName: it.productName,
+          unit: it.unit,
+          quantity: it.quantity,
+          unitPrice: it.unitPrice,
+          lineTotal: it.lineTotal,
+        })),
+        statusHistory: [
+          {
+            id: `sh-${order.orderNumber}-0`,
+            status: order.status,
+            note: "Order placed",
+            updatedBy: user.name || "Customer",
+            createdAt: new Date().toISOString(),
+          },
+        ],
+        user: {
+          id: user.id,
+          name: user.name || "Customer",
+          mobile: user.mobile || "",
+          email: user.email || null,
+          accountType: order.buyerAccountType,
+          businessProfile: null,
+        },
+        payment: order.payment
+          ? {
+              id: order.payment.id,
+              gateway: order.payment.gateway,
+              gatewayOrderId: order.payment.gatewayOrderId,
+              gatewayPaymentId: order.payment.gatewayPaymentId,
+              amount: order.payment.amount,
+              status: order.payment.status,
+              createdAt: new Date().toISOString(),
+            }
+          : null,
+        invoice: null,
+        riderAssignment: null,
+        createdAt: new Date().toISOString(),
+      }).catch(() => {});
+
       return NextResponse.json({
         ok: true,
         requiresPayment: false,

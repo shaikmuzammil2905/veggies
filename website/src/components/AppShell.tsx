@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { useApp } from "./AppProvider";
+import { LANGUAGE_OPTIONS } from "@/lib/i18n";
 
 interface SearchSuggestion {
   id: string;
@@ -37,7 +38,7 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, cartSummary, selectedAddress } = useApp();
+  const { user, cartSummary, selectedAddress, language, setLanguage, t } = useApp();
 
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<SearchSuggestion[]>([]);
@@ -145,10 +146,26 @@ export function AppShell({
                   setQuery(e.target.value);
                   setShowDropdown(true);
                 }}
-                placeholder="Search vegetables, fruits, herbs..."
+                placeholder={t("searchPlaceholder")}
                 className="w-full pl-10 pr-4 py-2 rounded-xl border border-[#DCE8CF] bg-[#FAFCF7] text-sm focus:outline-none focus:ring-2 focus:ring-[#478D19]"
               />
             </form>
+            <div className="flex items-center gap-1.5 mt-1.5">
+              {LANGUAGE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.code}
+                  type="button"
+                  onClick={() => setLanguage(opt.code)}
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold transition cursor-pointer ${
+                    language === opt.code
+                      ? "bg-[#478D19] text-white shadow-2xs"
+                      : "bg-[#EFF8E5] text-[#28630E] hover:bg-[#DCE8CF]"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
             {showDropdown && suggestions.length > 0 && (
               <div className="absolute top-full left-0 right-0 mt-1.5 bg-white rounded-2xl shadow-xl border border-[#E5EEDB] overflow-hidden z-50">
                 {suggestions.map((s) => (
@@ -278,10 +295,26 @@ export function AppShell({
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search vegetables, fruits, herbs..."
+                placeholder={t("searchPlaceholder")}
                 className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#DCE8CF] bg-[#FAFCF7] text-sm focus:outline-none focus:ring-2 focus:ring-[#478D19]"
               />
             </form>
+            <div className="flex items-center gap-1.5 pt-1 overflow-x-auto no-scrollbar">
+              {LANGUAGE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.code}
+                  type="button"
+                  onClick={() => setLanguage(opt.code)}
+                  className={`px-3 py-1 rounded-full text-xs font-bold shrink-0 transition cursor-pointer ${
+                    language === opt.code
+                      ? "bg-[#478D19] text-white shadow-2xs"
+                      : "bg-[#EFF8E5] text-[#28630E]"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
         )}
       </header>

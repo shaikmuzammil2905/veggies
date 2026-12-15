@@ -22,6 +22,7 @@ import {
   syncPushTokenWithBackend,
 } from "../services/notifications";
 import { BannerPayload } from "../components/InAppNotificationBanner";
+import { AppLanguage, translate } from "../i18n";
 
 const EMPTY_SUMMARY: CartSummary = {
   itemCount: 0,
@@ -84,6 +85,9 @@ interface AppContextValue {
   clearAllNotifications: () => Promise<void>;
   sendTestPush: () => Promise<void>;
   logout: () => Promise<void>;
+  language: AppLanguage;
+  setLanguage: (lang: AppLanguage) => Promise<void>;
+  t: (key: string) => string;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -107,6 +111,24 @@ export function AppProvider({
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [banner, setBanner] = useState<BannerPayload | null>(null);
+  const [language, setLanguageState] = useState<AppLanguage>("en");
+
+  useEffect(() => {
+    AsyncStorage.getItem("veggies_lang")
+      .then((saved) => {
+        if (saved && ["en", "te", "hi", "ur"].includes(saved)) {
+          setLanguageState(saved as AppLanguage);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const setLanguage = useCallback(async (lang: AppLanguage) => {
+    setLanguageState(lang);
+    await AsyncStorage.setItem("veggies_lang", lang).catch(() => {});
+  }, []);
+
+  const t = useCallback((key: string) => translate(language, key), [language]);
 
   const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -741,6 +763,9 @@ export function AppProvider({
         clearAllNotifications,
         sendTestPush,
         logout,
+        language,
+        setLanguage,
+        t,
       }}
     >
       {children}

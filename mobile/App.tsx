@@ -37,7 +37,7 @@ const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
 function MainTabs() {
-  const { cartSummary } = useApp();
+  const { cartSummary, t } = useApp();
   const insets = useSafeAreaInsets();
   const bottomPad = Math.max(insets.bottom, 8);
 
@@ -75,18 +75,18 @@ function MainTabs() {
       <Tab.Screen
         name="HomeTab"
         component={HomeScreen}
-        options={{ title: "Home", headerShown: false }}
+        options={{ title: t("home"), headerShown: false }}
       />
       <Tab.Screen
         name="CategoriesTab"
         component={CategoriesScreen}
-        options={{ title: "Categories" }}
+        options={{ title: t("categories") }}
       />
       <Tab.Screen
         name="CartTab"
         component={CartScreen}
         options={{
-          title: "Basket",
+          title: t("basket"),
           tabBarBadge: cartSummary.itemCount > 0 ? cartSummary.itemCount : undefined,
           tabBarBadgeStyle: { backgroundColor: COLORS.brandOrange, color: COLORS.white },
         }}
@@ -94,12 +94,12 @@ function MainTabs() {
       <Tab.Screen
         name="OrdersTab"
         component={OrdersScreen}
-        options={{ title: "Orders" }}
+        options={{ title: t("orders") }}
       />
       <Tab.Screen
         name="AccountTab"
         component={AccountScreen}
-        options={{ title: "Account" }}
+        options={{ title: t("account") }}
       />
     </Tab.Navigator>
   );
