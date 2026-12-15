@@ -147,6 +147,8 @@ export default function CheckoutPage() {
           slotId: selectedSlot.id,
           paymentMethod,
           idempotencyKey,
+          items: cartItems,
+          address: activeAddress,
         }),
       });
       const data = await res.json();

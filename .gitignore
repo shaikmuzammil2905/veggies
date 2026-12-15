@@ -4,6 +4,7 @@ node_modules/
 .env
 .env*.local
 *.pem
+*.csv
 client_secret_*.json
 dist/
 build/

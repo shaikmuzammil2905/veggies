@@ -10,7 +10,8 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
-import { apiFetch } from "../api/client";
+import * as WebBrowser from "expo-web-browser";
+import { apiFetch, getApiBaseUrl } from "../api/client";
 import { useApp } from "../context/AppContext";
 import { ScreenBackground } from "../components/ScreenBackground";
 import { DeliverySlot } from "../types";
@@ -24,8 +25,15 @@ const PAYMENT_METHODS = [
 
 export function CheckoutScreen() {
   const navigation = useNavigation<any>();
-  const { user, cartSummary, selectedAddress, refreshCart, refreshNotifications, showInAppBanner } =
-    useApp();
+  const {
+    user,
+    cartItems,
+    cartSummary,
+    selectedAddress,
+    clearCart,
+    refreshNotifications,
+    showInAppBanner,
+  } = useApp();
 
   const [slots, setSlots] = useState<DeliverySlot[]>([]);
   const [nextDayDate, setNextDayDate] = useState("Tomorrow Morning");
@@ -63,23 +71,101 @@ export function CheckoutScreen() {
       const idempotencyKey = `mob-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const res = await apiFetch<{
         ok: boolean;
+        requiresPayment?: boolean;
+        gatewayMode?: "RAZORPAY" | "SANDBOX";
+        razorpayKeyId?: string;
+        razorpayOrderId?: string;
+        amount?: number;
         order?: { id: string; orderNumber: string; totalAmount: number };
       }>("/api/orders", {
         method: "POST",
         body: JSON.stringify({
           addressId: selectedAddress.id,
+          slotId: selectedSlotId || undefined,
           deliverySlotId: selectedSlotId || undefined,
           paymentMethod,
           deliveryNotes: notes.trim() || undefined,
           idempotencyKey,
+          items: cartItems,
+          address: selectedAddress,
         }),
       });
 
-      await Promise.all([refreshCart(), refreshNotifications()]);
+      const orderId = res.order?.id || "";
+      const orderNumber = res.order?.orderNumber || "TVG-NEW";
+      const totalAmt = res.order?.totalAmount ?? cartSummary.totalPayable;
+
+      if (res.requiresPayment && res.gatewayMode === "RAZORPAY" && res.razorpayKeyId && res.razorpayOrderId) {
+        const baseUrl = getApiBaseUrl().replace(/\/+$/, "");
+        const payUrl =
+          `${baseUrl}/api/payments/razorpay-page` +
+          `?key=${encodeURIComponent(res.razorpayKeyId)}` +
+          `&rpOrderId=${encodeURIComponent(res.razorpayOrderId)}` +
+          `&amount=${encodeURIComponent(String(res.amount || Math.round(totalAmt * 100)))}` +
+          `&orderNumber=${encodeURIComponent(orderNumber)}` +
+          `&name=${encodeURIComponent(user?.name || "Customer")}` +
+          `&email=${encodeURIComponent(user?.email || "")}` +
+          `&contact=${encodeURIComponent(selectedAddress.mobile || user?.mobile || "")}`;
+
+        const browserRes = await WebBrowser.openAuthSessionAsync(
+          payUrl,
+          "theveggies://payment/callback"
+        );
+
+        if (browserRes.type === "success" && browserRes.url) {
+          const queryPart = browserRes.url.split("?")[1] || "";
+          const params = new URLSearchParams(queryPart);
+          const status = params.get("status");
+
+          if (status === "success") {
+            await apiFetch("/api/payments/verify", {
+              method: "POST",
+              body: JSON.stringify({
+                orderId,
+                orderNumber,
+                razorpay_payment_id: params.get("razorpay_payment_id") || "",
+                razorpay_order_id: params.get("razorpay_order_id") || res.razorpayOrderId,
+                razorpay_signature: params.get("razorpay_signature") || "",
+                outcome: "PAID",
+              }),
+            });
+            await clearCart();
+            await refreshNotifications();
+            navigation.replace("OrderSuccess", {
+              orderNumber,
+              totalAmount: totalAmt,
+              deliveryDate: nextDayDate,
+            });
+            return;
+          }
+
+          await apiFetch("/api/payments/verify", {
+            method: "POST",
+            body: JSON.stringify({ orderId, outcome: "FAILED" }),
+          }).catch(() => {});
+
+          showInAppBanner({
+            title: "Payment Not Completed",
+            message: params.get("error") || "Payment was cancelled or failed.",
+            type: "ERROR",
+          });
+          return;
+        }
+
+        showInAppBanner({
+          title: "Payment Cancelled",
+          message: "You closed Razorpay checkout before completing payment.",
+          type: "ERROR",
+        });
+        return;
+      }
+
+      await clearCart();
+      await refreshNotifications();
 
       navigation.replace("OrderSuccess", {
-        orderNumber: res.order?.orderNumber || "TVG-NEW",
-        totalAmount: res.order?.totalAmount ?? cartSummary.totalPayable,
+        orderNumber,
+        totalAmount: totalAmt,
         deliveryDate: nextDayDate,
       });
     } catch (err) {
