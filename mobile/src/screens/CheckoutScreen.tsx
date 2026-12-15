@@ -32,6 +32,7 @@ export function CheckoutScreen() {
     selectedAddress,
     clearCart,
     addLocalOrder,
+    addLocalNotification,
     refreshNotifications,
     showInAppBanner,
   } = useApp();
@@ -137,6 +138,12 @@ export function CheckoutScreen() {
                 paymentStatus: "PAID",
               });
             }
+            await addLocalNotification({
+              title: "Order Confirmed!",
+              message: `Order #${orderNumber} (₹${totalAmt}) paid & scheduled for ${nextDayDate}.`,
+              type: "ORDER",
+              link: orderNumber,
+            });
             await refreshNotifications();
             navigation.replace("OrderSuccess", {
               orderNumber,
@@ -172,6 +179,12 @@ export function CheckoutScreen() {
       if (res.order) {
         await addLocalOrder(res.order);
       }
+      await addLocalNotification({
+        title: "Order Confirmed!",
+        message: `Order #${orderNumber} (₹${totalAmt}) placed for ${nextDayDate}.`,
+        type: "ORDER",
+        link: orderNumber,
+      });
       await refreshNotifications();
 
       navigation.replace("OrderSuccess", {

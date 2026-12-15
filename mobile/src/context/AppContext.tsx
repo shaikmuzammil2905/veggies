@@ -58,6 +58,12 @@ interface AppContextValue {
   setSelectedAddressId: (id: string) => void;
   addLocalAddress: (addr: Address) => Promise<void>;
   addLocalOrder: (order: OrderRecord) => Promise<void>;
+  addLocalNotification: (params: {
+    title: string;
+    message: string;
+    type?: string;
+    link?: string | null;
+  }) => Promise<void>;
   notifications: NotificationItem[];
   unreadCount: number;
   banner: BannerPayload | null;
@@ -184,16 +190,35 @@ export function AppProvider({
     }
   }, []);
 
-  const refreshNotifications = useCallback(async () => {
+  const refreshNotifications = useCallback(async (explicitUserId?: string) => {
+    const targetId = explicitUserId || user?.id;
+    let savedLocal: NotificationItem[] = [];
+    if (targetId) {
+      try {
+        const raw = await AsyncStorage.getItem(`veggies_notifications_${targetId}`);
+        savedLocal = raw ? (JSON.parse(raw) as NotificationItem[]) : [];
+      } catch {
+        savedLocal = [];
+      }
+    }
+
     try {
       const data = await apiFetch<{ notifications?: NotificationItem[] }>("/api/notifications", {
         cache: "no-store",
       });
-      setNotifications(data.notifications || []);
+      const apiList = data.notifications || [];
+      const apiIds = new Set(apiList.map((n) => n.id));
+      const merged = [
+        ...apiList,
+        ...savedLocal.filter((n) => !apiIds.has(n.id)),
+      ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      setNotifications(merged);
     } catch {
-      // ignore
+      if (savedLocal.length > 0) {
+        setNotifications(savedLocal);
+      }
     }
-  }, []);
+  }, [user?.id]);
 
   const registerAndSyncPush = useCallback(async (loggedInUser: UserSession | null) => {
     const token = await registerForExpoPushNotificationsAsync();
@@ -264,7 +289,7 @@ export function AppProvider({
         await Promise.all([
           refreshCart(current.id),
           refreshWishlist(),
-          refreshNotifications(),
+          refreshNotifications(current.id),
         ]);
         registerAndSyncPush(current);
       } else {
@@ -491,17 +516,28 @@ export function AppProvider({
 
   const markNotificationRead = useCallback(
     async (id?: string) => {
+      setNotifications((prev) => {
+        const updated = prev.map((n) =>
+          !id || n.id === id ? { ...n, isRead: true } : n
+        );
+        if (user?.id) {
+          AsyncStorage.setItem(
+            `veggies_notifications_${user.id}`,
+            JSON.stringify(updated.filter((n) => n.id.startsWith("loc-")))
+          ).catch(() => {});
+        }
+        return updated;
+      });
       try {
         await apiFetch("/api/notifications", {
           method: "PATCH",
           body: JSON.stringify(id ? { id } : { markAll: true }),
         });
-        await refreshNotifications();
       } catch {
-        // ignore
+        // keep local read state
       }
     },
-    [refreshNotifications]
+    [user?.id]
   );
 
   const sendTestPush = useCallback(async () => {
@@ -560,6 +596,46 @@ export function AppProvider({
     [localOrders, user?.id]
   );
 
+  const addLocalNotification = useCallback(
+    async (params: {
+      title: string;
+      message: string;
+      type?: string;
+      link?: string | null;
+    }) => {
+      const item: NotificationItem = {
+        id: `loc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        title: params.title,
+        message: params.message,
+        type: params.type || "ORDER",
+        isRead: false,
+        link: params.link || null,
+        createdAt: new Date().toISOString(),
+      };
+      setNotifications((prev) => {
+        const next = [item, ...prev];
+        if (user?.id) {
+          AsyncStorage.setItem(
+            `veggies_notifications_${user.id}`,
+            JSON.stringify(next.filter((n) => n.id.startsWith("loc-")))
+          ).catch(() => {});
+        }
+        return next;
+      });
+      showInAppBanner({
+        title: params.title,
+        message: params.message,
+        type: "INFO",
+      });
+      scheduleLocalExpoNotification({
+        title: params.title,
+        body: params.message,
+        data: params.link ? { link: params.link } : {},
+      }).catch(() => {});
+    },
+    [showInAppBanner, user?.id]
+  );
+
   const logout = useCallback(async () => {
     try {
       if (expoPushToken) {
@@ -603,6 +679,7 @@ export function AppProvider({
         setSelectedAddressId,
         addLocalAddress,
         addLocalOrder,
+        addLocalNotification,
         notifications,
         unreadCount,
         banner,
