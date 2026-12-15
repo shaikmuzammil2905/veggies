@@ -122,78 +122,68 @@ export async function POST(req: NextRequest) {
       });
     };
 
-    if (idempotencyKey) {
-      const existingOrder = await prisma.order.findUnique({
-        where: { idempotencyKey },
-        include: { items: true, invoice: true, payment: true },
-      });
-      if (existingOrder) {
-        return NextResponse.json({ order: existingOrder, duplicate: true });
-      }
-    }
-
-    const settings = await prisma.storeSettings.findUnique({ where: { id: "default" } });
-    if (
-      user.accountType === "B2B" &&
-      user.businessStatus !== "APPROVED" &&
-      !settings?.b2bOrderBeforeApproval
-    ) {
-      return NextResponse.json(
-        { error: "Your B2B business account is pending admin approval before placing orders." },
-        { status: 403 }
-      );
-    }
-
-    const isApprovedB2B = user.accountType === "B2B" && user.businessStatus === "APPROVED";
-    if (paymentMethod === "COD" && (!isApprovedB2B || !user.businessProfile?.allowPayLater)) {
-      return NextResponse.json(
-        { error: "Cash on Delivery / Pay Later is only available for approved business accounts." },
-        { status: 403 }
-      );
-    }
-
-    let address = null;
     try {
-      address = await prisma.address.findFirst({
+      if (idempotencyKey) {
+        const existingOrder = await prisma.order.findUnique({
+          where: { idempotencyKey },
+          include: { items: true, invoice: true, payment: true },
+        });
+        if (existingOrder) {
+          return NextResponse.json({ order: existingOrder, duplicate: true });
+        }
+      }
+
+      const settings = await prisma.storeSettings.findUnique({ where: { id: "default" } });
+      if (
+        user.accountType === "B2B" &&
+        user.businessStatus !== "APPROVED" &&
+        !settings?.b2bOrderBeforeApproval
+      ) {
+        return NextResponse.json(
+          { error: "Your B2B business account is pending admin approval before placing orders." },
+          { status: 403 }
+        );
+      }
+
+      const isApprovedB2B = user.accountType === "B2B" && user.businessStatus === "APPROVED";
+
+      const address = await prisma.address.findFirst({
         where: { id: addressId, userId: user.id },
       });
-    } catch {
-      return await createStatelessOrder();
-    }
-    if (!address && clientItems.length > 0 && clientAddress) {
-      return await createStatelessOrder();
-    }
-    if (!address) {
-      return NextResponse.json({ error: "Please select a valid delivery address." }, { status: 400 });
-    }
+      if (!address && clientItems.length > 0 && clientAddress) {
+        return await createStatelessOrder();
+      }
+      if (!address) {
+        return NextResponse.json({ error: "Please select a valid delivery address." }, { status: 400 });
+      }
 
-    const slot =
-      (await prisma.deliverySlot.findFirst({
-        where: { ...(slotId ? { id: slotId } : {}), isActive: true },
-        orderBy: { displayOrder: "asc" },
-      })) || null;
-    if (!slot) {
-      return NextResponse.json({ error: "Please select an active delivery slot." }, { status: 400 });
-    }
+      const slot =
+        (await prisma.deliverySlot.findFirst({
+          where: { ...(slotId ? { id: slotId } : {}), isActive: true },
+          orderBy: { displayOrder: "asc" },
+        })) || null;
+      if (!slot) {
+        return await createStatelessOrder();
+      }
 
-    const cartItems = await prisma.cartItem.findMany({
-      where: { userId: user.id },
-      include: {
-        product: {
-          include: {
-            images: { orderBy: { displayOrder: "asc" } },
-            bulkTiers: { orderBy: { minQty: "asc" } },
+      const cartItems = await prisma.cartItem.findMany({
+        where: { userId: user.id },
+        include: {
+          product: {
+            include: {
+              images: { orderBy: { displayOrder: "asc" } },
+              bulkTiers: { orderBy: { minQty: "asc" } },
+            },
           },
         },
-      },
-    });
+      });
 
-    if (cartItems.length === 0 && clientItems.length > 0) {
-      return await createStatelessOrder();
-    }
-    if (cartItems.length === 0) {
-      return NextResponse.json({ error: "Your cart is empty." }, { status: 400 });
-    }
+      if (cartItems.length === 0 && clientItems.length > 0) {
+        return await createStatelessOrder();
+      }
+      if (cartItems.length === 0) {
+        return NextResponse.json({ error: "Your cart is empty." }, { status: 400 });
+      }
 
     let subtotal = 0;
     let retailTotal = 0;
@@ -413,6 +403,12 @@ export async function POST(req: NextRequest) {
       amount: Math.round(totalAmount * 100),
       order,
     });
+    } catch (dbErr) {
+      if (clientItems.length > 0) {
+        return await createStatelessOrder();
+      }
+      throw dbErr;
+    }
   } catch (error) {
     console.error("POST /api/orders error:", error);
     return NextResponse.json({ error: "Failed to place order." }, { status: 500 });

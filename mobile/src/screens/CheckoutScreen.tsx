@@ -14,7 +14,7 @@ import * as WebBrowser from "expo-web-browser";
 import { apiFetch, getApiBaseUrl } from "../api/client";
 import { useApp } from "../context/AppContext";
 import { ScreenBackground } from "../components/ScreenBackground";
-import { DeliverySlot } from "../types";
+import { DeliverySlot, OrderRecord } from "../types";
 import { COLORS, SHADOW } from "../theme";
 
 const PAYMENT_METHODS = [
@@ -31,6 +31,7 @@ export function CheckoutScreen() {
     cartSummary,
     selectedAddress,
     clearCart,
+    addLocalOrder,
     refreshNotifications,
     showInAppBanner,
   } = useApp();
@@ -76,7 +77,7 @@ export function CheckoutScreen() {
         razorpayKeyId?: string;
         razorpayOrderId?: string;
         amount?: number;
-        order?: { id: string; orderNumber: string; totalAmount: number };
+        order?: OrderRecord;
       }>("/api/orders", {
         method: "POST",
         body: JSON.stringify({
@@ -130,6 +131,12 @@ export function CheckoutScreen() {
               }),
             });
             await clearCart();
+            if (res.order) {
+              await addLocalOrder({
+                ...res.order,
+                paymentStatus: "PAID",
+              });
+            }
             await refreshNotifications();
             navigation.replace("OrderSuccess", {
               orderNumber,
@@ -161,6 +168,9 @@ export function CheckoutScreen() {
       }
 
       await clearCart();
+      if (res.order) {
+        await addLocalOrder(res.order);
+      }
       await refreshNotifications();
 
       navigation.replace("OrderSuccess", {

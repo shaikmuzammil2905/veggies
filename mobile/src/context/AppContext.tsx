@@ -13,6 +13,7 @@ import {
   CartItem,
   CartSummary,
   NotificationItem,
+  OrderRecord,
   UserSession,
 } from "../types";
 import {
@@ -52,9 +53,11 @@ interface AppContextValue {
   cartSummary: CartSummary;
   wishlistIds: string[];
   addresses: Address[];
+  localOrders: OrderRecord[];
   selectedAddress: Address | null;
   setSelectedAddressId: (id: string) => void;
   addLocalAddress: (addr: Address) => Promise<void>;
+  addLocalOrder: (order: OrderRecord) => Promise<void>;
   notifications: NotificationItem[];
   unreadCount: number;
   banner: BannerPayload | null;
@@ -92,6 +95,7 @@ export function AppProvider({
   const [cartSummary, setCartSummary] = useState<CartSummary>(EMPTY_SUMMARY);
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
   const [addresses, setAddresses] = useState<Address[]>([]);
+  const [localOrders, setLocalOrders] = useState<OrderRecord[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [banner, setBanner] = useState<BannerPayload | null>(null);
@@ -250,6 +254,13 @@ export function AppProvider({
           setSelectedAddressId(null);
         }
 
+        try {
+          const savedOrdersRaw = await AsyncStorage.getItem(`veggies_orders_${current.id}`);
+          setLocalOrders(savedOrdersRaw ? (JSON.parse(savedOrdersRaw) as OrderRecord[]) : []);
+        } catch {
+          setLocalOrders([]);
+        }
+
         await Promise.all([
           refreshCart(current.id),
           refreshWishlist(),
@@ -258,6 +269,7 @@ export function AppProvider({
         registerAndSyncPush(current);
       } else {
         setAddresses([]);
+        setLocalOrders([]);
         setSelectedAddressId(null);
         setNotifications([]);
         await refreshCart("guest");
@@ -534,6 +546,20 @@ export function AppProvider({
     [addresses, user?.id]
   );
 
+  const addLocalOrder = useCallback(
+    async (order: OrderRecord) => {
+      const next = [order, ...localOrders.filter((o) => o.orderNumber !== order.orderNumber)];
+      setLocalOrders(next);
+      if (user?.id) {
+        await AsyncStorage.setItem(
+          `veggies_orders_${user.id}`,
+          JSON.stringify(next)
+        ).catch(() => {});
+      }
+    },
+    [localOrders, user?.id]
+  );
+
   const logout = useCallback(async () => {
     try {
       if (expoPushToken) {
@@ -547,6 +573,7 @@ export function AppProvider({
       await setAuthToken(null);
       setUser(null);
       setAddresses([]);
+      setLocalOrders([]);
       setSelectedAddressId(null);
       setCartItems([]);
       setCartSummary(EMPTY_SUMMARY);
@@ -571,9 +598,11 @@ export function AppProvider({
         cartSummary,
         wishlistIds,
         addresses,
+        localOrders,
         selectedAddress,
         setSelectedAddressId,
         addLocalAddress,
+        addLocalOrder,
         notifications,
         unreadCount,
         banner,

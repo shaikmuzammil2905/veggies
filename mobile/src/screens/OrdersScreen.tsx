@@ -17,7 +17,7 @@ import { COLORS, SHADOW } from "../theme";
 
 export function OrdersScreen() {
   const navigation = useNavigation<any>();
-  const { user, refreshCart, showInAppBanner } = useApp();
+  const { user, localOrders, refreshCart, showInAppBanner } = useApp();
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -35,17 +35,25 @@ export function OrdersScreen() {
         `/api/orders?type=${accountMode}`,
         { cache: "no-store" }
       );
-      const strictOrders = (res.orders || []).filter(
+      const apiOrders = (res.orders || []).filter(
         (o) => o.buyerAccountType === accountMode
       );
-      setOrders(strictOrders);
+      const apiNums = new Set(apiOrders.map((o) => o.orderNumber));
+      const merged = [
+        ...apiOrders,
+        ...localOrders.filter(
+          (o) => o.buyerAccountType === accountMode && !apiNums.has(o.orderNumber)
+        ),
+      ];
+      setOrders(merged);
     } catch {
-      // ignore
+      const accountMode = user.accountType === "B2B" ? "B2B" : "B2C";
+      setOrders(localOrders.filter((o) => o.buyerAccountType === accountMode));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [user]);
+  }, [localOrders, user]);
 
   useEffect(() => {
     loadOrders();
