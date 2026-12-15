@@ -79,10 +79,7 @@ export async function GET(req: NextRequest) {
   try {
     const totalCount = await prisma.product.count();
     if (totalCount === 0) {
-      return NextResponse.json(
-        { products: [] },
-        { headers: { "Cache-Control": "no-store, max-age=0" } }
-      );
+      return await buildFallback();
     }
 
     const where: Record<string, unknown> = {};
