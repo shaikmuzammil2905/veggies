@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { readS3Orders } from "@/lib/s3-orders";
 
 export const dynamic = "force-dynamic";
 
@@ -41,11 +42,33 @@ export async function GET(
   });
 
   if (!order) {
+    const s3Orders = await readS3Orders().catch(() => []);
+    const s3Match = s3Orders.find(
+      (o) =>
+        (o.id === id || o.orderNumber === id) &&
+        (user.role === "ADMIN" ||
+          user.role === "STAFF" ||
+          (o.userId === user.id && o.buyerAccountType === accountMode))
+    );
+    if (s3Match) {
+      return NextResponse.json({ order: s3Match });
+    }
     return NextResponse.json({ error: "Order not found." }, { status: 404 });
   }
 
   return NextResponse.json({ order });
   } catch {
+    const s3Orders = await readS3Orders().catch(() => []);
+    const s3Match = s3Orders.find(
+      (o) =>
+        (o.id === id || o.orderNumber === id) &&
+        (user.role === "ADMIN" ||
+          user.role === "STAFF" ||
+          (o.userId === user.id && o.buyerAccountType === accountMode))
+    );
+    if (s3Match) {
+      return NextResponse.json({ order: s3Match });
+    }
     return NextResponse.json({ error: "Order not found." }, { status: 404 });
   }
 }

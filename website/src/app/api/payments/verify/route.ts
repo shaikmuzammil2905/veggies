@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { generateInvoiceNumber } from "@/lib/pricing";
 import { createAndPushNotification } from "@/lib/expo-push";
 import { generateLedgerCode, roundQty } from "@/lib/handicraft-inventory";
+import { updateS3Order } from "@/lib/s3-orders";
 
 export const dynamic = "force-dynamic";
 
@@ -55,14 +56,32 @@ export async function POST(req: NextRequest) {
             { status: 400 }
           );
         }
+        const updatedS3 = await updateS3Order(orderId, (o) => ({
+          ...o,
+          paymentStatus: "PAID",
+          status: "CONFIRMED",
+          payment: o.payment
+            ? { ...o.payment, status: "PAID", gatewayPaymentId: razorpayPaymentId }
+            : o.payment,
+          statusHistory: [
+            ...(o.statusHistory || []),
+            {
+              id: `sh-${Date.now()}`,
+              status: "CONFIRMED",
+              note: "Payment verified via Razorpay",
+              updatedBy: "RAZORPAY",
+              createdAt: new Date().toISOString(),
+            },
+          ],
+        })).catch(() => null);
         return NextResponse.json({
           ok: true,
           stateless: true,
-          order: {
+          order: updatedS3 || {
             id: orderId,
             orderNumber: body.orderNumber || orderId.replace(/^ord-/, ""),
             paymentStatus: "PAID",
-            status: "PLACED",
+            status: "CONFIRMED",
           },
         });
       }

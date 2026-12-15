@@ -320,6 +320,14 @@ export async function requireAdmin() {
   return user;
 }
 
+export async function requireAdminOrStaff() {
+  const user = await getCurrentUser();
+  if (!user || (user.role !== "ADMIN" && user.role !== "STAFF")) {
+    return null;
+  }
+  return user;
+}
+
 export async function requireRider() {
   const user = await getCurrentUser();
   if (!user || user.role !== "RIDER") {

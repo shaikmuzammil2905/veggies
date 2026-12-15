@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
+import { updateS3Order } from "@/lib/s3-orders";
 
 export const dynamic = "force-dynamic";
 
@@ -45,18 +46,31 @@ export async function POST(req: NextRequest) {
           paymentStatus: "PAID",
           status: "CONFIRMED",
         },
-      });
+      }).catch(() => {});
+      await updateS3Order(razorpayOrderId, (o) => ({
+        ...o,
+        paymentStatus: "PAID",
+        status: "CONFIRMED",
+        payment: o.payment
+          ? { ...o.payment, status: "PAID", gatewayPaymentId: razorpayPaymentId || null }
+          : o.payment,
+      })).catch(() => null);
     } else if (razorpayOrderId && eventName === "payment.failed") {
       await prisma.payment.updateMany({
         where: { gatewayOrderId: razorpayOrderId },
         data: { status: "FAILED" },
-      });
+      }).catch(() => {});
       await prisma.order.updateMany({
         where: {
           payment: { gatewayOrderId: razorpayOrderId },
         },
         data: { paymentStatus: "FAILED" },
-      });
+      }).catch(() => {});
+      await updateS3Order(razorpayOrderId, (o) => ({
+        ...o,
+        paymentStatus: "FAILED",
+        payment: o.payment ? { ...o.payment, status: "FAILED" } : o.payment,
+      })).catch(() => null);
     }
 
     return NextResponse.json({ received: true });

@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdminOrStaff } from "@/lib/auth";
 import { getFallbackStore } from "@/lib/fallback-operations";
 import { sendExpoPushToUsers } from "@/lib/expo-push";
+import { readS3Orders, updateS3Order } from "@/lib/s3-orders";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const admin = await requireAdmin();
+  const admin = await requireAdminOrStaff();
   if (!admin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const status = req.nextUrl.searchParams.get("status");
@@ -64,52 +67,109 @@ export async function GET(req: NextRequest) {
       ];
     }
 
-    const totalCount = await prisma.order.count();
-    if (totalCount === 0) {
-      return NextResponse.json(
-        { orders: [] },
-        { headers: { "Cache-Control": "no-store, max-age=0" } }
-      );
-    }
-
-    const orders = await prisma.order.findMany({
-      where,
-      include: {
-        user: {
-          select: { id: true, name: true, mobile: true, email: true, accountType: true, businessProfile: true },
-        },
-        items: true,
-        statusHistory: { orderBy: { createdAt: "asc" } },
-        payment: true,
-        invoice: true,
-        riderAssignment: {
+    const [dbOrders, s3Orders] = await Promise.all([
+      prisma.order
+        .findMany({
+          where,
           include: {
-            rider: {
+            user: {
+              select: { id: true, name: true, mobile: true, email: true, accountType: true, businessProfile: true },
+            },
+            items: true,
+            statusHistory: { orderBy: { createdAt: "asc" } },
+            payment: true,
+            invoice: true,
+            riderAssignment: {
               include: {
-                user: { select: { name: true, mobile: true } },
+                rider: {
+                  include: {
+                    user: { select: { name: true, mobile: true } },
+                  },
+                },
               },
             },
           },
-        },
-      },
-      orderBy: { createdAt: "desc" },
+          orderBy: { createdAt: "desc" },
+        })
+        .catch(() => []),
+      readS3Orders().catch(() => []),
+    ]);
+
+    const filteredS3 = s3Orders.filter((o) => {
+      if (status && status !== "ALL" && o.status !== status) return false;
+      if (accountType && accountType !== "ALL" && o.buyerAccountType !== accountType) return false;
+      if (q) {
+        const ql = q.toLowerCase();
+        if (
+          !o.orderNumber.toLowerCase().includes(ql) &&
+          !o.user.name.toLowerCase().includes(ql) &&
+          !o.user.mobile.includes(ql)
+        ) {
+          return false;
+        }
+      }
+      return true;
     });
 
-    return NextResponse.json({ orders });
+    const dbNums = new Set(dbOrders.map((o) => o.orderNumber));
+    const orders = [
+      ...dbOrders,
+      ...filteredS3.filter((o) => !dbNums.has(o.orderNumber)),
+    ].sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+
+    return NextResponse.json(
+      { orders },
+      { headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
   } catch {
+    const s3Orders = await readS3Orders().catch(() => []);
+    if (s3Orders.length > 0) {
+      return NextResponse.json(
+        { orders: s3Orders },
+        { headers: { "Cache-Control": "no-store, max-age=0" } }
+      );
+    }
     return filterFallback();
   }
 }
 
 export async function PATCH(req: NextRequest) {
-  const admin = await requireAdmin();
+  const admin = await requireAdminOrStaff();
   if (!admin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const body = await req.json();
   const orderId = String(body.orderId || "");
   if (!orderId) return NextResponse.json({ error: "Order ID required." }, { status: 400 });
 
-  const updateFallback = () => {
+  const updateFallback = async () => {
+    const s3Updated = await updateS3Order(orderId, (o) => {
+      const nextStatus = body.status || o.status;
+      return {
+        ...o,
+        status: nextStatus,
+        deliveryDate: body.deliveryDate ?? o.deliveryDate,
+        expectedDeliveryTime: body.expectedDeliveryTime ?? o.expectedDeliveryTime,
+        deliveryNotes: body.deliveryNotes ?? o.deliveryNotes,
+        paymentStatus: body.paymentStatus ?? o.paymentStatus,
+        statusHistory: [
+          ...(o.statusHistory || []),
+          {
+            id: `sh-${Date.now()}`,
+            status: nextStatus,
+            note: body.note || body.deliveryNotes || `Order updated to ${nextStatus}`,
+            updatedBy: admin.name,
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      };
+    }).catch(() => null);
+    if (s3Updated) {
+      return NextResponse.json({ order: s3Updated });
+    }
+
     const store = getFallbackStore();
     const ord = store.orders.find((o) => o.id === orderId);
     if (!ord) return NextResponse.json({ error: "Order not found." }, { status: 404 });
@@ -131,7 +191,7 @@ export async function PATCH(req: NextRequest) {
 
   try {
     const existing = await prisma.order.findUnique({ where: { id: orderId } });
-    if (!existing) return updateFallback();
+    if (!existing) return await updateFallback();
 
     const nextStatus = body.status || existing.status;
 
@@ -190,6 +250,6 @@ export async function PATCH(req: NextRequest) {
 
     return NextResponse.json({ order: updated });
   } catch {
-    return updateFallback();
+    return await updateFallback();
   }
 }

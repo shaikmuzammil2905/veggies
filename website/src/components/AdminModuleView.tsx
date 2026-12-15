@@ -2000,14 +2000,14 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
 
           {/* Order Details, Complete Product List, Driver Assignment & A5 PDF Actions Modal */}
           {detailOrder && (
-            <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-              <div className="bg-white rounded-3xl border border-[#E5EEDB] max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-2xl">
-                <div className="flex items-center justify-between pb-3 border-b border-[#E5EEDB]">
-                  <div>
+          <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3 sm:p-4">
+              <div className="bg-white rounded-3xl border border-[#E5EEDB] max-w-2xl w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 pb-7 space-y-4 shadow-2xl">
+                <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#E5EEDB]">
+                  <div className="min-w-0">
                     <h2 className="font-extrabold text-lg text-[#1E5C0A]">
                       Order #{detailOrder.orderNumber}
                     </h2>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
                       Placed: {new Date(detailOrder.createdAt).toLocaleString("en-IN")} · Delivery:{" "}
                       {detailOrder.deliveryDate}
                     </p>
@@ -2015,7 +2015,7 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
                   <button
                     type="button"
                     onClick={() => setDetailOrder(null)}
-                    className="p-1.5 rounded-lg hover:bg-gray-100"
+                    className="p-2 rounded-lg hover:bg-gray-100 shrink-0"
                   >
                     <X className="w-5 h-5" />
                   </button>
@@ -2072,7 +2072,7 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
                   <div className="bg-[#FAFCF7] px-3.5 py-2 text-xs font-extrabold text-[#1E5C0A] border-b border-[#E5EEDB]">
                     Complete Product List ({detailOrder.items.length} items)
                   </div>
-                  <div className="max-h-60 overflow-y-auto">
+                  <div className="max-h-60 overflow-y-auto overflow-x-auto">
                     <table className="w-full text-xs text-left">
                       <thead className="bg-gray-50 text-gray-600">
                         <tr>
@@ -2110,7 +2110,7 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
                 </div>
 
                 {/* A5 Invoice & Packing Slip PDF Buttons */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
                   <button
                     type="button"
                     onClick={() =>
@@ -2119,16 +2119,16 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
                         url: getOrderInvoiceBlobUrl(detailOrder),
                       })
                     }
-                    className="py-2.5 px-3 rounded-xl bg-[#EFF8E5] text-[#28630E] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="py-2.5 px-2.5 rounded-xl bg-[#EFF8E5] text-[#28630E] font-bold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
                   >
-                    <Eye className="w-3.5 h-3.5" /> Preview Invoice
+                    <Eye className="w-3.5 h-3.5 shrink-0" /> Preview Invoice
                   </button>
                   <button
                     type="button"
                     onClick={() => downloadOrderInvoicePdf(detailOrder)}
-                    className="py-2.5 px-3 rounded-xl bg-[#478D19] text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="py-2.5 px-2.5 rounded-xl bg-[#478D19] text-white font-bold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
                   >
-                    <Download className="w-3.5 h-3.5" /> Download Invoice
+                    <Download className="w-3.5 h-3.5 shrink-0" /> Download Invoice
                   </button>
                   <button
                     type="button"
@@ -2138,16 +2138,16 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
                         url: getPackingSlipBlobUrl(detailOrder),
                       })
                     }
-                    className="py-2.5 px-3 rounded-xl bg-amber-50 text-amber-800 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="py-2.5 px-2.5 rounded-xl bg-amber-50 text-amber-800 font-bold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
                   >
-                    <Eye className="w-3.5 h-3.5" /> Preview Slip
+                    <Eye className="w-3.5 h-3.5 shrink-0" /> Preview Slip
                   </button>
                   <button
                     type="button"
                     onClick={() => downloadPackingSlipPdf(detailOrder)}
-                    className="py-2.5 px-3 rounded-xl bg-amber-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="py-2.5 px-2.5 rounded-xl bg-amber-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
                   >
-                    <Download className="w-3.5 h-3.5" /> Packing Slip
+                    <Download className="w-3.5 h-3.5 shrink-0" /> Packing Slip
                   </button>
                 </div>
 

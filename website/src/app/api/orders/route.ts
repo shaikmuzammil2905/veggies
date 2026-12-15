@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { createAndPushNotification } from "@/lib/expo-push";
 import { generateLedgerCode, roundQty } from "@/lib/handicraft-inventory";
+import { appendS3Order, readS3Orders, S3OrderRecord } from "@/lib/s3-orders";
 import {
   calculateEffectiveUnitPrice,
   generateInvoiceNumber,
@@ -29,19 +30,48 @@ export async function GET(req: NextRequest) {
   };
 
   try {
-    const orders = await prisma.order.findMany({
-      where,
-      include: {
-        items: true,
-        invoice: true,
-        payment: true,
-      },
-      orderBy: { createdAt: "desc" },
+    const [dbOrders, s3Orders] = await Promise.all([
+      prisma.order
+        .findMany({
+          where,
+          include: {
+            items: true,
+            invoice: true,
+            payment: true,
+          },
+          orderBy: { createdAt: "desc" },
+        })
+        .catch(() => []),
+      readS3Orders().catch(() => []),
+    ]);
+
+    const filteredS3 = s3Orders.filter((o) => {
+      if (o.userId !== user.id) return false;
+      if (user.role === "ADMIN") {
+        if (typeFilter === "B2C" || typeFilter === "B2B") {
+          return o.buyerAccountType === typeFilter;
+        }
+        return true;
+      }
+      return o.buyerAccountType === accountMode;
     });
 
-    return NextResponse.json({ orders });
+    const dbNums = new Set(dbOrders.map((o) => o.orderNumber));
+    const merged = [
+      ...dbOrders,
+      ...filteredS3.filter((o) => !dbNums.has(o.orderNumber)),
+    ].sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+
+    return NextResponse.json({ orders: merged });
   } catch {
-    return NextResponse.json({ orders: [], stateless: true });
+    const s3Orders = await readS3Orders().catch(() => []);
+    const filteredS3 = s3Orders.filter(
+      (o) => o.userId === user.id && o.buyerAccountType === accountMode
+    );
+    return NextResponse.json({ orders: filteredS3, stateless: true });
   }
 }
 
@@ -103,13 +133,16 @@ export async function POST(req: NextRequest) {
           slug: it.slug || "",
         })
       );
-      const orderObj = {
+      const nowIso = new Date().toISOString();
+      const invoiceNumber = generateInvoiceNumber();
+      const orderObj: S3OrderRecord = {
         id: `ord-${orderNumber}`,
         orderNumber,
+        userId: user.id,
         buyerAccountType: user.accountType === "B2B" ? "B2B" : "B2C",
         status: "PLACED",
         paymentMethod,
-        paymentStatus: isCod ? "PENDING" : "PENDING",
+        paymentStatus: "PENDING",
         subtotal,
         discount: 0,
         deliveryCharge,
@@ -119,10 +152,42 @@ export async function POST(req: NextRequest) {
         deliveryDate,
         deliverySlotLabel: "Morning Slot (6:00 AM - 9:00 AM)",
         items: normalizedItems,
-        createdAt: new Date().toISOString(),
+        statusHistory: [
+          {
+            id: `sh-${orderNumber}-0`,
+            status: "PLACED",
+            note: isCod ? "Order placed (Cash on Delivery)" : "Order placed, awaiting payment",
+            updatedBy: user.name || "Customer",
+            createdAt: nowIso,
+          },
+        ],
+        user: {
+          id: user.id,
+          name: user.name || "Customer",
+          mobile: user.mobile || (clientAddress?.mobile ? String(clientAddress.mobile) : ""),
+          email: user.email || null,
+          accountType: user.accountType === "B2B" ? "B2B" : "B2C",
+          businessProfile:
+            "businessProfile" in user && user.businessProfile
+              ? { businessName: user.businessProfile.businessName }
+              : null,
+        },
+        invoice: { invoiceNumber },
+        payment: {
+          id: `pay-${orderNumber}`,
+          gateway: isCod ? "COD" : "RAZORPAY",
+          gatewayOrderId: null,
+          gatewayPaymentId: null,
+          amount: totalAmount,
+          status: "PENDING",
+          createdAt: nowIso,
+        },
+        riderAssignment: null,
+        createdAt: nowIso,
       };
 
       if (isCod) {
+        await appendS3Order(orderObj).catch(() => {});
         return NextResponse.json({ ok: true, stateless: true, requiresPayment: false, order: orderObj });
       }
 
@@ -135,6 +200,10 @@ export async function POST(req: NextRequest) {
           currency: "INR",
           receipt: orderNumber,
         });
+        if (orderObj.payment) {
+          orderObj.payment.gatewayOrderId = rpOrder.id;
+        }
+        await appendS3Order(orderObj).catch(() => {});
         return NextResponse.json({
           ok: true,
           stateless: true,
@@ -147,6 +216,7 @@ export async function POST(req: NextRequest) {
         });
       }
 
+      await appendS3Order(orderObj).catch(() => {});
       return NextResponse.json({
         ok: true,
         stateless: true,
