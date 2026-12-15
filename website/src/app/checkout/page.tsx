@@ -196,6 +196,7 @@ export default function CheckoutPage() {
               name: activeAddress.fullName || user?.name || "Customer",
               email: user?.email || "",
               contact: activeAddress.mobile || user?.mobile || "",
+              ...(paymentMethod === "UPI" ? { method: "upi" } : {}),
             },
             theme: { color: "#478D19" },
             handler: async (response: {
@@ -250,9 +251,13 @@ export default function CheckoutPage() {
           });
           return;
         }
+      } else {
+        showToast(data?.error || "Unable to start payment. Please sign in and retry.", "error");
+        return;
       }
     } catch {
-      // Fallback to local demo order when serverless DB isn't attached
+      showToast("Network error while starting payment. Please retry.", "error");
+      return;
     } finally {
       setSubmitting(false);
     }

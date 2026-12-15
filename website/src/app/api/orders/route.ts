@@ -191,8 +191,8 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: true, stateless: true, requiresPayment: false, order: orderObj });
       }
 
-      const keyId = process.env.RAZORPAY_KEY_ID;
-      const keySecret = process.env.RAZORPAY_KEY_SECRET;
+      const keyId = (process.env.RAZORPAY_KEY_ID || "").trim();
+      const keySecret = (process.env.RAZORPAY_KEY_SECRET || "").trim();
       if (keyId && keySecret) {
         const razorpay = new Razorpay({ key_id: keyId, key_secret: keySecret });
         const rpOrder = await razorpay.orders.create({
@@ -525,8 +525,8 @@ export async function POST(req: NextRequest) {
     }
 
     // Online payment via Razorpay if configured
-    const keyId = process.env.RAZORPAY_KEY_ID;
-    const keySecret = process.env.RAZORPAY_KEY_SECRET;
+    const keyId = (process.env.RAZORPAY_KEY_ID || "").trim();
+    const keySecret = (process.env.RAZORPAY_KEY_SECRET || "").trim();
 
     if (keyId && keySecret) {
       const razorpay = new Razorpay({ key_id: keyId, key_secret: keySecret });
