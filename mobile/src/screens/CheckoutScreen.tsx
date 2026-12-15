@@ -142,7 +142,7 @@ export function CheckoutScreen() {
               title: "Order Confirmed!",
               message: `Order #${orderNumber} (₹${totalAmt}) paid & scheduled for ${nextDayDate}.`,
               type: "ORDER",
-              link: orderNumber,
+              link: `/track/${orderNumber}`,
             });
             await refreshNotifications();
             navigation.replace("OrderSuccess", {
@@ -183,7 +183,7 @@ export function CheckoutScreen() {
         title: "Order Confirmed!",
         message: `Order #${orderNumber} (₹${totalAmt}) placed for ${nextDayDate}.`,
         type: "ORDER",
-        link: orderNumber,
+        link: `/track/${orderNumber}`,
       });
       await refreshNotifications();
 

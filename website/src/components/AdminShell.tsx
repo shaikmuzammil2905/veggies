@@ -29,23 +29,24 @@ import {
 import { useApp } from "./AppProvider";
 
 export const ADMIN_NAV_ITEMS = [
-  { href: "/admin", label: "Inventory Dashboard", icon: LayoutDashboard },
-  { href: "/admin/purchases", label: "Purchase Entry", icon: Package },
-  { href: "/admin/sales", label: "Sales Entry", icon: ShoppingBag },
-  { href: "/admin/ledger", label: "Inventory Ledger", icon: ClipboardList },
-  { href: "/admin/orders", label: "Orders", icon: ClipboardList },
-  { href: "/admin/products", label: "Products", icon: ShoppingBag },
-  { href: "/admin/categories", label: "Categories", icon: Package },
-  { href: "/admin/users", label: "Users", icon: Users },
-  { href: "/admin/riders", label: "Partners / Riders", icon: Bike },
-  { href: "/admin/invoices", label: "Invoices", icon: FileText },
-  { href: "/admin/payments", label: "Payments", icon: CreditCard },
-  { href: "/admin/delivery", label: "Delivery Management", icon: Truck },
-  { href: "/admin/reports", label: "Reports", icon: BarChart3 },
-  { href: "/admin/notifications", label: "Notifications", icon: Bell },
-  { href: "/admin/download-items", label: "Download Order Items", icon: Download },
-  { href: "/admin/activity", label: "Activity History", icon: FileText },
-  { href: "/admin/settings", label: "Settings", icon: Settings },
+  { href: "/admin", label: "Inventory Dashboard", icon: LayoutDashboard, staffAllowed: true },
+  { href: "/admin/warehouses", label: "Warehouses", icon: Package, staffAllowed: false },
+  { href: "/admin/purchases", label: "Purchase Entry", icon: Package, staffAllowed: false },
+  { href: "/admin/sales", label: "Sales Entry", icon: ShoppingBag, staffAllowed: false },
+  { href: "/admin/ledger", label: "Inventory Ledger", icon: ClipboardList, staffAllowed: false },
+  { href: "/admin/orders", label: "Orders", icon: ClipboardList, staffAllowed: true },
+  { href: "/admin/products", label: "Products", icon: ShoppingBag, staffAllowed: false },
+  { href: "/admin/categories", label: "Categories", icon: Package, staffAllowed: false },
+  { href: "/admin/users", label: "Users", icon: Users, staffAllowed: false },
+  { href: "/admin/riders", label: "Partners / Riders", icon: Bike, staffAllowed: false },
+  { href: "/admin/invoices", label: "Invoices", icon: FileText, staffAllowed: true },
+  { href: "/admin/payments", label: "Payments", icon: CreditCard, staffAllowed: false },
+  { href: "/admin/delivery", label: "Delivery Management", icon: Truck, staffAllowed: true },
+  { href: "/admin/reports", label: "Reports", icon: BarChart3, staffAllowed: false },
+  { href: "/admin/notifications", label: "Notifications", icon: Bell, staffAllowed: true },
+  { href: "/admin/download-items", label: "Download Order Items", icon: Download, staffAllowed: true },
+  { href: "/admin/activity", label: "Activity History", icon: FileText, staffAllowed: false },
+  { href: "/admin/settings", label: "Settings", icon: Settings, staffAllowed: false },
 ];
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
@@ -64,8 +65,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     setDrawerOpen(false);
   }, [pathname]);
 
+  const isAdminOrStaff = user && (user.role === "ADMIN" || user.role === "STAFF");
+  const visibleNavItems =
+    user?.role === "STAFF"
+      ? ADMIN_NAV_ITEMS.filter((item) => item.staffAllowed)
+      : ADMIN_NAV_ITEMS;
+
   useEffect(() => {
-    if (!user || user.role !== "ADMIN") return;
+    if (!isAdminOrStaff) return;
     fetch("/api/notifications")
       .then((r) => r.json())
       .then((d) => {
@@ -100,8 +107,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       if (!res.ok) {
         throw new Error(data.error || "Invalid admin credentials");
       }
-      if (data.user?.role !== "ADMIN") {
-        throw new Error("This account does not have Admin access.");
+      if (data.user?.role !== "ADMIN" && data.user?.role !== "STAFF") {
+        throw new Error("This account does not have Admin or Billing Staff access.");
       }
       await refreshSession();
       showToast("Signed in to Admin Panel");
@@ -112,7 +119,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     }
   };
 
-  if (!user || user.role !== "ADMIN") {
+  if (!isAdminOrStaff) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#FAFCF7] p-4 sm:p-6">
         <div className="bg-white rounded-3xl border border-[#E5EEDB] max-w-md w-full overflow-hidden shadow-lg">
@@ -128,18 +135,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <ShieldCheck className="w-3.5 h-3.5" />
               Authorized Access Only
             </div>
-            <h1 className="text-xl font-extrabold">Admin Panel Login</h1>
+            <h1 className="text-xl font-extrabold">Admin & Billing Portal</h1>
             <p className="text-xs text-emerald-100 mt-1">
-              Sign in with your THE VEGGIES Admin credentials
+              Sign in with your Super Admin or Billing Staff credentials
             </p>
           </div>
 
           <form onSubmit={handleAdminLogin} className="p-6 space-y-4">
-            {user && user.role !== "ADMIN" && (
-              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs">
-                Currently signed in as <b>{user.name}</b> ({user.role}). Sign in below with an Admin account to switch.
-              </div>
-            )}
 
             {adminLoginError && (
               <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
@@ -218,7 +220,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               {!collapsed && (
                 <div className="truncate">
                   <p className="font-extrabold text-sm text-[#1E5C0A]">The Veggies</p>
-                  <p className="text-[11px] font-semibold text-gray-500">Admin Panel</p>
+                  <p className="text-[11px] font-semibold text-gray-500">
+                    {user?.role === "STAFF" ? "Billing Staff" : "Super Admin"}
+                  </p>
                 </div>
               )}
             </Link>
@@ -233,7 +237,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <nav className="mt-4 space-y-1">
-            {ADMIN_NAV_ITEMS.map((item) => {
+            {visibleNavItems.map((item) => {
               const Icon = item.icon;
               const active = isItemActive(item.href);
               return (
@@ -299,7 +303,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 <p className="font-extrabold text-sm md:text-base text-[#1E5C0A] leading-tight">
                   The Veggies
                 </p>
-                <p className="text-[11px] font-medium text-gray-500 leading-tight">Admin Panel</p>
+                <p className="text-[11px] font-medium text-gray-500 leading-tight">
+                  {user?.role === "STAFF" ? "Billing Staff" : "Super Admin"}
+                </p>
               </div>
             </Link>
           </div>
@@ -316,12 +322,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 </span>
               )}
             </Link>
-            <Link
-              href="/admin/settings"
-              className="w-9 h-9 rounded-full bg-[#EFF8E5] text-[#478D19] flex items-center justify-center"
-            >
-              <User className="w-5 h-5" />
-            </Link>
+            {user?.role === "ADMIN" && (
+              <Link
+                href="/admin/settings"
+                className="w-9 h-9 rounded-full bg-[#EFF8E5] text-[#478D19] flex items-center justify-center"
+              >
+                <User className="w-5 h-5" />
+              </Link>
+            )}
           </div>
         </header>
 
@@ -377,7 +385,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 </button>
               </div>
               <div className="mt-3 space-y-1">
-                {ADMIN_NAV_ITEMS.map((item) => {
+                {visibleNavItems.map((item) => {
                   const Icon = item.icon;
                   const active = isItemActive(item.href);
                   return (

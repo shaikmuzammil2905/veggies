@@ -25,7 +25,7 @@ export interface UserSession {
   email?: string | null;
   mobile: string;
   accountType: "B2C" | "B2B";
-  role: "CUSTOMER" | "ADMIN" | "RIDER";
+  role: "CUSTOMER" | "ADMIN" | "STAFF" | "RIDER";
   businessStatus: "NONE" | "PENDING" | "APPROVED" | "REJECTED";
   businessProfile?: {
     businessName: string;

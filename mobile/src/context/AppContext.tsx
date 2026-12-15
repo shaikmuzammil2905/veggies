@@ -80,6 +80,8 @@ interface AppContextValue {
   clearCart: () => Promise<void>;
   toggleWishlist: (productId: string) => Promise<void>;
   markNotificationRead: (id?: string) => Promise<void>;
+  deleteNotification: (id: string) => Promise<void>;
+  clearAllNotifications: () => Promise<void>;
   sendTestPush: () => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -540,6 +542,45 @@ export function AppProvider({
     [user?.id]
   );
 
+  const deleteNotification = useCallback(
+    async (id: string) => {
+      setNotifications((prev) => {
+        const updated = prev.filter((n) => n.id !== id);
+        if (user?.id) {
+          AsyncStorage.setItem(
+            `veggies_notifications_${user.id}`,
+            JSON.stringify(updated.filter((n) => n.id.startsWith("loc-")))
+          ).catch(() => {});
+        }
+        return updated;
+      });
+      if (!id.startsWith("loc-")) {
+        try {
+          await apiFetch(`/api/notifications?id=${encodeURIComponent(id)}`, {
+            method: "DELETE",
+          });
+        } catch {
+          // keep local deletion
+        }
+      }
+    },
+    [user?.id]
+  );
+
+  const clearAllNotifications = useCallback(async () => {
+    setNotifications([]);
+    if (user?.id) {
+      await AsyncStorage.removeItem(`veggies_notifications_${user.id}`).catch(() => {});
+    }
+    try {
+      await apiFetch("/api/notifications?clearAll=true", {
+        method: "DELETE",
+      });
+    } catch {
+      // keep local clear
+    }
+  }, [user?.id]);
+
   const sendTestPush = useCallback(async () => {
     try {
       if (user) {
@@ -696,6 +737,8 @@ export function AppProvider({
         clearCart,
         toggleWishlist,
         markNotificationRead,
+        deleteNotification,
+        clearAllNotifications,
         sendTestPush,
         logout,
       }}

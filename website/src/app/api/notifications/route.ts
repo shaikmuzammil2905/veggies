@@ -64,3 +64,32 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ ok: true });
   }
 }
+
+export async function DELETE(req: NextRequest) {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const id = req.nextUrl.searchParams.get("id");
+  const clearAll = req.nextUrl.searchParams.get("clearAll") === "true";
+
+  try {
+    if (clearAll) {
+      await prisma.notification.deleteMany({
+        where:
+          user.role === "ADMIN"
+            ? { OR: [{ userId: user.id }, { forAdmin: true }] }
+            : { userId: user.id, forAdmin: false },
+      });
+    } else if (id) {
+      await prisma.notification.deleteMany({
+        where:
+          user.role === "ADMIN"
+            ? { id: String(id), OR: [{ userId: user.id }, { forAdmin: true }] }
+            : { id: String(id), userId: user.id, forAdmin: false },
+      });
+    }
+    return NextResponse.json({ ok: true });
+  } catch {
+    return NextResponse.json({ ok: true });
+  }
+}

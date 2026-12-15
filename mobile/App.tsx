@@ -27,6 +27,8 @@ import { AccountScreen } from "./src/screens/AccountScreen";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { RegisterScreen } from "./src/screens/RegisterScreen";
 import { InfoScreen } from "./src/screens/InfoScreen";
+import { VideosScreen } from "./src/screens/VideosScreen";
+import { VideoDetailScreen } from "./src/screens/VideoDetailScreen";
 import { COLORS } from "./src/theme";
 
 ExpoSplashScreen.preventAutoHideAsync().catch(() => {});
@@ -130,7 +132,9 @@ function RootNavigator({
     <>
       <Stack.Navigator
         screenOptions={{
-          contentStyle: { backgroundColor: "transparent" },
+          contentStyle: { backgroundColor: "#F4F8F2" },
+          animation: "slide_from_right",
+          animationDuration: 180,
           headerStyle: { backgroundColor: COLORS.white },
           headerTintColor: COLORS.darkGreen,
           headerTitleStyle: { fontWeight: "800" },
@@ -200,6 +204,16 @@ function RootNavigator({
           name="Info"
           component={InfoScreen}
           options={{ title: "THE VEGGIES Info" }}
+        />
+        <Stack.Screen
+          name="Videos"
+          component={VideosScreen}
+          options={{ title: "Farm & Harvest Videos" }}
+        />
+        <Stack.Screen
+          name="VideoDetail"
+          component={VideoDetailScreen}
+          options={{ title: "Video Player" }}
         />
       </Stack.Navigator>
 

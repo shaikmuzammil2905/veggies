@@ -1,5 +1,6 @@
 import React from "react";
 import {
+  Alert,
   FlatList,
   StyleSheet,
   Text,
@@ -9,6 +10,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { useApp } from "../context/AppContext";
+import { ScreenBackground } from "../components/ScreenBackground";
 import { COLORS, SHADOW } from "../theme";
 
 export function NotificationsScreen() {
@@ -18,98 +20,150 @@ export function NotificationsScreen() {
     notifications,
     unreadCount,
     markNotificationRead,
+    deleteNotification,
+    clearAllNotifications,
     refreshNotifications,
   } = useApp();
 
+  const handleClearAll = () => {
+    Alert.alert(
+      "Clear All Notifications",
+      "Are you sure you want to delete all notifications from your account?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Clear All",
+          style: "destructive",
+          onPress: () => clearAllNotifications(),
+        },
+      ]
+    );
+  };
+
   if (!user) {
     return (
-      <View style={styles.authGate}>
-        <Ionicons name="lock-closed-outline" size={46} color={COLORS.primaryGreen} />
-        <Text style={styles.authTitle}>Sign in to view your notifications</Text>
-        <Text style={styles.authSub}>
-          Order updates and account alerts are private to your signed-in account.
-        </Text>
-        <TouchableOpacity
-          onPress={() => navigation.navigate("Login")}
-          style={styles.loginBtn}
-        >
-          <Text style={styles.loginBtnText}>Sign In</Text>
-        </TouchableOpacity>
-      </View>
+      <ScreenBackground>
+        <View style={styles.authGate}>
+          <Ionicons name="lock-closed-outline" size={46} color={COLORS.primaryGreen} />
+          <Text style={styles.authTitle}>Sign in to view your notifications</Text>
+          <Text style={styles.authSub}>
+            Order updates and account alerts are private to your signed-in account.
+          </Text>
+          <TouchableOpacity
+            onPress={() => navigation.navigate("Login")}
+            style={styles.loginBtn}
+          >
+            <Text style={styles.loginBtnText}>Sign In</Text>
+          </TouchableOpacity>
+        </View>
+      </ScreenBackground>
     );
   }
 
   return (
-    <View style={styles.container}>
-      <View style={styles.topBar}>
-        <View>
-          <Text style={styles.topTitle}>Your Notifications</Text>
-          <Text style={styles.topSub}>
-            {unreadCount > 0 ? `${unreadCount} unread` : "All caught up"}
-          </Text>
-        </View>
-        {unreadCount > 0 && (
-          <TouchableOpacity
-            onPress={() => markNotificationRead()}
-            style={styles.markAllBtn}
-          >
-            <Text style={styles.markAllText}>Mark All Read</Text>
-          </TouchableOpacity>
-        )}
-      </View>
-
-      <FlatList
-        data={notifications}
-        keyExtractor={(item) => item.id}
-        onRefresh={refreshNotifications}
-        refreshing={false}
-        contentContainerStyle={styles.list}
-        ListEmptyComponent={
-          <View style={styles.emptyWrap}>
-            <Ionicons name="notifications-off-outline" size={42} color={COLORS.muted} />
-            <Text style={styles.emptyTitle}>No notifications yet</Text>
-            <Text style={styles.emptySub}>
-              Updates for your orders and account will appear here.
+    <ScreenBackground>
+      <View style={styles.container}>
+        <View style={styles.topBar}>
+          <View>
+            <Text style={styles.topTitle}>Your Notifications</Text>
+            <Text style={styles.topSub}>
+              {unreadCount > 0 ? `${unreadCount} unread` : "All caught up"} •{" "}
+              {notifications.length} total
             </Text>
           </View>
-        }
-        renderItem={({ item }) => (
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={async () => {
-              if (!item.isRead) await markNotificationRead(item.id);
-              if (item.link?.startsWith("/track/")) {
-                const orderId = item.link.replace("/track/", "");
-                navigation.navigate("OrderTrack", { id: orderId });
-              }
-            }}
-            style={[
-              styles.card,
-              SHADOW,
-              !item.isRead && styles.unreadCard,
-            ]}
-          >
-            <View style={styles.iconBox}>
-              <Ionicons
-                name={item.type === "ORDER" ? "cube" : "notifications"}
-                size={20}
-                color={COLORS.primaryGreen}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <View style={styles.rowHeader}>
-                <Text style={styles.title}>{item.title}</Text>
-                {!item.isRead && <View style={styles.unreadDot} />}
-              </View>
-              <Text style={styles.msg}>{item.message}</Text>
-              <Text style={styles.time}>
-                {new Date(item.createdAt).toLocaleString("en-IN")}
+          <View style={styles.actionRow}>
+            {unreadCount > 0 && (
+              <TouchableOpacity
+                onPress={() => markNotificationRead()}
+                style={styles.markAllBtn}
+              >
+                <Text style={styles.markAllText}>Mark All Read</Text>
+              </TouchableOpacity>
+            )}
+            {notifications.length > 0 && (
+              <TouchableOpacity
+                onPress={handleClearAll}
+                style={styles.clearAllBtn}
+              >
+                <Ionicons name="trash-outline" size={14} color={COLORS.danger} />
+                <Text style={styles.clearAllText}>Clear All</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+
+        <FlatList
+          data={notifications}
+          keyExtractor={(item) => item.id}
+          onRefresh={() => refreshNotifications()}
+          refreshing={false}
+          contentContainerStyle={styles.list}
+          ListEmptyComponent={
+            <View style={styles.emptyWrap}>
+              <Ionicons name="notifications-off-outline" size={42} color={COLORS.muted} />
+              <Text style={styles.emptyTitle}>No notifications yet</Text>
+              <Text style={styles.emptySub}>
+                Updates for your orders and account will appear here.
               </Text>
             </View>
-          </TouchableOpacity>
-        )}
-      />
-    </View>
+          }
+          renderItem={({ item }) => (
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={async () => {
+                if (!item.isRead) {
+                  await markNotificationRead(item.id);
+                }
+                if (item.link?.startsWith("/track/")) {
+                  const orderId = item.link.replace("/track/", "");
+                  navigation.navigate("OrderTrack", { id: orderId });
+                } else if (item.link && item.link.startsWith("TVG")) {
+                  navigation.navigate("OrderTrack", { id: item.link });
+                }
+              }}
+              style={[
+                styles.card,
+                SHADOW,
+                !item.isRead && styles.unreadCard,
+              ]}
+            >
+              <View style={styles.iconBox}>
+                <Ionicons
+                  name={
+                    item.type === "ORDER"
+                      ? "cube"
+                      : item.type === "PAYMENT"
+                        ? "card"
+                        : "notifications"
+                  }
+                  size={20}
+                  color={COLORS.primaryGreen}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <View style={styles.rowHeader}>
+                  <Text style={styles.title} numberOfLines={1}>
+                    {item.title}
+                  </Text>
+                  {!item.isRead && <View style={styles.unreadDot} />}
+                </View>
+                <Text style={styles.msg}>{item.message}</Text>
+                <Text style={styles.time}>
+                  {new Date(item.createdAt).toLocaleString("en-IN")}
+                </Text>
+              </View>
+              <TouchableOpacity
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                onPress={() => deleteNotification(item.id)}
+                style={styles.deleteBtn}
+              >
+                <Ionicons name="trash-outline" size={18} color={COLORS.muted} />
+              </TouchableOpacity>
+            </TouchableOpacity>
+          )}
+        />
+      </View>
+    </ScreenBackground>
   );
 }
 
@@ -119,64 +173,83 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    padding: 32,
+    padding: 30,
+    backgroundColor: "transparent",
   },
-  authTitle: { fontSize: 17, fontWeight: "800", color: COLORS.foreground, marginTop: 12 },
+  authTitle: { fontSize: 18, fontWeight: "800", color: COLORS.foreground, marginTop: 12 },
   authSub: { fontSize: 13, color: COLORS.muted, textAlign: "center", marginTop: 6 },
   loginBtn: {
-    marginTop: 16,
+    marginTop: 18,
     backgroundColor: COLORS.primaryGreen,
-    paddingHorizontal: 24,
-    paddingVertical: 11,
+    paddingHorizontal: 28,
+    paddingVertical: 12,
     borderRadius: 12,
   },
-  loginBtnText: { color: COLORS.white, fontSize: 14, fontWeight: "800" },
+  loginBtnText: { color: COLORS.white, fontWeight: "800", fontSize: 14 },
   topBar: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     backgroundColor: COLORS.white,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
   topTitle: { fontSize: 16, fontWeight: "800", color: COLORS.foreground },
-  topSub: { fontSize: 11, color: COLORS.muted, marginTop: 2 },
+  topSub: { fontSize: 12, color: COLORS.muted, marginTop: 1 },
+  actionRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   markAllBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 10,
     backgroundColor: COLORS.lightGreen,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
   },
-  markAllText: { fontSize: 12, fontWeight: "700", color: COLORS.darkGreen },
-  list: { padding: 16, gap: 10 },
-  emptyWrap: { alignItems: "center", marginTop: 60, paddingHorizontal: 24 },
+  markAllText: { fontSize: 11, fontWeight: "700", color: COLORS.darkGreen },
+  clearAllBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "#FEF2F2",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#FECACA",
+  },
+  clearAllText: { fontSize: 11, fontWeight: "700", color: COLORS.danger },
+  list: { padding: 14, gap: 10, flexGrow: 1 },
+  emptyWrap: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 80,
+  },
   emptyTitle: { fontSize: 16, fontWeight: "800", color: COLORS.foreground, marginTop: 10 },
-  emptySub: { fontSize: 12, color: COLORS.muted, textAlign: "center", marginTop: 4 },
+  emptySub: { fontSize: 12, color: COLORS.muted, marginTop: 4, textAlign: "center" },
   card: {
     flexDirection: "row",
     backgroundColor: COLORS.white,
     borderRadius: 14,
     padding: 12,
+    gap: 12,
     borderWidth: 1,
     borderColor: COLORS.border,
-    gap: 12,
+    alignItems: "flex-start",
   },
   unreadCard: {
-    backgroundColor: COLORS.lightGreen,
     borderColor: COLORS.primaryGreen,
+    backgroundColor: "#FAFDF6",
   },
   iconBox: {
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.lightGreen,
     alignItems: "center",
     justifyContent: "center",
   },
-  rowHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  rowHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6 },
   title: { fontSize: 14, fontWeight: "800", color: COLORS.foreground, flex: 1 },
   unreadDot: {
     width: 8,
@@ -184,6 +257,10 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: COLORS.brandOrange,
   },
-  msg: { fontSize: 13, color: COLORS.foreground, marginTop: 3 },
-  time: { fontSize: 11, color: COLORS.muted, marginTop: 4 },
+  msg: { fontSize: 12, color: COLORS.muted, marginTop: 3, lineHeight: 17 },
+  time: { fontSize: 10, color: COLORS.muted, marginTop: 6 },
+  deleteBtn: {
+    padding: 4,
+    alignSelf: "center",
+  },
 });
