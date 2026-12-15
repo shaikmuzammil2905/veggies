@@ -24,12 +24,12 @@ export async function GET(req: NextRequest) {
   ) => {
     const mapped = rawList
       .filter((p) => {
-        if (categorySlug && categorySlug !== "all" && p.category.slug !== categorySlug) return false;
+        if (categorySlug && categorySlug !== "all" && p.category?.slug !== categorySlug) return false;
         if (availableOnly && (!p.isAvailable || p.stock <= 0)) return false;
         if (
           q &&
-          !p.name.toLowerCase().includes(q.toLowerCase()) &&
-          !p.description.toLowerCase().includes(q.toLowerCase())
+          !(p.name || "").toLowerCase().includes(q.toLowerCase()) &&
+          !(p.description || "").toLowerCase().includes(q.toLowerCase())
         ) {
           return false;
         }
@@ -43,10 +43,10 @@ export async function GET(req: NextRequest) {
         const pricing = calculateEffectiveUnitPrice(p, user, 1);
         return {
           ...p,
-          categorySlug: p.category.slug,
+          categorySlug: p.category?.slug || "",
           effectivePrice: pricing.unitPrice,
           isB2BApplied: pricing.isB2BApplied,
-          primaryImage: p.images[0]?.url || "/images/products/tomato.jpg",
+          primaryImage: p.images?.[0]?.url || "/images/products/tomato.jpg",
         };
       })
       .filter((p) => {

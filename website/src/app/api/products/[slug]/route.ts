@@ -53,9 +53,7 @@ export async function GET(
     });
 
     if (!product) {
-      const total = await prisma.product.count();
-      if (total === 0) return await getFallback();
-      return NextResponse.json({ error: "Product not found." }, { status: 404 });
+      return await getFallback();
     }
 
     const pricing = calculateEffectiveUnitPrice(product, user, 1);

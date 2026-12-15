@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useApp } from "@/components/AppProvider";
+import { translateCatalogName } from "@/lib/i18n";
 
 interface ProductDetail {
   id: string;
@@ -42,7 +43,7 @@ interface ProductDetail {
 export default function ProductDetailPage() {
   const params = useParams<{ slug: string }>();
   const router = useRouter();
-  const { addToCart, wishlistIds, toggleWishlist, showToast } = useApp();
+  const { addToCart, wishlistIds, toggleWishlist, showToast, language } = useApp();
 
   const [product, setProduct] = useState<ProductDetail | null>(null);
   const [quantity, setQuantity] = useState(1);
@@ -237,10 +238,10 @@ export default function ProductDetailPage() {
           <div className="flex flex-col justify-between space-y-5">
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-[#478D19]">
-                {product.category.name}
+                {translateCatalogName(language, product.category?.name || "Fresh Produce")}
               </span>
               <h1 className="mt-1 text-2xl md:text-3xl font-black text-[#1B2418]">
-                {product.name}
+                {translateCatalogName(language, product.name)}
               </h1>
 
               {/* Side-by-side Individual & Business Price */}
@@ -260,7 +261,7 @@ export default function ProductDetailPage() {
                 </div>
               </div>
 
-              {product.bulkTiers.length > 0 && (
+              {Array.isArray(product.bulkTiers) && product.bulkTiers.length > 0 && (
                 <div className="mt-3 p-3 rounded-xl bg-[#FAFCF7] border border-[#E5EEDB] text-xs">
                   <p className="font-bold text-[#28630E] mb-1">B2B Bulk Quantity Tiers:</p>
                   <div className="flex flex-wrap gap-2">
