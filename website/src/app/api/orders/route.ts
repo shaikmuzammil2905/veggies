@@ -28,17 +28,21 @@ export async function GET(req: NextRequest) {
       : { buyerAccountType: accountMode }),
   };
 
-  const orders = await prisma.order.findMany({
-    where,
-    include: {
-      items: true,
-      invoice: true,
-      payment: true,
-    },
-    orderBy: { createdAt: "desc" },
-  });
+  try {
+    const orders = await prisma.order.findMany({
+      where,
+      include: {
+        items: true,
+        invoice: true,
+        payment: true,
+      },
+      orderBy: { createdAt: "desc" },
+    });
 
-  return NextResponse.json({ orders });
+    return NextResponse.json({ orders });
+  } catch {
+    return NextResponse.json({ orders: [], stateless: true });
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -67,6 +71,38 @@ export async function POST(req: NextRequest) {
       );
       const deliveryCharge = subtotal > 0 && subtotal < 500 ? 20 : 0;
       const totalAmount = Math.max(1, roundQty(subtotal + deliveryCharge));
+      const normalizedItems = clientItems.map(
+        (
+          it: {
+            id?: string;
+            productId?: string;
+            productName?: string;
+            name?: string;
+            unit?: string;
+            quantity?: number;
+            unitPrice?: number;
+            lineTotal?: number;
+            image?: string;
+            slug?: string;
+            product?: { name?: string; unit?: string };
+          },
+          idx: number
+        ) => ({
+          id: String(it.id || `oi-${orderNumber}-${idx}`),
+          productId: String(it.productId || it.id || ""),
+          productName: String(
+            it.productName || it.name || it.product?.name || "Fresh Produce"
+          ),
+          unit: String(it.unit || it.product?.unit || "1 Unit"),
+          quantity: Number(it.quantity || 1),
+          unitPrice: Number(it.unitPrice || 0),
+          lineTotal:
+            Number(it.lineTotal) ||
+            Number(it.unitPrice || 0) * Number(it.quantity || 1),
+          image: it.image || "",
+          slug: it.slug || "",
+        })
+      );
       const orderObj = {
         id: `ord-${orderNumber}`,
         orderNumber,
@@ -82,7 +118,7 @@ export async function POST(req: NextRequest) {
         addressSnapshot: JSON.stringify(clientAddress || {}),
         deliveryDate,
         deliverySlotLabel: "Morning Slot (6:00 AM - 9:00 AM)",
-        items: clientItems,
+        items: normalizedItems,
         createdAt: new Date().toISOString(),
       };
 

@@ -109,7 +109,10 @@ export function OrderTrackScreen() {
         {order.items.map((item) => (
           <View key={item.id} style={styles.itemRow}>
             <Text style={styles.itemName}>
-              {item.productName} × {item.quantity} ({item.unit})
+              {item.productName ||
+                (item as unknown as { name?: string }).name ||
+                "Fresh Produce"}{" "}
+              × {item.quantity} ({item.unit})
             </Text>
             <Text style={styles.itemPrice}>₹{item.lineTotal}</Text>
           </View>

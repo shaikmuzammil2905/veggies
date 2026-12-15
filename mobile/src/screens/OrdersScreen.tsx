@@ -17,7 +17,7 @@ import { COLORS, SHADOW } from "../theme";
 
 export function OrdersScreen() {
   const navigation = useNavigation<any>();
-  const { user, localOrders, refreshCart, showInAppBanner } = useApp();
+  const { user, localOrders, addToCart, refreshCart, showInAppBanner } = useApp();
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -59,9 +59,9 @@ export function OrdersScreen() {
     loadOrders();
   }, [loadOrders]);
 
-  const handleReorder = async (orderId: string) => {
+  const handleReorder = async (order: OrderRecord) => {
     try {
-      await apiFetch(`/api/orders/${orderId}/reorder`, { method: "POST" });
+      await apiFetch(`/api/orders/${order.id}/reorder`, { method: "POST" });
       await refreshCart();
       showInAppBanner({
         title: "Items Added",
@@ -69,12 +69,40 @@ export function OrdersScreen() {
         type: "INFO",
       });
       navigation.navigate("MainTabs", { screen: "CartTab" });
-    } catch (err) {
-      showInAppBanner({
-        title: "Reorder Failed",
-        message: err instanceof Error ? err.message : "Could not reorder",
-        type: "ERROR",
-      });
+    } catch {
+      try {
+        for (const item of order.items) {
+          const itemName =
+            item.productName ||
+            (item as unknown as { name?: string }).name ||
+            "Fresh Produce";
+          const itemSlug =
+            (item as unknown as { slug?: string }).slug || item.productId;
+          const itemImage =
+            (item as unknown as { image?: string }).image || "";
+          await addToCart(item.productId, item.quantity, {
+            name: itemName,
+            slug: itemSlug,
+            unit: item.unit || "1 Unit",
+            stock: 100,
+            primaryImage: itemImage,
+            effectivePrice: item.unitPrice,
+            b2cPrice: item.unitPrice,
+          });
+        }
+        showInAppBanner({
+          title: "Items Added",
+          message: "Previous order items added to your basket.",
+          type: "INFO",
+        });
+        navigation.navigate("MainTabs", { screen: "CartTab" });
+      } catch (err) {
+        showInAppBanner({
+          title: "Reorder Failed",
+          message: err instanceof Error ? err.message : "Could not reorder",
+          type: "ERROR",
+        });
+      }
     }
   };
 
@@ -134,14 +162,19 @@ export function OrdersScreen() {
             {item.deliveryDate} • {item.deliverySlotLabel}
           </Text>
           <Text style={styles.itemsPreview} numberOfLines={2}>
-            {item.items.map((i) => `${i.productName} ×${i.quantity}`).join(", ")}
+            {item.items
+              .map(
+                (i) =>
+                  `${i.productName || (i as unknown as { name?: string }).name || "Fresh Produce"} ×${i.quantity}`
+              )
+              .join(", ")}
           </Text>
 
           <View style={styles.bottomRow}>
             <Text style={styles.total}>₹{item.totalAmount}</Text>
             <View style={styles.btnRow}>
               <TouchableOpacity
-                onPress={() => handleReorder(item.id)}
+                onPress={() => handleReorder(item)}
                 style={styles.outlineBtn}
               >
                 <Text style={styles.outlineText}>Reorder</Text>
