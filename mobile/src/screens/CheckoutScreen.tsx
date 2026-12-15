@@ -142,6 +142,7 @@ export function CheckoutScreen() {
               orderNumber,
               totalAmount: totalAmt,
               deliveryDate: nextDayDate,
+              order: res.order ? { ...res.order, paymentStatus: "PAID" } : undefined,
             });
             return;
           }
@@ -177,6 +178,7 @@ export function CheckoutScreen() {
         orderNumber,
         totalAmount: totalAmt,
         deliveryDate: nextDayDate,
+        order: res.order,
       });
     } catch (err) {
       showInAppBanner({

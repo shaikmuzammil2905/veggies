@@ -3,6 +3,8 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-nat
 import { Ionicons } from "@expo/vector-icons";
 import { useRoute } from "@react-navigation/native";
 import { apiFetch } from "../api/client";
+import { useApp } from "../context/AppContext";
+import { ScreenBackground } from "../components/ScreenBackground";
 import { OrderRecord } from "../types";
 import { COLORS, SHADOW } from "../theme";
 
@@ -10,39 +12,67 @@ const STEPS = ["PLACED", "CONFIRMED", "PACKED", "OUT_FOR_DELIVERY", "DELIVERED"]
 
 export function OrderTrackScreen() {
   const route = useRoute<any>();
-  const { id } = route.params as { id: string };
-  const [order, setOrder] = useState<OrderRecord | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { id, order: paramOrder } = (route.params || {}) as {
+    id: string;
+    order?: OrderRecord;
+  };
+  const { localOrders } = useApp();
+  const localMatch =
+    paramOrder ||
+    localOrders.find((o) => o.id === id || o.orderNumber === id) ||
+    null;
+
+  const [order, setOrder] = useState<OrderRecord | null>(localMatch);
+  const [loading, setLoading] = useState(!localMatch);
 
   useEffect(() => {
+    if (localMatch && !order) {
+      setOrder(localMatch);
+      setLoading(false);
+    }
     apiFetch<{ order?: OrderRecord }>(`/api/orders/${encodeURIComponent(id)}`, {
       cache: "no-store",
     })
-      .then((res) => setOrder(res.order || null))
-      .catch(() => {})
+      .then((res) => {
+        if (res.order) {
+          setOrder(res.order);
+        } else if (localMatch) {
+          setOrder(localMatch);
+        }
+      })
+      .catch(() => {
+        if (localMatch) {
+          setOrder(localMatch);
+        }
+      })
       .finally(() => setLoading(false));
-  }, [id]);
+  }, [id, localMatch]);
 
   if (loading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color={COLORS.primaryGreen} />
-      </View>
+      <ScreenBackground>
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={COLORS.primaryGreen} />
+        </View>
+      </ScreenBackground>
     );
   }
 
   if (!order) {
     return (
-      <View style={styles.center}>
-        <Text style={styles.empty}>Order not found.</Text>
-      </View>
+      <ScreenBackground>
+        <View style={styles.center}>
+          <Text style={styles.empty}>Order not found.</Text>
+        </View>
+      </ScreenBackground>
     );
   }
 
-  const currentIdx = STEPS.indexOf(order.status);
+  const currentIdx = Math.max(0, STEPS.indexOf(order.status));
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.scroll}>
+    <ScreenBackground>
+      <ScrollView style={styles.container} contentContainerStyle={styles.scroll}>
       <View style={[styles.card, SHADOW]}>
         <Text style={styles.orderNum}>Order #{order.orderNumber}</Text>
         <Text style={styles.slot}>
@@ -89,7 +119,8 @@ export function OrderTrackScreen() {
           <Text style={styles.totalVal}>₹{order.totalAmount}</Text>
         </View>
       </View>
-    </ScrollView>
+      </ScrollView>
+    </ScreenBackground>
   );
 }
 

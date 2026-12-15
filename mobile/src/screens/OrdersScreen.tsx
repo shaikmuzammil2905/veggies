@@ -147,7 +147,12 @@ export function OrdersScreen() {
                 <Text style={styles.outlineText}>Reorder</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                onPress={() => navigation.navigate("OrderTrack", { id: item.orderNumber })}
+                onPress={() =>
+                  navigation.navigate("OrderTrack", {
+                    id: item.orderNumber,
+                    order: item,
+                  })
+                }
                 style={styles.trackBtn}
               >
                 <Text style={styles.trackText}>Track</Text>

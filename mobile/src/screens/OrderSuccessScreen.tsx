@@ -2,15 +2,17 @@ import React from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation, useRoute } from "@react-navigation/native";
+import { OrderRecord } from "../types";
 import { COLORS, SHADOW } from "../theme";
 
 export function OrderSuccessScreen() {
   const route = useRoute<any>();
   const navigation = useNavigation<any>();
-  const { orderNumber, totalAmount, deliveryDate } = (route.params || {}) as {
+  const { orderNumber, totalAmount, deliveryDate, order } = (route.params || {}) as {
     orderNumber?: string;
     totalAmount?: number;
     deliveryDate?: string;
+    order?: OrderRecord;
   };
 
   return (
@@ -37,7 +39,10 @@ export function OrderSuccessScreen() {
 
         <TouchableOpacity
           onPress={() =>
-            navigation.replace("OrderTrack", { id: orderNumber || "" })
+            navigation.replace("OrderTrack", {
+              id: orderNumber || "",
+              order,
+            })
           }
           style={styles.primaryBtn}
         >
