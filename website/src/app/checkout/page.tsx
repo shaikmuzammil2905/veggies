@@ -182,12 +182,18 @@ export default function CheckoutPage() {
           }
           const RazorpayCtor = (
             window as unknown as {
-              Razorpay: new (opts: Record<string, unknown>) => { open: () => void };
+              Razorpay: new (opts: Record<string, unknown>) => {
+                open: () => void;
+                on: (event: string, cb: (resp: { error?: { description?: string } }) => void) => void;
+              };
             }
           ).Razorpay;
+          const sanitizedContact = (activeAddress.mobile || user?.mobile || "")
+            .replace(/\D/g, "")
+            .slice(-10);
           const rzp = new RazorpayCtor({
             key: data.razorpayKeyId,
-            amount: data.amount || Math.round(totalPayable * 100),
+            amount: data.amount || Math.max(100, Math.round(totalPayable * 100)),
             currency: "INR",
             name: "THE VEGGIES",
             description: `Order #${data.order.orderNumber}`,
@@ -195,7 +201,7 @@ export default function CheckoutPage() {
             prefill: {
               name: activeAddress.fullName || user?.name || "Customer",
               email: user?.email || "",
-              contact: activeAddress.mobile || user?.mobile || "",
+              contact: sanitizedContact,
               ...(paymentMethod === "UPI" ? { method: "upi" } : {}),
             },
             theme: { color: "#478D19" },
@@ -204,26 +210,31 @@ export default function CheckoutPage() {
               razorpay_order_id: string;
               razorpay_signature: string;
             }) => {
-              const verifyRes = await fetch("/api/payments/verify", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  orderId: data.order.id,
-                  orderNumber: data.order.orderNumber,
-                  razorpay_payment_id: response.razorpay_payment_id,
-                  razorpay_order_id: response.razorpay_order_id,
-                  razorpay_signature: response.razorpay_signature,
-                  outcome: "PAID",
-                }),
-              });
-              const verifyData = await verifyRes.json();
-              if (!verifyRes.ok) {
-                showToast(verifyData.error || "Payment verification failed.", "error");
-                return;
+              try {
+                const verifyRes = await fetch("/api/payments/verify", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    orderId: data.order.id,
+                    orderNumber: data.order.orderNumber,
+                    razorpay_payment_id: response.razorpay_payment_id,
+                    razorpay_order_id: response.razorpay_order_id,
+                    razorpay_signature: response.razorpay_signature,
+                    outcome: "PAID",
+                  }),
+                });
+                const verifyData = await verifyRes.json();
+                if (!verifyRes.ok) {
+                  showToast(verifyData.error || "Payment verification failed.", "error");
+                  return;
+                }
+                await clearCart();
+                await refreshCart();
+                router.push(`/order-success/${data.order.orderNumber}`);
+              } catch (verifyErr) {
+                console.error("[checkout] Payment verification request failed:", verifyErr);
+                showToast("Payment completed, but verification failed. Please contact support.", "error");
               }
-              await clearCart();
-              await refreshCart();
-              router.push(`/order-success/${data.order.orderNumber}`);
             },
             modal: {
               ondismiss: async () => {
@@ -238,6 +249,19 @@ export default function CheckoutPage() {
                 showToast("Payment cancelled. Please retry.", "error");
               },
             },
+          });
+          rzp.on("payment.failed", async (resp) => {
+            const reason = resp?.error?.description || "Payment failed. Please retry.";
+            console.warn("[checkout] Razorpay payment.failed:", reason);
+            await fetch("/api/payments/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                orderId: data.order.id,
+                outcome: "FAILED",
+              }),
+            }).catch(() => {});
+            showToast(reason, "error");
           });
           rzp.open();
           return;

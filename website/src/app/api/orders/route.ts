@@ -191,29 +191,51 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: true, stateless: true, requiresPayment: false, order: orderObj });
       }
 
-      const keyId = (process.env.RAZORPAY_KEY_ID || "").trim();
+      const keyId = (
+        process.env.RAZORPAY_KEY_ID ||
+        process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ||
+        ""
+      ).trim();
       const keySecret = (process.env.RAZORPAY_KEY_SECRET || "").trim();
       if (keyId && keySecret) {
-        const razorpay = new Razorpay({ key_id: keyId, key_secret: keySecret });
-        const rpOrder = await razorpay.orders.create({
-          amount: Math.round(totalAmount * 100),
-          currency: "INR",
-          receipt: orderNumber,
-        });
-        if (orderObj.payment) {
-          orderObj.payment.gatewayOrderId = rpOrder.id;
+        try {
+          const amountPaise = Math.max(100, Math.round(totalAmount * 100));
+          const razorpay = new Razorpay({ key_id: keyId, key_secret: keySecret });
+          const rpOrder = await razorpay.orders.create({
+            amount: amountPaise,
+            currency: "INR",
+            receipt: orderNumber,
+          });
+          if (orderObj.payment) {
+            orderObj.payment.gatewayOrderId = rpOrder.id;
+          }
+          await appendS3Order(orderObj).catch(() => {});
+          console.info("[orders/POST] Razorpay stateless order created", {
+            orderNumber,
+            rpOrderId: rpOrder.id,
+            amountPaise,
+            paymentMethod,
+          });
+          return NextResponse.json({
+            ok: true,
+            stateless: true,
+            requiresPayment: true,
+            gatewayMode: "RAZORPAY",
+            razorpayKeyId: keyId,
+            razorpayOrderId: rpOrder.id,
+            amount: rpOrder.amount,
+            order: orderObj,
+          });
+        } catch (rpErr) {
+          console.error("[orders/POST] Razorpay create order error (stateless)", {
+            orderNumber,
+            message: rpErr instanceof Error ? rpErr.message : String(rpErr),
+          });
+          return NextResponse.json(
+            { error: "Payment gateway initialization failed. Please verify Razorpay keys and retry." },
+            { status: 502 }
+          );
         }
-        await appendS3Order(orderObj).catch(() => {});
-        return NextResponse.json({
-          ok: true,
-          stateless: true,
-          requiresPayment: true,
-          gatewayMode: "RAZORPAY",
-          razorpayKeyId: keyId,
-          razorpayOrderId: rpOrder.id,
-          amount: rpOrder.amount,
-          order: orderObj,
-        });
       }
 
       await appendS3Order(orderObj).catch(() => {});
@@ -525,31 +547,110 @@ export async function POST(req: NextRequest) {
     }
 
     // Online payment via Razorpay if configured
-    const keyId = (process.env.RAZORPAY_KEY_ID || "").trim();
+    const keyId = (
+      process.env.RAZORPAY_KEY_ID ||
+      process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ||
+      ""
+    ).trim();
     const keySecret = (process.env.RAZORPAY_KEY_SECRET || "").trim();
 
     if (keyId && keySecret) {
-      const razorpay = new Razorpay({ key_id: keyId, key_secret: keySecret });
-      const rpOrder = await razorpay.orders.create({
-        amount: Math.round(totalAmount * 100),
-        currency: "INR",
-        receipt: order.orderNumber,
-      });
+      try {
+        const amountPaise = Math.max(100, Math.round(totalAmount * 100));
+        const razorpay = new Razorpay({ key_id: keyId, key_secret: keySecret });
+        const rpOrder = await razorpay.orders.create({
+          amount: amountPaise,
+          currency: "INR",
+          receipt: order.orderNumber,
+        });
 
-      await prisma.payment.update({
-        where: { orderId: order.id },
-        data: { gatewayOrderId: rpOrder.id },
-      });
+        await prisma.payment.update({
+          where: { orderId: order.id },
+          data: { gatewayOrderId: rpOrder.id },
+        });
 
-      return NextResponse.json({
-        ok: true,
-        requiresPayment: true,
-        gatewayMode: "RAZORPAY",
-        razorpayKeyId: keyId,
-        razorpayOrderId: rpOrder.id,
-        amount: rpOrder.amount,
-        order,
-      });
+        await appendS3Order({
+          id: order.id,
+          orderNumber: order.orderNumber,
+          userId: user.id,
+          buyerAccountType: order.buyerAccountType,
+          status: order.status,
+          paymentMethod: order.paymentMethod,
+          paymentStatus: order.paymentStatus,
+          subtotal: order.subtotal,
+          discount: order.discount,
+          deliveryCharge: order.deliveryCharge,
+          taxAmount: order.taxAmount,
+          totalAmount: order.totalAmount,
+          addressSnapshot: order.addressSnapshot,
+          deliveryDate: order.deliveryDate,
+          deliverySlotLabel: order.deliverySlotLabel,
+          items: order.items.map((it) => ({
+            id: it.id,
+            productId: it.productId,
+            productName: it.productName,
+            unit: it.unit,
+            quantity: it.quantity,
+            unitPrice: it.unitPrice,
+            lineTotal: it.lineTotal,
+          })),
+          statusHistory: [
+            {
+              id: `sh-${order.orderNumber}-0`,
+              status: order.status,
+              note: "Order initiated, awaiting Razorpay payment",
+              updatedBy: user.name || "Customer",
+              createdAt: new Date().toISOString(),
+            },
+          ],
+          user: {
+            id: user.id,
+            name: user.name || "Customer",
+            mobile: user.mobile || "",
+            email: user.email || null,
+            accountType: order.buyerAccountType,
+            businessProfile: null,
+          },
+          payment: {
+            id: order.payment?.id || `pay-${order.orderNumber}`,
+            gateway: "RAZORPAY",
+            gatewayOrderId: rpOrder.id,
+            gatewayPaymentId: null,
+            amount: order.totalAmount,
+            status: "PENDING",
+            createdAt: new Date().toISOString(),
+          },
+          invoice: null,
+          riderAssignment: null,
+          createdAt: new Date().toISOString(),
+        }).catch(() => {});
+
+        console.info("[orders/POST] Razorpay DB order created", {
+          orderNumber: order.orderNumber,
+          rpOrderId: rpOrder.id,
+          amountPaise,
+          paymentMethod,
+        });
+
+        return NextResponse.json({
+          ok: true,
+          requiresPayment: true,
+          gatewayMode: "RAZORPAY",
+          razorpayKeyId: keyId,
+          razorpayOrderId: rpOrder.id,
+          amount: rpOrder.amount,
+          order,
+        });
+      } catch (rpErr) {
+        console.error("[orders/POST] Razorpay create order error (DB)", {
+          orderNumber: order.orderNumber,
+          message: rpErr instanceof Error ? rpErr.message : String(rpErr),
+        });
+        return NextResponse.json(
+          { error: "Payment gateway initialization failed. Please verify Razorpay keys and retry." },
+          { status: 502 }
+        );
+      }
     }
 
     // Sandbox test gateway when Razorpay keys are not yet configured in .env

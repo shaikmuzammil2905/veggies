@@ -83,13 +83,17 @@ export async function POST(req: NextRequest) {
           },
         });
       }
-      const keySecret = process.env.RAZORPAY_KEY_SECRET;
+      const keySecret = (process.env.RAZORPAY_KEY_SECRET || "").trim();
       if (keySecret && razorpayOrderId && razorpayPaymentId && razorpaySignature) {
         const expectedSignature = crypto
           .createHmac("sha256", keySecret)
           .update(`${razorpayOrderId}|${razorpayPaymentId}`)
           .digest("hex");
         if (expectedSignature !== razorpaySignature) {
+          console.warn("[payments/verify] Invalid Razorpay signature (stateless)", {
+            orderId,
+            razorpayOrderId,
+          });
           return NextResponse.json(
             { error: "Invalid payment signature verification." },
             { status: 400 }
@@ -148,10 +152,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const keySecret = process.env.RAZORPAY_KEY_SECRET;
-    if (order.payment?.gateway === "RAZORPAY" && keySecret) {
+    const keySecretDb = (process.env.RAZORPAY_KEY_SECRET || "").trim();
+    if (order.payment?.gateway === "RAZORPAY" && keySecretDb) {
       const expectedSignature = crypto
-        .createHmac("sha256", keySecret)
+        .createHmac("sha256", keySecretDb)
         .update(`${razorpayOrderId}|${razorpayPaymentId}`)
         .digest("hex");
 
@@ -167,7 +171,7 @@ export async function POST(req: NextRequest) {
       }
     } else if (order.payment?.gateway === "SANDBOX") {
       // Sandbox mode only allowed when Razorpay keys are not configured
-      if (keySecret) {
+      if (keySecretDb) {
         return NextResponse.json(
           { error: "Sandbox payment rejected when live gateway is configured." },
           { status: 403 }
