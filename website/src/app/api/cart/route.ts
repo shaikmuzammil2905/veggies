@@ -137,7 +137,12 @@ export async function POST(req: NextRequest) {
     const mode = body.mode === "set" ? "set" : "increment";
 
     const product = await prisma.product.findUnique({ where: { id: productId } });
-    if (!product || !product.isAvailable) {
+    if (!product) {
+      const total = await prisma.product.count();
+      if (total === 0) return NextResponse.json({ ok: true, stateless: true });
+      return NextResponse.json({ error: "Product is unavailable." }, { status: 400 });
+    }
+    if (!product.isAvailable) {
       return NextResponse.json({ error: "Product is unavailable." }, { status: 400 });
     }
 
@@ -184,7 +189,12 @@ export async function PATCH(req: NextRequest) {
       });
     } else {
       const product = await prisma.product.findUnique({ where: { id: productId } });
-      if (!product || !product.isAvailable) {
+      if (!product) {
+        const total = await prisma.product.count();
+        if (total === 0) return NextResponse.json({ ok: true, stateless: true });
+        return NextResponse.json({ error: "Product unavailable." }, { status: 400 });
+      }
+      if (!product.isAvailable) {
         return NextResponse.json({ error: "Product unavailable." }, { status: 400 });
       }
       if (quantity > product.stock) {

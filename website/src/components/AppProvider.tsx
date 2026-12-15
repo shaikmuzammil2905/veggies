@@ -308,10 +308,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         });
         if (res.ok) {
           const data = await res.json();
-          setCartItems(data.items || []);
-          setCartSummary(data.summary || emptySummary);
-          showToast("Added to cart!", "success", showCartToast);
-          return true;
+          if (!data.stateless && Array.isArray(data.items)) {
+            setCartItems(data.items);
+            setCartSummary(data.summary || emptySummary);
+            showToast("Added to cart!", "success", showCartToast);
+            return true;
+          }
         }
       } catch {
         // fallback to local cart below
@@ -373,9 +375,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         });
         if (res.ok) {
           const data = await res.json();
-          setCartItems(data.items || []);
-          setCartSummary(data.summary || emptySummary);
-          return;
+          if (!data.stateless && Array.isArray(data.items)) {
+            setCartItems(data.items);
+            setCartSummary(data.summary || emptySummary);
+            return;
+          }
         }
       } catch {
         // fallback below
@@ -403,10 +407,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         });
         if (res.ok) {
           const data = await res.json();
-          setCartItems(data.items || []);
-          setCartSummary(data.summary || emptySummary);
-          showToast("Item removed from cart");
-          return;
+          if (!data.stateless && Array.isArray(data.items)) {
+            setCartItems(data.items);
+            setCartSummary(data.summary || emptySummary);
+            showToast("Item removed from cart");
+            return;
+          }
         }
       } catch {
         // fallback below
