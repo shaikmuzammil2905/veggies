@@ -27,6 +27,8 @@ export async function POST(req: NextRequest) {
       "9876500001": "Veggies@123",
       "admin@theveggies.in": "Admin@Veggies2026",
       "9999999999": "Admin@Veggies2026",
+      "staff@theveggies.in": "Staff@Veggies2026",
+      "8888888888": "Staff@Veggies2026",
       "vikram.rider@theveggies.in": "Veggies@123",
       "9876511111": "Veggies@123",
       "rdr-101": "Veggies@123",
