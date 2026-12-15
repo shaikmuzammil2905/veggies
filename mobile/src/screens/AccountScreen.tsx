@@ -114,15 +114,6 @@ export function AccountScreen() {
         )}
 
         <TouchableOpacity
-          onPress={() => navigation.navigate("Videos")}
-          style={styles.menuRow}
-        >
-          <Ionicons name="play-circle-outline" size={20} color={COLORS.primaryGreen} />
-          <Text style={styles.menuLabel}>{t("farmVideos")}</Text>
-          <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
-        </TouchableOpacity>
-
-        <TouchableOpacity
           onPress={() => navigation.navigate("Info", { topic: "contact" })}
           style={styles.menuRow}
         >

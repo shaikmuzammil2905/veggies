@@ -121,6 +121,17 @@ export default function CheckoutPage() {
     showToast("Address updated for this order!");
   };
 
+  const loadRazorpayScript = (): Promise<boolean> =>
+    new Promise((resolve) => {
+      if (typeof window === "undefined") return resolve(false);
+      if ((window as unknown as { Razorpay?: unknown }).Razorpay) return resolve(true);
+      const script = document.createElement("script");
+      script.src = "https://checkout.razorpay.com/v1/checkout.js";
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+
   const handlePlaceOrder = async () => {
     const activeAddress = selectedAddress || {
       id: "default-addr",
@@ -154,8 +165,80 @@ export default function CheckoutPage() {
       const data = await res.json();
       if (res.ok) {
         if (!data.requiresPayment) {
+          await clearCart();
           await refreshCart();
           router.push(`/order-success/${data.order.orderNumber}`);
+          return;
+        }
+        if (
+          data.gatewayMode === "RAZORPAY" &&
+          data.razorpayKeyId &&
+          data.razorpayOrderId
+        ) {
+          const loaded = await loadRazorpayScript();
+          if (!loaded) {
+            showToast("Unable to load Razorpay Checkout. Please retry.", "error");
+            return;
+          }
+          const RazorpayCtor = (
+            window as unknown as {
+              Razorpay: new (opts: Record<string, unknown>) => { open: () => void };
+            }
+          ).Razorpay;
+          const rzp = new RazorpayCtor({
+            key: data.razorpayKeyId,
+            amount: data.amount || Math.round(totalPayable * 100),
+            currency: "INR",
+            name: "THE VEGGIES",
+            description: `Order #${data.order.orderNumber}`,
+            order_id: data.razorpayOrderId,
+            prefill: {
+              name: activeAddress.fullName || user?.name || "Customer",
+              email: user?.email || "",
+              contact: activeAddress.mobile || user?.mobile || "",
+            },
+            theme: { color: "#478D19" },
+            handler: async (response: {
+              razorpay_payment_id: string;
+              razorpay_order_id: string;
+              razorpay_signature: string;
+            }) => {
+              const verifyRes = await fetch("/api/payments/verify", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  orderId: data.order.id,
+                  orderNumber: data.order.orderNumber,
+                  razorpay_payment_id: response.razorpay_payment_id,
+                  razorpay_order_id: response.razorpay_order_id,
+                  razorpay_signature: response.razorpay_signature,
+                  outcome: "PAID",
+                }),
+              });
+              const verifyData = await verifyRes.json();
+              if (!verifyRes.ok) {
+                showToast(verifyData.error || "Payment verification failed.", "error");
+                return;
+              }
+              await clearCart();
+              await refreshCart();
+              router.push(`/order-success/${data.order.orderNumber}`);
+            },
+            modal: {
+              ondismiss: async () => {
+                await fetch("/api/payments/verify", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    orderId: data.order.id,
+                    outcome: "FAILED",
+                  }),
+                }).catch(() => {});
+                showToast("Payment cancelled. Please retry.", "error");
+              },
+            },
+          });
+          rzp.open();
           return;
         }
         if (data.gatewayMode === "SANDBOX") {

@@ -13,10 +13,13 @@ import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { apiFetch, resolveImageUrl } from "../api/client";
 import { CategoryItem } from "../types";
+import { useApp } from "../context/AppContext";
+import { translateCatalogName } from "../i18n";
 import { COLORS, PASTEL_BG, SHADOW } from "../theme";
 
 export function CategoriesScreen() {
   const navigation = useNavigation<any>();
+  const { language, t } = useApp();
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -83,7 +86,7 @@ export function CategoriesScreen() {
           onPress={() =>
             navigation.navigate("CategoryProducts", {
               slug: item.slug,
-              name: item.name,
+              name: translateCatalogName(language, item.name),
             })
           }
           style={[
@@ -98,9 +101,9 @@ export function CategoriesScreen() {
             resizeMode="cover"
           />
           <View style={styles.info}>
-            <Text style={styles.name}>{item.name}</Text>
+            <Text style={styles.name}>{translateCatalogName(language, item.name)}</Text>
             <Text style={styles.count}>
-              ({item._count?.products ?? 0} items)
+              ({item._count?.products ?? 0} {t("items")})
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={COLORS.muted} />

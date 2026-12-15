@@ -175,6 +175,15 @@ export function CheckoutScreen() {
         return;
       }
 
+      if (res.requiresPayment && res.gatewayMode === "SANDBOX") {
+        showInAppBanner({
+          title: "Payment Gateway Unavailable",
+          message: "Razorpay keys are missing on server. Please configure RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET.",
+          type: "ERROR",
+        });
+        return;
+      }
+
       await clearCart();
       if (res.order) {
         await addLocalOrder(res.order);

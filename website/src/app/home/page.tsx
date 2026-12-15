@@ -7,6 +7,7 @@ import { AppShell } from "@/components/AppShell";
 import { ProductCard, ProductCardItem } from "@/components/ProductCard";
 import { RevealOnScroll } from "@/components/RevealOnScroll";
 import { useApp } from "@/components/AppProvider";
+import { translateCatalogName } from "@/lib/i18n";
 
 interface CategoryItem {
   id: string;
@@ -187,7 +188,7 @@ export default function HomePage() {
           className="relative z-10 flex flex-col justify-center min-h-[220px] md:min-h-[270px] max-w-xl animate-fade-up"
         >
           <span className="inline-block w-fit px-3 py-1 rounded-full bg-[#EFF8E5] text-[#28630E] text-[11px] font-extrabold uppercase tracking-wider mb-2.5">
-            {activeHero.badge}
+            {language === "en" ? activeHero.badge : t("farmFreshness")}
           </span>
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-black leading-[1.1] tracking-tight">
             {language === "en" ? (
@@ -265,7 +266,7 @@ export default function HomePage() {
                 />
               </div>
               <span className="mt-2 text-xs md:text-sm font-bold text-[#1B2418] leading-tight line-clamp-2">
-                {cat.name}
+                {translateCatalogName(language, cat.name)}
               </span>
             </Link>
           ))}
@@ -302,7 +303,7 @@ export default function HomePage() {
         <RevealOnScroll className="mt-8" delayMs={80}>
           <div className="flex items-center gap-2 mb-3.5">
             <h2 className="text-lg md:text-xl font-extrabold text-[#1B2418]">
-              Today&apos;s Specials
+              {t("todaysSpecials")}
             </h2>
             <span className="px-2.5 py-0.5 rounded-full bg-[#E78A2D]/15 text-[#E78A2D] text-[11px] font-bold">
               Fresh Pick

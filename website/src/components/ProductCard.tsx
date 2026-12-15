@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { Heart, Minus, Plus } from "lucide-react";
 import { useApp } from "./AppProvider";
+import { translateCatalogName } from "@/lib/i18n";
 
 export interface ProductCardItem {
   id: string;
@@ -20,7 +21,7 @@ export interface ProductCardItem {
 }
 
 export function ProductCard({ product }: { product: ProductCardItem }) {
-  const { cartItems, addToCart, updateCartQty, wishlistIds, toggleWishlist } = useApp();
+  const { cartItems, addToCart, updateCartQty, wishlistIds, toggleWishlist, language, t } = useApp();
 
   const inCart = cartItems.find((i) => i.productId === product.id);
   const isWishlisted = wishlistIds.includes(product.id);
@@ -72,7 +73,7 @@ export function ProductCard({ product }: { product: ProductCardItem }) {
         <div>
           <Link href={`/products/${product.slug}`} className="block">
             <h3 className="font-bold text-sm md:text-base text-[#1B2418] line-clamp-1 hover:text-[#478D19]">
-              {product.name}
+              {translateCatalogName(language, product.name)}
             </h3>
           </Link>
           <div className="flex items-baseline gap-1 mt-0.5">
@@ -134,7 +135,7 @@ export function ProductCard({ product }: { product: ProductCardItem }) {
             }
             className="w-full py-2 rounded-full bg-gradient-to-r from-[#4B9B18] to-[#2E730D] hover:brightness-105 active:scale-[0.98] text-white text-xs md:text-sm font-bold shadow-xs transition cursor-pointer"
           >
-            Add
+            {t("addToCart")}
           </button>
         )}
       </div>

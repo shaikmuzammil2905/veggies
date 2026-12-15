@@ -4,6 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { ProductItem } from "../types";
 import { resolveImageUrl } from "../api/client";
 import { useApp } from "../context/AppContext";
+import { translateCatalogName } from "../i18n";
 import { COLORS, SHADOW } from "../theme";
 
 interface Props {
@@ -13,7 +14,7 @@ interface Props {
 }
 
 export function ProductCard({ product, onPress, compact }: Props) {
-  const { user, cartItems, wishlistIds, addToCart, updateCartQty, toggleWishlist } = useApp();
+  const { user, cartItems, wishlistIds, addToCart, updateCartQty, toggleWishlist, language, t } = useApp();
 
   const cartItem = cartItems.find((c) => c.productId === product.id);
   const qty = cartItem?.quantity || 0;
@@ -55,7 +56,7 @@ export function ProductCard({ product, onPress, compact }: Props) {
 
       <View style={styles.body}>
         <Text style={styles.name} numberOfLines={1}>
-          {product.name}
+          {translateCatalogName(language, product.name)}
         </Text>
         <Text style={styles.unit}>Per {product.unit}</Text>
 
@@ -101,7 +102,7 @@ export function ProductCard({ product, onPress, compact }: Props) {
               style={styles.addBtn}
             >
               <Ionicons name="add" size={15} color={COLORS.white} />
-              <Text style={styles.addBtnText}>Add</Text>
+              <Text style={styles.addBtnText}>{t("addToCart")}</Text>
             </TouchableOpacity>
           )}
         </View>

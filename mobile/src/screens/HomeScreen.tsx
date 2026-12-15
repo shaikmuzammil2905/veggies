@@ -18,7 +18,7 @@ import { useApp } from "../context/AppContext";
 import { useExpoLocation } from "../hooks/useExpoLocation";
 import { CategoryItem, ProductItem } from "../types";
 import { ProductCard } from "../components/ProductCard";
-import { LANGUAGE_OPTIONS } from "../i18n";
+import { LANGUAGE_OPTIONS, translateCatalogName } from "../i18n";
 import { COLORS, PASTEL_BG, SHADOW } from "../theme";
 
 const HERO_SLIDES = [
@@ -238,7 +238,7 @@ export function HomeScreen() {
           {user
             ? user.accountType === "B2B"
               ? `B2B Wholesale (${user.businessStatus})`
-              : `Hi ${user.name.split(" ")[0]} • B2C Fresh Retail`
+              : `Hi ${user.name.split(" ")[0]} • ${t("b2cFreshRetail")}`
             : t("b2bBanner")}
         </Text>
         {!user && (
@@ -257,7 +257,9 @@ export function HomeScreen() {
         />
         <View style={styles.heroOverlay}>
           <View style={styles.heroBadge}>
-            <Text style={styles.heroBadgeText}>{activeHero.badge}</Text>
+            <Text style={styles.heroBadgeText}>
+              {language === "en" ? activeHero.badge : t("farmFreshness")}
+            </Text>
           </View>
           <Text style={styles.heroTitle}>
             {language === "en" ? activeHero.titleTop : t("heroTitle")}
@@ -334,10 +336,10 @@ export function HomeScreen() {
                   resizeMode="cover"
                 />
                 <Text style={styles.catName} numberOfLines={1}>
-                  {cat.name}
+                  {translateCatalogName(language, cat.name)}
                 </Text>
                 <Text style={styles.catCount}>
-                  {cat._count?.products ?? 0} items
+                  {cat._count?.products ?? 0} {t("items")}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -345,22 +347,22 @@ export function HomeScreen() {
         )}
       </View>
 
-      {renderSection("Featured Produce", "Top picks for home & kitchens", featured)}
-      {renderSection("Best Sellers", "Most ordered every morning", bestSellers)}
-      {renderSection("Today's Specials", "Seasonal farm harvests", specials)}
-      {renderSection("Fresh Arrivals", "Just arrived from local farms", freshArrivals)}
+      {renderSection(t("featuredProduce"), t("topPicks"), featured)}
+      {renderSection(t("bestSellers"), t("mostOrdered"), bestSellers)}
+      {renderSection(t("todaysSpecials"), t("seasonalHarvests"), specials)}
+      {renderSection(t("freshArrivals"), t("justArrived"), freshArrivals)}
 
       {/* Trust Promises */}
       <View style={styles.trustGrid}>
         <View style={styles.trustItem}>
           <Ionicons name="checkmark-circle" size={22} color={COLORS.primaryGreen} />
           <Text style={styles.trustTitle}>{t("tripleSorted")}</Text>
-          <Text style={styles.trustSub}>Hygienically packed</Text>
+          <Text style={styles.trustSub}>{t("hygienicallyPacked")}</Text>
         </View>
         <View style={styles.trustItem}>
           <Ionicons name="time" size={22} color={COLORS.brandOrange} />
           <Text style={styles.trustTitle}>{t("nextDay6am")}</Text>
-          <Text style={styles.trustSub}>Morning slot delivery</Text>
+          <Text style={styles.trustSub}>{t("morningSlotDelivery")}</Text>
         </View>
         <View style={styles.trustItem}>
           <Ionicons name="shield-checkmark" size={22} color={COLORS.brandPurple} />
