@@ -308,6 +308,7 @@ export default function CheckoutPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           orderId: sandboxPayment.orderId,
+          orderNumber: sandboxPayment.orderNumber,
           razorpay_order_id: sandboxPayment.razorpayOrderId,
           razorpay_payment_id: `pay_sandbox_${Date.now()}`,
           razorpay_signature: "sandbox",
@@ -320,6 +321,7 @@ export default function CheckoutPage() {
         showToast(data.error || "Payment failed. Please retry.", "error");
         return;
       }
+      await clearCart();
       await refreshCart();
       router.push(`/order-success/${sandboxPayment.orderNumber}`);
     } finally {
