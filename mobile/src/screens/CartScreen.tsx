@@ -11,11 +11,12 @@ import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { resolveImageUrl } from "../api/client";
 import { useApp } from "../context/AppContext";
+import { translateCatalogName } from "../i18n";
 import { COLORS, SHADOW } from "../theme";
 
 export function CartScreen() {
   const navigation = useNavigation<any>();
-  const { user, cartItems, cartSummary, updateCartQty, removeFromCart } = useApp();
+  const { user, cartItems, cartSummary, updateCartQty, removeFromCart, language } = useApp();
 
   if (cartItems.length === 0) {
     return (
@@ -73,7 +74,7 @@ export function CartScreen() {
             />
             <View style={styles.info}>
               <Text style={styles.name} numberOfLines={1}>
-                {item.name}
+                {translateCatalogName(language, item.name)}
               </Text>
               <Text style={styles.unit}>
                 ₹{item.unitPrice} / {item.unit}

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -99,15 +100,19 @@ export function CheckoutScreen() {
 
       if (res.requiresPayment && res.gatewayMode === "RAZORPAY" && res.razorpayKeyId && res.razorpayOrderId) {
         const baseUrl = getApiBaseUrl().replace(/\/+$/, "");
+        const sanitizedContact = (selectedAddress.mobile || user?.mobile || "")
+          .replace(/\D/g, "")
+          .slice(-10);
         const payUrl =
           `${baseUrl}/api/payments/razorpay-page` +
           `?key=${encodeURIComponent(res.razorpayKeyId)}` +
           `&rpOrderId=${encodeURIComponent(res.razorpayOrderId)}` +
-          `&amount=${encodeURIComponent(String(res.amount || Math.round(totalAmt * 100)))}` +
+          `&amount=${encodeURIComponent(String(res.amount || Math.max(100, Math.round(totalAmt * 100))))}` +
           `&orderNumber=${encodeURIComponent(orderNumber)}` +
           `&name=${encodeURIComponent(user?.name || "Customer")}` +
           `&email=${encodeURIComponent(user?.email || "")}` +
-          `&contact=${encodeURIComponent(selectedAddress.mobile || user?.mobile || "")}`;
+          `&contact=${encodeURIComponent(sanitizedContact)}` +
+          `&method=${encodeURIComponent(paymentMethod)}`;
 
         const browserRes = await WebBrowser.openAuthSessionAsync(
           payUrl,
@@ -176,11 +181,74 @@ export function CheckoutScreen() {
       }
 
       if (res.requiresPayment && res.gatewayMode === "SANDBOX") {
-        showInAppBanner({
-          title: "Payment Gateway Unavailable",
-          message: "Razorpay keys are missing on server. Please configure RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET.",
-          type: "ERROR",
-        });
+        Alert.alert(
+          "Confirm Test Payment",
+          `Complete ${paymentMethod} payment of ₹${totalAmt} for Order #${orderNumber}?`,
+          [
+            {
+              text: "Cancel / Fail",
+              style: "destructive",
+              onPress: async () => {
+                await apiFetch("/api/payments/verify", {
+                  method: "POST",
+                  body: JSON.stringify({ orderId, outcome: "FAILED" }),
+                }).catch(() => {});
+                showInAppBanner({
+                  title: "Payment Cancelled",
+                  message: "Payment was cancelled. You can retry anytime.",
+                  type: "ERROR",
+                });
+              },
+            },
+            {
+              text: `Pay ₹${totalAmt}`,
+              onPress: async () => {
+                try {
+                  await apiFetch("/api/payments/verify", {
+                    method: "POST",
+                    body: JSON.stringify({
+                      orderId,
+                      orderNumber,
+                      razorpay_order_id: res.razorpayOrderId || `order_sandbox_${orderNumber}`,
+                      razorpay_payment_id: `pay_sandbox_${Date.now()}`,
+                      razorpay_signature: "sandbox",
+                      outcome: "PAID",
+                    }),
+                  });
+                  await clearCart();
+                  if (res.order) {
+                    await addLocalOrder({
+                      ...res.order,
+                      paymentStatus: "PAID",
+                      status: "CONFIRMED",
+                    });
+                  }
+                  await addLocalNotification({
+                    title: "Order Confirmed!",
+                    message: `Order #${orderNumber} (₹${totalAmt}) paid & scheduled for ${nextDayDate}.`,
+                    type: "ORDER",
+                    link: `/track/${orderNumber}`,
+                  });
+                  await refreshNotifications();
+                  navigation.replace("OrderSuccess", {
+                    orderNumber,
+                    totalAmount: totalAmt,
+                    deliveryDate: nextDayDate,
+                    order: res.order
+                      ? { ...res.order, paymentStatus: "PAID", status: "CONFIRMED" }
+                      : undefined,
+                  });
+                } catch (err) {
+                  showInAppBanner({
+                    title: "Verification Failed",
+                    message: err instanceof Error ? err.message : "Could not verify payment",
+                    type: "ERROR",
+                  });
+                }
+              },
+            },
+          ]
+        );
         return;
       }
 

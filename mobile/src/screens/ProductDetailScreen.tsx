@@ -12,6 +12,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { apiFetch, resolveImageUrl } from "../api/client";
 import { useApp } from "../context/AppContext";
+import { translateCatalogName } from "../i18n";
 import { ProductItem } from "../types";
 import { COLORS, SHADOW } from "../theme";
 
@@ -19,7 +20,7 @@ export function ProductDetailScreen() {
   const route = useRoute<any>();
   const navigation = useNavigation<any>();
   const { slug } = route.params as { slug: string };
-  const { user, wishlistIds, addToCart, toggleWishlist } = useApp();
+  const { user, wishlistIds, addToCart, toggleWishlist, language } = useApp();
 
   const [product, setProduct] = useState<ProductItem | null>(null);
   const [loading, setLoading] = useState(true);
@@ -92,9 +93,11 @@ export function ProductDetailScreen() {
 
         <View style={styles.body}>
           {product.category?.name && (
-            <Text style={styles.catLabel}>{product.category.name}</Text>
+            <Text style={styles.catLabel}>
+              {translateCatalogName(language, product.category.name)}
+            </Text>
           )}
-          <Text style={styles.title}>{product.name}</Text>
+          <Text style={styles.title}>{translateCatalogName(language, product.name)}</Text>
           <Text style={styles.unit}>Sold per {product.unit}</Text>
 
           <View style={styles.priceBox}>

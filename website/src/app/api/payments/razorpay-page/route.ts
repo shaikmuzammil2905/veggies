@@ -10,7 +10,8 @@ export async function GET(req: NextRequest) {
   const orderNumber = searchParams.get("orderNumber") || "";
   const name = searchParams.get("name") || "Customer";
   const email = searchParams.get("email") || "";
-  const contact = searchParams.get("contact") || "";
+  const contact = (searchParams.get("contact") || "").replace(/\\D/g, "").slice(-10);
+  const method = (searchParams.get("method") || "").toUpperCase();
 
   const html = `<!DOCTYPE html>
 <html>
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest) {
     (function () {
       var options = {
         key: ${JSON.stringify(key)},
-        amount: ${JSON.stringify(Number(amount))},
+        amount: ${JSON.stringify(Math.max(100, Number(amount) || 100))},
         currency: "INR",
         name: "THE VEGGIES",
         description: "Order " + ${JSON.stringify(orderNumber)},
@@ -34,7 +35,8 @@ export async function GET(req: NextRequest) {
         prefill: {
           name: ${JSON.stringify(name)},
           email: ${JSON.stringify(email)},
-          contact: ${JSON.stringify(contact)}
+          contact: ${JSON.stringify(contact)},
+          method: ${JSON.stringify(method === "UPI" ? "upi" : undefined)}
         },
         theme: { color: "#478D19" },
         handler: function (response) {
