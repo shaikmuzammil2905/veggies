@@ -1,0 +1,58 @@
+{
+  "expo": {
+    "name": "THE VEGGIES Partner",
+    "slug": "the-veggies-rider",
+    "owner": "the-veggies",
+    "scheme": "theveggiesrider",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/logo.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.theveggies.rider"
+    },
+    "android": {
+      "package": "com.theveggies.rider",
+      "adaptiveIcon": {
+        "backgroundColor": "#eff8e5",
+        "foregroundImage": "./assets/logo.png"
+      },
+      "permissions": [
+        "INTERNET",
+        "RECEIVE_BOOT_COMPLETED",
+        "VIBRATE",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Allow THE VEGGIES Partner to share live delivery location."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/logo.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "backgroundColor": "#f6fbef"
+        }
+      ],
+      "expo-font",
+      "expo-status-bar"
+    ],
+    "extra": {
+      "apiUrl": "https://veggies-five.vercel.app",
+      "eas": {
+        "projectId": "e2dff79e-1e32-4bf9-8ee0-f7c57ee0fceb"
+      }
+    }
+  }
+}
