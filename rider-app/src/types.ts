@@ -7,6 +7,10 @@ export interface RiderProfile {
   vehicleType: string;
   vehicleNumber: string;
   vehicleModel?: string | null;
+  licenseNumber?: string | null;
+  bankAccountName?: string | null;
+  bankAccountNo?: string | null;
+  ifscCode?: string | null;
   upiId?: string | null;
   currentLat?: number | null;
   currentLng?: number | null;

@@ -12,9 +12,12 @@ import { RiderProvider, useRider } from "./src/context/RiderContext";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { DashboardScreen } from "./src/screens/DashboardScreen";
 import { OrdersScreen } from "./src/screens/OrdersScreen";
+import { MapScreen } from "./src/screens/MapScreen";
+import { HistoryScreen } from "./src/screens/HistoryScreen";
+import { ProfileScreen } from "./src/screens/ProfileScreen";
 import { OrderDetailScreen } from "./src/screens/OrderDetailScreen";
 import { EarningsScreen } from "./src/screens/EarningsScreen";
-import { ProfileScreen } from "./src/screens/ProfileScreen";
+import { NotificationsScreen } from "./src/screens/NotificationsScreen";
 import { COLORS } from "./src/theme";
 
 ExpoSplashScreen.preventAutoHideAsync().catch(() => {});
@@ -29,22 +32,33 @@ function RiderTabs() {
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
-        headerStyle: { backgroundColor: COLORS.white },
-        headerTitleStyle: { fontWeight: "800", color: COLORS.darkGreen },
-        tabBarActiveTintColor: COLORS.primaryGreen,
-        tabBarInactiveTintColor: COLORS.muted,
+        headerShown: false,
+        tabBarActiveTintColor: "#115A1C",
+        tabBarInactiveTintColor: "#E8F5E0",
+        tabBarActiveBackgroundColor: "#E8F5E0",
+        tabBarItemStyle: {
+          borderRadius: 14,
+          marginHorizontal: 4,
+          marginVertical: 4,
+        },
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: "800",
+        },
         tabBarStyle: {
-          backgroundColor: COLORS.white,
-          borderTopColor: COLORS.border,
-          height: 54 + bottomPad,
+          backgroundColor: "#115A1C",
+          borderTopWidth: 0,
+          height: 60 + bottomPad,
           paddingBottom: bottomPad,
-          paddingTop: 6,
+          paddingTop: 4,
+          paddingHorizontal: 6,
         },
         tabBarIcon: ({ color, size, focused }) => {
-          let icon: keyof typeof Ionicons.glyphMap = "grid";
-          if (route.name === "DashboardTab") icon = focused ? "speedometer" : "speedometer-outline";
-          else if (route.name === "OrdersTab") icon = focused ? "bicycle" : "bicycle-outline";
-          else if (route.name === "EarningsTab") icon = focused ? "wallet" : "wallet-outline";
+          let icon: keyof typeof Ionicons.glyphMap = "home";
+          if (route.name === "DashboardTab") icon = focused ? "home" : "home-outline";
+          else if (route.name === "OrdersTab") icon = focused ? "cube" : "cube-outline";
+          else if (route.name === "MapTab") icon = focused ? "location" : "location-outline";
+          else if (route.name === "HistoryTab") icon = focused ? "time" : "time-outline";
           else if (route.name === "ProfileTab") icon = focused ? "person" : "person-outline";
           return <Ionicons name={icon} size={size} color={color} />;
         },
@@ -53,17 +67,22 @@ function RiderTabs() {
       <Tab.Screen
         name="DashboardTab"
         component={DashboardScreen}
-        options={{ title: "Dashboard" }}
+        options={{ title: "Home" }}
       />
       <Tab.Screen
         name="OrdersTab"
         component={OrdersScreen}
-        options={{ title: "Deliveries" }}
+        options={{ title: "Orders" }}
       />
       <Tab.Screen
-        name="EarningsTab"
-        component={EarningsScreen}
-        options={{ title: "Earnings" }}
+        name="MapTab"
+        component={MapScreen}
+        options={{ title: "Map" }}
+      />
+      <Tab.Screen
+        name="HistoryTab"
+        component={HistoryScreen}
+        options={{ title: "History" }}
       />
       <Tab.Screen
         name="ProfileTab"
@@ -118,6 +137,16 @@ function RiderNavigator() {
             name="OrderDetail"
             component={OrderDetailScreen}
             options={{ title: "Delivery Details" }}
+          />
+          <Stack.Screen
+            name="Earnings"
+            component={EarningsScreen}
+            options={{ title: "Earnings & Payouts" }}
+          />
+          <Stack.Screen
+            name="Notifications"
+            component={NotificationsScreen}
+            options={{ title: "Notifications" }}
           />
         </>
       )}
