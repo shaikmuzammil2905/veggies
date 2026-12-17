@@ -14,6 +14,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useRider } from "../context/RiderContext";
 import { RiderShellHeader } from "../components/RiderShellHeader";
+import { LiveRiderMap } from "../components/LiveRiderMap";
 import { COLORS, SHADOW } from "../theme";
 
 export function DashboardScreen() {
@@ -241,17 +242,7 @@ export function DashboardScreen() {
             </TouchableOpacity>
           </View>
 
-          <TouchableOpacity
-            activeOpacity={0.9}
-            onPress={() => navigation.navigate("MapTab")}
-            style={styles.mapPreview}
-          >
-            <Ionicons name="location" size={38} color="#147221" />
-            <Text style={styles.mapLabel}>Hyderabad Delivery Zone</Text>
-            <Text style={styles.mapCoords}>
-              {lat.toFixed(5)}, {lng.toFixed(5)}
-            </Text>
-          </TouchableOpacity>
+          <LiveRiderMap lat={lat} lng={lng} height={190} />
         </View>
 
         {/* Bottom 3 Action Pills matching image copy 26.png */}

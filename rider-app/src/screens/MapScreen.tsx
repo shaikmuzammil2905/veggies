@@ -12,6 +12,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { useRider } from "../context/RiderContext";
 import { RiderShellHeader } from "../components/RiderShellHeader";
+import { LiveRiderMap } from "../components/LiveRiderMap";
 import { COLORS, SHADOW } from "../theme";
 
 export function MapScreen() {
@@ -66,15 +67,7 @@ export function MapScreen() {
             </TouchableOpacity>
           </View>
 
-          <TouchableOpacity
-            activeOpacity={0.9}
-            onPress={() => openGoogleMaps()}
-            style={styles.mapBox}
-          >
-            <Ionicons name="location" size={44} color="#147221" />
-            <Text style={styles.mapTitle}>Hyderabad Delivery Zone</Text>
-            <Text style={styles.mapSub}>Tap to open live route in Google Maps</Text>
-          </TouchableOpacity>
+          <LiveRiderMap lat={lat} lng={lng} height={280} />
         </View>
 
         {/* Active Route Stops */}
