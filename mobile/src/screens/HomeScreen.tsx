@@ -11,7 +11,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { apiFetch, resolveImageUrl } from "../api/client";
 import { useApp } from "../context/AppContext";
@@ -94,6 +94,12 @@ export function HomeScreen() {
   useEffect(() => {
     loadCatalog();
   }, [loadCatalog, user]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadCatalog();
+    }, [loadCatalog])
+  );
 
   useEffect(() => {
     const timer = setInterval(() => {

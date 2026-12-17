@@ -1,7 +1,8 @@
 {
   "expo": {
     "name": "THE VEGGIES",
-    "slug": "the-veggies",
+    "slug": "the-veggiesss",
+    "owner": "the-veggies",
     "scheme": "theveggies",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -18,6 +19,7 @@
         "foregroundImage": "./assets/logo.png"
       },
       "permissions": [
+        "INTERNET",
         "RECEIVE_BOOT_COMPLETED",
         "VIBRATE",
         "ACCESS_COARSE_LOCATION",
@@ -56,7 +58,7 @@
     "extra": {
       "apiUrl": "https://veggies-five.vercel.app",
       "eas": {
-        "projectId": "42b428c8-73d4-4caa-9660-f03795decb57"
+        "projectId": "8cf8c44e-bae2-4a24-964e-a6b57eb04301"
       }
     }
   }

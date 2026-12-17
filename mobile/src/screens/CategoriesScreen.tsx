@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { apiFetch, resolveImageUrl } from "../api/client";
 import { CategoryItem } from "../types";
 import { useApp } from "../context/AppContext";
@@ -43,6 +43,12 @@ export function CategoriesScreen() {
   useEffect(() => {
     loadCategories();
   }, [loadCategories]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadCategories();
+    }, [loadCategories])
+  );
 
   if (loading) {
     return (
