@@ -38,7 +38,7 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, cartSummary, selectedAddress, language, setLanguage, t } = useApp();
+  const { user, cartSummary, selectedAddress, language, setLanguage, t, logout } = useApp();
 
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<SearchSuggestion[]>([]);
@@ -241,6 +241,15 @@ export function AppShell({
                 </span>
               )}
             </Link>
+            {user && (
+              <button
+                type="button"
+                onClick={logout}
+                className="px-2.5 md:px-3 py-1.5 md:py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition cursor-pointer shrink-0"
+              >
+                Logout
+              </button>
+            )}
           </div>
         </div>
 
@@ -253,11 +262,14 @@ export function AppShell({
             <Link href="/categories" className="hover:text-[#478D19] shrink-0">
               All Categories
             </Link>
-            <Link href="/categories/leafy-vegetables" className="hover:text-[#478D19] shrink-0">
-              Leafy Vegetables
+            <Link href="/categories/vegetables" className="hover:text-[#478D19] shrink-0">
+              VEGETABLES
             </Link>
-            <Link href="/categories/root-vegetables" className="hover:text-[#478D19] shrink-0">
-              Root Vegetables
+            <Link href="/categories/fruits" className="hover:text-[#478D19] shrink-0">
+              FRUITS
+            </Link>
+            <Link href="/categories/exotics" className="hover:text-[#478D19] shrink-0">
+              EXOTICS
             </Link>
             <Link href="/categories/gourds" className="hover:text-[#478D19] shrink-0">
               Gourds

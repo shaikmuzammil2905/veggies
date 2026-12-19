@@ -463,11 +463,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(async () => {
-    await fetch("/api/auth/session", { method: "DELETE" });
-    setUser(null);
-    syncLocalCartState([]);
-    setWishlistIds([]);
-    showToast("Logged out successfully");
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      await fetch("/api/auth/session", { method: "DELETE" });
+    } catch {
+      // ignore
+    } finally {
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+        localStorage.removeItem("cart_user");
+        localStorage.removeItem("veggies_local_cart");
+        sessionStorage.clear();
+      }
+      setUser(null);
+      syncLocalCartState([]);
+      setWishlistIds([]);
+      showToast("Logged out successfully");
+      if (typeof window !== "undefined") {
+        window.location.href = "/login";
+      }
+    }
   }, [showToast, syncLocalCartState]);
 
   const selectedAddress =

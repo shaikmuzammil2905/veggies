@@ -36,23 +36,26 @@ export default function TrackOrderPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch(`/api/orders/${params.id}`, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d?.order) {
-          setOrder(d.order);
-        } else if (typeof window !== "undefined") {
-          const saved = localStorage.getItem(`veggies_order_${params.id}`);
-          if (saved) setOrder(JSON.parse(saved));
-        }
-      })
-      .catch(() => {
-        if (typeof window !== "undefined") {
-          const saved = localStorage.getItem(`veggies_order_${params.id}`);
-          if (saved) setOrder(JSON.parse(saved));
-        }
-      })
-      .finally(() => setLoading(false));
+    let active = true;
+    const loadOrder = () => {
+      fetch(`/api/orders/${params.id}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (active && d?.order) {
+            setOrder(d.order);
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    };
+    loadOrder();
+    const poll = setInterval(loadOrder, 5000);
+    return () => {
+      active = false;
+      clearInterval(poll);
+    };
   }, [params.id]);
 
   const currentIdx = order

@@ -211,7 +211,7 @@ function initStore() {
       isBlocked: false,
       createdAt: new Date(now - 5 * day).toISOString(),
       businessProfile: null,
-      _count: { orders: 2 },
+      _count: { orders: 0 },
     },
     {
       id: "demo-b2b",
@@ -231,7 +231,7 @@ function initStore() {
         businessAddress: "Plot 45, Madhapur Main Road, Hyderabad - 500081",
         allowPayLater: true,
       },
-      _count: { orders: 2 },
+      _count: { orders: 0 },
     },
     {
       id: "demo-b2b-pending",
@@ -498,15 +498,8 @@ function initStore() {
         email: "vikram.rider@theveggies.in",
         isBlocked: false,
       },
-      assignments: [
-        { id: "asg-1", status: "ON_THE_WAY", order: { orderNumber: "TVG842931", totalAmount: 430 } },
-        { id: "asg-2", status: "DELIVERED", order: { orderNumber: "TVG841702", totalAmount: 4700 } },
-        { id: "asg-3", status: "DELIVERED", order: { orderNumber: "TVG840519", totalAmount: 640 } },
-      ],
-      earnings: [
-        { amount: 85, incentive: 20, settlementStatus: "PAID" },
-        { amount: 55, incentive: 15, settlementStatus: "PENDING" },
-      ],
+      assignments: [] as Array<{ id: string; status: string; order: { orderNumber: string; totalAmount: number } }>,
+      earnings: [] as Array<{ amount: number; incentive: number; settlementStatus: string }>,
     },
     {
       id: "rp-102",
@@ -534,85 +527,14 @@ function initStore() {
     },
   ];
 
-  const assignments = [
-    {
-      id: "asg-1",
-      orderId: "ord-tvg-842931",
-      riderId: "rp-101",
-      status: "ON_THE_WAY",
-      pickupLocation: "The Veggies Hub, Miyapur, Hyderabad",
-      pickupCode: "PK-8429",
-      deliveryOtp: "4829",
-      qrVerified: true,
-      failureReason: null,
-      remarks: null,
-      assignedAt: new Date(now - 2 * 3600000).toISOString(),
-      pickedUpAt: new Date(now - 1 * 3600000).toISOString(),
-      deliveredAt: null,
-    },
-    {
-      id: "asg-2",
-      orderId: "ord-tvg-841702",
-      riderId: "rp-101",
-      status: "DELIVERED",
-      pickupLocation: "The Veggies Hub, Miyapur, Hyderabad",
-      pickupCode: "PK-8417",
-      deliveryOtp: "9104",
-      qrVerified: true,
-      failureReason: null,
-      remarks: null,
-      assignedAt: new Date(now - day - 3600000).toISOString(),
-      pickedUpAt: new Date(now - day).toISOString(),
-      deliveredAt: new Date(now - day + 3600000).toISOString(),
-    },
-    {
-      id: "asg-3",
-      orderId: "ord-tvg-840519",
-      riderId: "rp-101",
-      status: "DELIVERED",
-      pickupLocation: "The Veggies Hub, Miyapur, Hyderabad",
-      pickupCode: "PK-8405",
-      deliveryOtp: "3312",
-      qrVerified: true,
-      failureReason: null,
-      remarks: null,
-      assignedAt: new Date(now - 2 * day - 3600000).toISOString(),
-      pickedUpAt: new Date(now - 2 * day).toISOString(),
-      deliveredAt: new Date(now - 2 * day + 3600000).toISOString(),
-    },
-  ];
-
-  const earnings = [
-    {
-      id: "earn-1",
-      riderId: "rp-101",
-      orderId: "ord-tvg-841702",
-      orderNumber: "TVG841702",
-      amount: 85,
-      incentive: 20,
-      settlementStatus: "PAID" as const,
-      createdAt: new Date(now - day).toISOString(),
-    },
-    {
-      id: "earn-2",
-      riderId: "rp-101",
-      orderId: "ord-tvg-840519",
-      orderNumber: "TVG840519",
-      amount: 55,
-      incentive: 15,
-      settlementStatus: "PENDING" as const,
-      createdAt: new Date(now - 2 * day).toISOString(),
-    },
-  ];
-
   g.__veggiesFallbackOps = {
     categories,
     products,
     users,
-    orders,
+    orders: [],
     riders,
-    assignments,
-    earnings,
+    assignments: [],
+    earnings: [],
   };
   return g.__veggiesFallbackOps;
 }

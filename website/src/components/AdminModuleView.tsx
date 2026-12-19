@@ -475,13 +475,19 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
   };
 
   useEffect(() => {
-    if (user?.role === "ADMIN") {
+    if (user?.role === "ADMIN" || user?.role === "STAFF") {
       const t = setTimeout(() => {
         void loadAll();
         if (section === "media") void loadS3Media();
         if (section === "activity") void loadActivities();
       }, 0);
-      return () => clearTimeout(t);
+      const poll = setInterval(() => {
+        void loadAll();
+      }, 5000);
+      return () => {
+        clearTimeout(t);
+        clearInterval(poll);
+      };
     }
   }, [user, loadAll, section, loadS3Media, loadActivities]);
 

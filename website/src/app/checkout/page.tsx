@@ -285,47 +285,6 @@ export default function CheckoutPage() {
     } finally {
       setSubmitting(false);
     }
-
-    // Local demo order fallback so checkout flow works smoothly on Vercel preview too
-    const orderNumber = `TVG${Math.floor(100000 + Math.random() * 900000)}`;
-    const localOrder = {
-      id: orderNumber,
-      orderNumber,
-      buyerAccountType: user?.accountType || "B2C",
-      status: "OUT_FOR_DELIVERY",
-      paymentMethod,
-      paymentStatus: paymentMethod === "COD" ? "PENDING" : "PAID",
-      subtotal: cartSummary.itemTotal,
-      discount: cartSummary.discount,
-      deliveryCharge,
-      taxAmount: 0,
-      totalAmount: totalPayable,
-      deliveryDate: nextDayDate,
-      deliverySlotLabel: selectedSlot?.label || "Morning Slot",
-      expectedDeliveryTime: "08:00 AM",
-      addressSnapshot: JSON.stringify(activeAddress),
-      createdAt: new Date().toISOString(),
-      items: cartItems.map((i) => ({
-        productName: i.name,
-        productImage: i.image,
-        unit: i.unit,
-        quantity: i.quantity,
-        unitPrice: i.unitPrice,
-        lineTotal: i.lineTotal,
-      })),
-      statusHistory: [
-        { id: "s1", status: "PLACED", note: "Order placed successfully", createdAt: new Date().toISOString() },
-        { id: "s2", status: "CONFIRMED", note: "Confirmed by store", createdAt: new Date().toISOString() },
-        { id: "s3", status: "PACKED", note: "Freshly packed", createdAt: new Date().toISOString() },
-        { id: "s4", status: "OUT_FOR_DELIVERY", note: "Order will reach you soon.", createdAt: new Date().toISOString() },
-      ],
-    };
-
-    if (typeof window !== "undefined") {
-      localStorage.setItem(`veggies_order_${orderNumber}`, JSON.stringify(localOrder));
-    }
-    await clearCart();
-    router.push(`/order-success/${orderNumber}`);
   };
 
   const completeSandboxPayment = async (outcome: "PAID" | "FAILED") => {

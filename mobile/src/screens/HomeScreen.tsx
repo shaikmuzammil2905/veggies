@@ -59,7 +59,7 @@ const HERO_SLIDES = [
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
-  const { user, selectedAddress, unreadCount, language, setLanguage, t } = useApp();
+  const { user, selectedAddress, unreadCount, language, setLanguage, t, logout } = useApp();
   const { addressText, refreshLocation } = useExpoLocation();
 
   const [categories, setCategories] = useState<CategoryItem[]>([]);
@@ -196,6 +196,15 @@ export function HomeScreen() {
               </View>
             )}
           </TouchableOpacity>
+          {user && (
+            <TouchableOpacity
+              onPress={logout}
+              accessibilityLabel="Logout"
+              style={[styles.iconCircle, { backgroundColor: "#FEF2F2" }]}
+            >
+              <Ionicons name="log-out-outline" size={19} color={COLORS.danger} />
+            </TouchableOpacity>
+          )}
         </View>
       </View>
 

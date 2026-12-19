@@ -37,10 +37,13 @@ export interface S3CatalogProduct {
 }
 
 export interface S3CatalogData {
+  version?: string;
   categories: S3CatalogCategory[];
   products: S3CatalogProduct[];
   updatedAt: string;
 }
+
+const CATALOG_VERSION = "pdf-198-v1";
 
 function getClient(): S3Client {
   return new S3Client({
@@ -89,6 +92,7 @@ function buildInitialCatalog(): S3CatalogData {
   });
 
   return {
+    version: CATALOG_VERSION,
     categories,
     products,
     updatedAt: new Date().toISOString(),
@@ -117,7 +121,13 @@ export async function readS3Catalog(): Promise<S3CatalogData> {
       return seed;
     }
     const parsed = JSON.parse(raw) as S3CatalogData;
+    if (parsed.version !== CATALOG_VERSION) {
+      const upgraded = buildInitialCatalog();
+      await writeS3Catalog(upgraded);
+      return upgraded;
+    }
     return {
+      version: parsed.version,
       categories: Array.isArray(parsed.categories) ? parsed.categories : [],
       products: Array.isArray(parsed.products) ? parsed.products : [],
       updatedAt: parsed.updatedAt || new Date().toISOString(),

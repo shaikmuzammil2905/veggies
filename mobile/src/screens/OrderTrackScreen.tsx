@@ -70,22 +70,27 @@ export function OrderTrackScreen() {
       setOrder(localMatch);
       setLoading(false);
     }
-    apiFetch<{ order?: OrderRecord }>(`/api/orders/${encodeURIComponent(id)}`, {
-      cache: "no-store",
-    })
-      .then((res) => {
-        if (res.order) {
-          setOrder(res.order);
-        } else if (localMatch) {
-          setOrder(localMatch);
-        }
+    const load = () => {
+      apiFetch<{ order?: OrderRecord }>(`/api/orders/${encodeURIComponent(id)}`, {
+        cache: "no-store",
       })
-      .catch(() => {
-        if (localMatch) {
-          setOrder(localMatch);
-        }
-      })
-      .finally(() => setLoading(false));
+        .then((res) => {
+          if (res.order) {
+            setOrder(res.order);
+          } else if (localMatch) {
+            setOrder(localMatch);
+          }
+        })
+        .catch(() => {
+          if (localMatch) {
+            setOrder(localMatch);
+          }
+        })
+        .finally(() => setLoading(false));
+    };
+    load();
+    const poll = setInterval(load, 5000);
+    return () => clearInterval(poll);
   }, [id, localMatch]);
 
   if (loading) {
