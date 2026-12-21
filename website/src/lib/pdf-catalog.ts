@@ -269,55 +269,7 @@ const toSlug = (text: string) =>
     .replace(/(^-|-$)/g, "");
 
 function pickProductImage(name: string, categorySlug: string): string {
-  const lower = name.toLowerCase();
-  if (lower.includes("tomato")) return "/images/products/tomato.jpg";
-  if (lower.includes("onion") || lower.includes("shallot") || lower.includes("leek")) {
-    return "/images/products/onion.jpg";
-  }
-  if (lower.includes("potato") || lower.includes("yam") || lower.includes("taro")) {
-    return "/images/products/potato.jpg";
-  }
-  if (
-    lower.includes("coriander") ||
-    lower.includes("spinach") ||
-    lower.includes("amaranth") ||
-    lower.includes("fenugreek") ||
-    lower.includes("mint") ||
-    lower.includes("curry") ||
-    lower.includes("gongura") ||
-    lower.includes("moringa") ||
-    lower.includes("mustard") ||
-    lower.includes("bathua") ||
-    lower.includes("lettuce") ||
-    lower.includes("basil") ||
-    lower.includes("parsley") ||
-    lower.includes("dill") ||
-    lower.includes("leaves")
-  ) {
-    return "/images/products/coriander.jpg";
-  }
-  if (lower.includes("gourd") || lower.includes("pumpkin") || lower.includes("cucumber") || lower.includes("chayote")) {
-    return "/images/categories/gourds.jpg";
-  }
-  if (lower.includes("carrot") || lower.includes("beetroot") || lower.includes("radish") || lower.includes("turnip")) {
-    return "/images/categories/root.jpg";
-  }
-  if (
-    lower.includes("ginger") ||
-    lower.includes("garlic") ||
-    lower.includes("chilli") ||
-    lower.includes("turmeric") ||
-    lower.includes("lemongrass") ||
-    lower.includes("galangal") ||
-    lower.includes("rosemary") ||
-    lower.includes("thyme") ||
-    lower.includes("oregano")
-  ) {
-    return "/images/categories/herbs.jpg";
-  }
-  if (categorySlug === "fruits") return "/images/categories/fruits.jpg";
-  if (categorySlug === "exotics") return "/images/categories/exotic.jpg";
-  return "/images/categories/leafy.jpg";
+  return `/images/products/${categorySlug}-${toSlug(name)}.jpg`;
 }
 
 function pickUnit(name: string): string {

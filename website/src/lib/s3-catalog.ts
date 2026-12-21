@@ -43,7 +43,7 @@ export interface S3CatalogData {
   updatedAt: string;
 }
 
-const CATALOG_VERSION = "pdf-198-v1";
+const CATALOG_VERSION = "pdf-198-v2";
 
 function getClient(): S3Client {
   return new S3Client({
