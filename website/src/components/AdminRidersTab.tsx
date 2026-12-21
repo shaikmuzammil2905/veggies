@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   CheckCircle2,
   Edit3,
+  Eye,
+  EyeOff,
   KeyRound,
   MapPin,
   Plus,
@@ -24,6 +26,7 @@ interface PartnerRow {
   currentLat?: number | null;
   currentLng?: number | null;
   user: { id: string; name: string; mobile: string; email?: string | null; isBlocked: boolean };
+  credentials?: { username: string; mobile: string; password?: string };
   assignments: { id: string; status: string; order: { orderNumber: string; totalAmount: number } }[];
   earnings: { amount: number; incentive: number }[];
 }
@@ -43,6 +46,7 @@ export function AdminRidersTab() {
   const [selectedOrder, setSelectedOrder] = useState("");
   const [selectedPartner, setSelectedPartner] = useState("");
   const [filter, setFilter] = useState<"ALL" | "PENDING" | "APPROVED" | "ONLINE">("ALL");
+  const [revealedCredsId, setRevealedCredsId] = useState<string | null>(null);
 
   // Create Partner Modal
   const [createOpen, setCreateOpen] = useState(false);
@@ -321,6 +325,34 @@ export function AdminRidersTab() {
                   {r.assignments.length} total ({completed} done · {pending} pending)
                 </span>
               </div>
+              <div className="p-2.5 rounded-xl bg-[#FAFCF7] border border-[#E5EEDB] text-[11px] flex items-center justify-between gap-2">
+                <div className="space-y-0.5 min-w-0">
+                  <p className="font-bold text-[#1E5C0A]">Partner Login Credentials</p>
+                  <p className="text-gray-700 font-mono truncate">
+                    User: <b>{r.credentials?.username || r.riderCode}</b> · Mob: <b>{r.user.mobile}</b>
+                  </p>
+                  <p className="text-gray-700 font-mono">
+                    Pass:{" "}
+                    <b>
+                      {r.credentials?.password
+                        ? revealedCredsId === r.id
+                          ? r.credentials.password
+                          : "••••••••"
+                        : "Set via Reset"}
+                    </b>
+                  </p>
+                </div>
+                {r.credentials?.password && (
+                  <button
+                    type="button"
+                    onClick={() => setRevealedCredsId((prev) => (prev === r.id ? null : r.id))}
+                    className="p-1.5 rounded-lg bg-white border border-[#DCE8CF] text-[#28630E] shrink-0 cursor-pointer"
+                    title="Show / Hide Password"
+                  >
+                    {revealedCredsId === r.id ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                )}
+              </div>
               <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
@@ -378,6 +410,7 @@ export function AdminRidersTab() {
           <thead className="bg-[#FAFCF7] text-gray-600">
             <tr>
               <th className="p-3">Partner</th>
+              <th className="p-3">Credentials</th>
               <th className="p-3">Vehicle</th>
               <th className="p-3">Status</th>
               <th className="p-3">Orders</th>
@@ -396,6 +429,33 @@ export function AdminRidersTab() {
                     <p className="text-[11px] text-gray-500">
                       Username: <b>{r.riderCode}</b> · +91 {r.user.mobile}
                     </p>
+                  </td>
+                  <td className="p-3 font-mono text-[11px]">
+                    <div className="flex items-center gap-1.5">
+                      <div>
+                        <p className="text-gray-700">ID: <b>{r.credentials?.username || r.riderCode}</b></p>
+                        <p className="text-gray-700">
+                          Pass:{" "}
+                          <b>
+                            {r.credentials?.password
+                              ? revealedCredsId === r.id
+                                ? r.credentials.password
+                                : "••••••••"
+                              : "Set via Reset"}
+                          </b>
+                        </p>
+                      </div>
+                      {r.credentials?.password && (
+                        <button
+                          type="button"
+                          onClick={() => setRevealedCredsId((prev) => (prev === r.id ? null : r.id))}
+                          className="p-1 rounded bg-[#FAFCF7] border border-[#DCE8CF] text-[#28630E] cursor-pointer"
+                          title="Show / Hide Password"
+                        >
+                          {revealedCredsId === r.id ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                        </button>
+                      )}
+                    </div>
                   </td>
                   <td className="p-3">
                     <p className="font-semibold">{r.vehicleType}</p>

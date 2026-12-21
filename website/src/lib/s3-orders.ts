@@ -65,11 +65,27 @@ export interface S3OrderRecord {
   invoice?: {
     invoiceNumber: string;
   } | null;
+  driverPartnerId?: string | null;
+  assignedDriverName?: string | null;
+  assignedDriverPhone?: string | null;
+  assignedVehicleNumber?: string | null;
+  assignedIdRef?: string | null;
+  assignmentStatus?: string | null;
+  assignedAt?: string | null;
   riderAssignment?: {
+    id?: string;
+    orderId?: string;
+    riderId?: string;
     status: string;
+    pickupLocation?: string;
+    deliveryOtp?: string | null;
+    assignedAt?: string;
+    pickedUpAt?: string | null;
+    deliveredAt?: string | null;
     rider?: {
       id: string;
       riderCode: string;
+      vehicleNumber?: string;
       user: { name: string; mobile: string };
     } | null;
   } | null;
@@ -148,13 +164,14 @@ export async function updateS3Order(
   idOrOrderNumber: string,
   updater: (o: S3OrderRecord) => S3OrderRecord
 ): Promise<S3OrderRecord | null> {
+  const cleanKey = idOrOrderNumber.replace(/^#/, "").trim();
   const current = await readS3Orders();
   let updatedOrder: S3OrderRecord | null = null;
   const next = current.map((o) => {
     if (
-      o.id === idOrOrderNumber ||
-      o.orderNumber === idOrOrderNumber ||
-      o.payment?.gatewayOrderId === idOrOrderNumber
+      o.id === cleanKey ||
+      o.orderNumber === cleanKey ||
+      o.payment?.gatewayOrderId === cleanKey
     ) {
       updatedOrder = updater(o);
       return updatedOrder;

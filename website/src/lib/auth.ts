@@ -2,6 +2,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies, headers } from "next/headers";
 import { prisma } from "./prisma";
 import { getFallbackStore } from "./fallback-operations";
+import { readS3Riders } from "./s3-riders";
 
 export const SESSION_COOKIE_NAME = "veggies_session";
 
@@ -268,6 +269,49 @@ export async function getCurrentUser() {
       riderProfile: null,
       addresses: [],
     };
+  }
+
+  try {
+    const s3Riders = await readS3Riders();
+    const s3Partner = s3Riders.find((r) => r.userId === session.userId || r.id === session.userId);
+    if (s3Partner) {
+      return {
+        id: s3Partner.userId,
+        name: s3Partner.user.name,
+        email: s3Partner.user.email || "",
+        mobile: s3Partner.user.mobile,
+        accountType: "B2C" as const,
+        role: "RIDER" as const,
+        businessStatus: "NONE" as const,
+        isBlocked: s3Partner.user.isBlocked,
+        createdAt: new Date(s3Partner.createdAt),
+        businessProfile: null,
+        addresses: [],
+        riderProfile: {
+          id: s3Partner.id,
+          userId: s3Partner.userId,
+          riderCode: s3Partner.riderCode,
+          vehicleType: s3Partner.vehicleType,
+          vehicleNumber: s3Partner.vehicleNumber,
+          licenseNumber: s3Partner.licenseNumber ?? null,
+          aadhaarNumber: s3Partner.idNumberRef ?? null,
+          city: "Hyderabad",
+          hub: "Miyapur Hub",
+          isOnline: s3Partner.isOnline,
+          isAvailable: true,
+          approvalStatus: s3Partner.approvalStatus,
+          rating: 5.0,
+          totalDeliveries: 0,
+          currentLat: s3Partner.currentLat ?? null,
+          currentLng: s3Partner.currentLng ?? null,
+          lastLocationAt: null,
+          createdAt: new Date(s3Partner.createdAt),
+          updatedAt: new Date(s3Partner.createdAt),
+        },
+      };
+    }
+  } catch {
+    // ignore S3 read error and fall back to memory store
   }
 
   const fallbackPartner = getFallbackStore().riders.find((r) => r.userId === session.userId);

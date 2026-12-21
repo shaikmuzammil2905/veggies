@@ -231,7 +231,7 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
   const [orderDriverFilter, setOrderDriverFilter] = useState("ALL");
   const [orderDateFilter, setOrderDateFilter] = useState("");
   const [activeDrivers, setActiveDrivers] = useState<
-    Array<{ id: string; riderCode: string; approvalStatus: string; user: { name: string } }>
+    Array<{ id: string; riderCode: string; approvalStatus: string; vehicleNumber?: string; user: { name: string; mobile?: string } }>
   >([]);
   const [detailOrder, setDetailOrder] = useState<AdminOrder | null>(null);
   const [assignDriverId, setAssignDriverId] = useState("");
@@ -246,14 +246,15 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
   });
 
   const loadAll = useCallback(async () => {
+    const isStaff = user?.role === "STAFF";
     const results = await Promise.allSettled([
       fetch("/api/admin/dashboard", { cache: "no-store" }),
-      fetch("/api/admin/products", { cache: "no-store" }),
-      fetch("/api/admin/categories", { cache: "no-store" }),
+      isStaff ? Promise.resolve(null) : fetch("/api/admin/products", { cache: "no-store" }),
+      isStaff ? Promise.resolve(null) : fetch("/api/admin/categories", { cache: "no-store" }),
       fetch("/api/admin/orders", { cache: "no-store" }),
-      fetch("/api/admin/users", { cache: "no-store" }),
-      fetch("/api/admin/procurement", { cache: "no-store" }),
-      fetch("/api/admin/settings", { cache: "no-store" }),
+      isStaff ? Promise.resolve(null) : fetch("/api/admin/users", { cache: "no-store" }),
+      isStaff ? Promise.resolve(null) : fetch("/api/admin/procurement", { cache: "no-store" }),
+      isStaff ? Promise.resolve(null) : fetch("/api/admin/settings", { cache: "no-store" }),
       fetch("/api/notifications", { cache: "no-store" }),
       fetch("/api/admin/riders", { cache: "no-store" }),
     ]);
@@ -322,7 +323,7 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
       );
       setActiveDrivers(drivers);
     }
-  }, [prodForm.categoryId]);
+  }, [prodForm.categoryId, user?.role]);
 
   const [uploadingImage, setUploadingImage] = useState(false);
   const [s3Files, setS3Files] = useState<
@@ -447,10 +448,18 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
     if (!riderId) return;
     setAssigningDriver(true);
     try {
-      const res = await fetch("/api/admin/riders", {
-        method: "POST",
+      const drv = activeDrivers.find((d) => d.id === riderId);
+      const cleanId = orderId.replace(/^#/, "").trim();
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(cleanId)}/assign`, {
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderId, riderId }),
+        cache: "no-store",
+        body: JSON.stringify({
+          partnerId: riderId,
+          partnerName: drv?.user?.name || "",
+          partnerPhone: drv?.user?.mobile || "",
+          vehicleNumber: drv?.vehicleNumber || "",
+        }),
       });
       const data = await res.json();
       if (res.ok) {
@@ -458,12 +467,19 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
         await loadAll();
         setDetailOrder((prev) => {
           if (!prev) return null;
-          const drv = activeDrivers.find((d) => d.id === riderId);
           return {
             ...prev,
+            status: data.order?.status || prev.status,
             riderAssignment: drv
-              ? { status: "ASSIGNED", rider: { riderCode: drv.riderCode, user: drv.user } }
-              : prev.riderAssignment,
+              ? {
+                  status: "ASSIGNED",
+                  rider: {
+                    riderCode: drv.riderCode,
+                    vehicleNumber: drv.vehicleNumber,
+                    user: drv.user,
+                  },
+                }
+              : data.order?.riderAssignment || prev.riderAssignment,
           };
         });
       } else {

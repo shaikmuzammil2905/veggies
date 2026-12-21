@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { DEMO_USERS, setSessionCookie } from "@/lib/auth";
 import { getFallbackStore } from "@/lib/fallback-operations";
+import { findS3RiderByIdentifier } from "@/lib/s3-riders";
 
 export async function POST(req: NextRequest) {
   try {
@@ -36,15 +37,18 @@ export async function POST(req: NextRequest) {
     };
 
     const tryFallbackLogin = async () => {
-      // 1. Check dynamic Admin-created Partners in fallback store
+      // 1. Check dynamic Admin-created Partners in AWS S3 + fallback store
+      const s3Matched = await findS3RiderByIdentifier(rawIdentifier).catch(() => null);
       const store = getFallbackStore();
-      const matchedRider = store.riders.find(
-        (r) =>
-          r.riderCode.toLowerCase() === identifier ||
-          r.user.mobile === mobileDigits ||
-          (r.user.email && r.user.email.toLowerCase() === identifier) ||
-          (r.username && r.username.toLowerCase() === identifier)
-      );
+      const matchedRider =
+        s3Matched ||
+        store.riders.find(
+          (r) =>
+            r.riderCode.toLowerCase() === identifier ||
+            r.user.mobile === mobileDigits ||
+            (r.user.email && r.user.email.toLowerCase() === identifier) ||
+            (r.username && r.username.toLowerCase() === identifier)
+        );
 
       if (matchedRider && matchedRider.passwordPlain && matchedRider.passwordPlain === password) {
         if (matchedRider.approvalStatus !== "APPROVED" || matchedRider.user.isBlocked) {
