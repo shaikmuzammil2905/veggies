@@ -345,8 +345,9 @@ export function AppShell({
               <span className="font-extrabold text-lg text-[#478D19]">THE VEGGIES</span>
             </div>
             <p className="text-gray-600 text-xs leading-relaxed">
-              Fresh Vegetables for Homes, Restaurants & Hotels. Next-day morning delivery across
-              Hyderabad.
+              {user?.accountType === "B2B"
+                ? "Fresh Vegetables for Hotels, Restaurants & Caterers. Direct B2B wholesale supply across Hyderabad."
+                : "Fresh Vegetables for Homes, Restaurants & Hotels. Next-day morning delivery across Hyderabad."}
             </p>
           </div>
           <div>

@@ -104,6 +104,21 @@ export async function PATCH(req: NextRequest) {
         isActive: body.isActive,
       },
     });
+    // Also sync to S3 catalog so storefront stays consistent
+    try {
+      const s3 = await readS3Catalog();
+      const cat = s3.categories.find((c) => c.id === body.id);
+      if (cat) {
+        if (body.name !== undefined) cat.name = body.name;
+        if (body.description !== undefined) cat.description = body.description;
+        if (body.imageUrl !== undefined) cat.imageUrl = body.imageUrl;
+        if (body.displayOrder !== undefined) cat.displayOrder = Number(body.displayOrder);
+        if (body.isActive !== undefined) cat.isActive = Boolean(body.isActive);
+        await writeS3Catalog(s3);
+      }
+    } catch {
+      // ignore S3 sync error
+    }
     revalidateStorefront();
     return NextResponse.json({ category });
   } catch {

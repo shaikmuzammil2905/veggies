@@ -313,34 +313,45 @@ export function CheckoutScreen() {
           )}
         </View>
 
-        {/* Delivery Slot */}
-        <View style={[styles.card, SHADOW]}>
-          <Text style={styles.cardTitle}>Next-Day Delivery Slot ({nextDayDate})</Text>
-          <View style={{ gap: 8, marginTop: 10 }}>
-            {slots.map((slot) => {
-              const active = slot.id === selectedSlotId;
-              return (
-                <TouchableOpacity
-                  key={slot.id}
-                  onPress={() => setSelectedSlotId(slot.id)}
-                  style={[styles.optionRow, active && styles.optionActive]}
-                >
-                  <Ionicons
-                    name={active ? "radio-button-on" : "radio-button-off"}
-                    size={19}
-                    color={active ? COLORS.primaryGreen : COLORS.muted}
-                  />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.optTitle}>{slot.label}</Text>
-                    <Text style={styles.optSub}>
-                      Free above ₹{slot.freeDeliveryAbove} • Fee ₹{slot.deliveryCharge}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
-              );
-            })}
+        {/* Delivery Slot (B2C Only — B2B has Admin-Controlled Dispatch) */}
+        {user?.accountType === "B2B" ? (
+          <View style={[styles.card, SHADOW, { backgroundColor: "#FFF6EB" }]}>
+            <Text style={[styles.cardTitle, { color: "#7C440D" }]}>
+              Direct Hotel Order — Admin Controlled Dispatch
+            </Text>
+            <Text style={[styles.optSub, { marginTop: 4, color: "#7C440D" }]}>
+              Place your order immediately without selecting a next-day delivery slot. Admin will accept &amp; dispatch as required.
+            </Text>
           </View>
-        </View>
+        ) : (
+          <View style={[styles.card, SHADOW]}>
+            <Text style={styles.cardTitle}>Next-Day Delivery Slot ({nextDayDate})</Text>
+            <View style={{ gap: 8, marginTop: 10 }}>
+              {slots.map((slot) => {
+                const active = slot.id === selectedSlotId;
+                return (
+                  <TouchableOpacity
+                    key={slot.id}
+                    onPress={() => setSelectedSlotId(slot.id)}
+                    style={[styles.optionRow, active && styles.optionActive]}
+                  >
+                    <Ionicons
+                      name={active ? "radio-button-on" : "radio-button-off"}
+                      size={19}
+                      color={active ? COLORS.primaryGreen : COLORS.muted}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.optTitle}>{slot.label}</Text>
+                      <Text style={styles.optSub}>
+                        Free above ₹{slot.freeDeliveryAbove} • Fee ₹{slot.deliveryCharge}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        )}
 
         {/* Payment Method */}
         <View style={[styles.card, SHADOW]}>

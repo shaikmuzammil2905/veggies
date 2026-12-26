@@ -210,10 +210,19 @@ export default function HomePage() {
           className="relative z-10 flex flex-col justify-center min-h-[220px] md:min-h-[270px] max-w-xl animate-fade-up"
         >
           <span className="inline-block w-fit px-3 py-1 rounded-full bg-[#EFF8E5] text-[#28630E] text-[11px] font-extrabold uppercase tracking-wider mb-2.5">
-            {language === "en" ? activeHero.badge : t("farmFreshness")}
+            {user?.accountType === "B2B"
+              ? "Direct B2B Hotel Supply"
+              : language === "en"
+                ? activeHero.badge
+                : t("farmFreshness")}
           </span>
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-black leading-[1.1] tracking-tight">
-            {language === "en" ? (
+            {user?.accountType === "B2B" ? (
+              <>
+                <span className="block text-[#1E5C0A]">Fresh Hotel Supply,</span>
+                <span className="block text-[#F27A0A]">Admin Dispatched.</span>
+              </>
+            ) : language === "en" ? (
               <>
                 <span className="block text-[#1E5C0A]">{activeHero.titleTop}</span>
                 <span className="block text-[#F27A0A]">{activeHero.titleBottom}</span>
@@ -223,7 +232,11 @@ export default function HomePage() {
             )}
           </h1>
           <p className="mt-3 text-xs sm:text-sm md:text-base text-[#1B2418] font-medium leading-relaxed max-w-md">
-            {language === "en" ? activeHero.subtitle : t("heroSub")}
+            {user?.accountType === "B2B"
+              ? "Dedicated wholesale rates for hotels & restaurants with direct admin-controlled dispatch."
+              : language === "en"
+                ? activeHero.subtitle
+                : t("heroSub")}
           </p>
           <div className="mt-5 flex flex-wrap items-center gap-2.5">
             <Link

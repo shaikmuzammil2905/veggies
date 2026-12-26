@@ -177,6 +177,7 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
   >([]);
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [categories, setCategories] = useState<AdminCategory[]>([]);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [procurement, setProcurement] = useState<ProcurementItem[]>([]);
@@ -1750,30 +1751,132 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
           </form>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {categories.map((c) => (
-              <div
-                key={c.id}
-                className="bg-white rounded-2xl border border-[#E5EEDB] p-4 flex items-center justify-between"
-              >
-                <div className="flex items-center gap-3">
-                  <img src={c.imageUrl} alt={c.name} className="w-12 h-12 object-contain" />
-                  <div>
-                    <p className="font-bold text-sm">{c.name}</p>
-                    <p className="text-xs text-gray-500">{c._count?.products || 0} products</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => toggleCategoryActive(c)}
-                  className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer ${
-                    c.isActive ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-500"
+            {categories.map((c) => {
+              const isSelected = selectedCategoryId === c.id;
+              return (
+                <div
+                  key={c.id}
+                  onClick={() => setSelectedCategoryId(isSelected ? null : c.id)}
+                  className={`bg-white rounded-2xl border p-4 flex items-center justify-between cursor-pointer transition ${
+                    isSelected
+                      ? "border-[#478D19] ring-2 ring-[#478D19]/20"
+                      : "border-[#E5EEDB] hover:border-[#478D19]/50"
                   }`}
                 >
-                  {c.isActive ? "Active" : "Disabled"}
-                </button>
-              </div>
-            ))}
+                  <div className="flex items-center gap-3">
+                    <img src={c.imageUrl} alt={c.name} className="w-12 h-12 object-contain" />
+                    <div>
+                      <p className="font-bold text-sm">{c.name}</p>
+                      <p className="text-xs text-gray-500">
+                        {c._count?.products || 0} products · Click to manage
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void toggleCategoryActive(c);
+                    }}
+                    className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer ${
+                      c.isActive ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-500"
+                    }`}
+                  >
+                    {c.isActive ? "Active" : "Deactivated"}
+                  </button>
+                </div>
+              );
+            })}
           </div>
+
+          {/* Selected Category Inside View: Deactivate Category or Individual Products */}
+          {selectedCategoryId && (() => {
+            const selectedCat = categories.find((c) => c.id === selectedCategoryId);
+            if (!selectedCat) return null;
+            const catProducts = products.filter((p) => p.categoryId === selectedCat.id);
+            return (
+              <div className="bg-white rounded-2xl border border-[#DCE8CF] p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E5EEDB]">
+                  <div>
+                    <h2 className="text-lg font-extrabold text-[#1B2418]">
+                      {selectedCat.name} — Category Controls
+                    </h2>
+                    <p className="text-xs text-gray-500">
+                      {catProducts.length} item(s) in {selectedCat.name}. Deactivate the entire category or toggle individual items below.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void toggleCategoryActive(selectedCat)}
+                      className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                        selectedCat.isActive
+                          ? "bg-red-600 text-white hover:bg-red-700"
+                          : "bg-[#478D19] text-white hover:bg-[#387212]"
+                      }`}
+                    >
+                      {selectedCat.isActive ? "Deactivate Category" : "Activate Category"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCategoryId(null)}
+                      className="px-3 py-2 rounded-xl border border-gray-200 text-xs font-bold cursor-pointer"
+                    >
+                      Close
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-96 overflow-y-auto">
+                  {catProducts.map((p) => (
+                    <div
+                      key={p.id}
+                      className="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-[#E5EEDB] bg-[#FAFCF7] text-xs"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <img
+                          src={p.images?.[0]?.url || "/images/products/tomato.jpg"}
+                          alt={p.name}
+                          className="w-8 h-8 rounded-lg object-cover shrink-0"
+                        />
+                        <span className="font-semibold text-[#1B2418] truncate">{p.name}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await fetch("/api/admin/products", {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ id: p.id, isAvailable: !p.isAvailable }),
+                          });
+                          if (res.ok) {
+                            showToast(
+                              !p.isAvailable
+                                ? `${p.name} activated!`
+                                : `${p.name} deactivated!`
+                            );
+                            void loadAll();
+                          }
+                        }}
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-bold shrink-0 cursor-pointer ${
+                          p.isAvailable
+                            ? "bg-green-100 text-green-800"
+                            : "bg-red-100 text-red-700"
+                        }`}
+                      >
+                        {p.isAvailable ? "Active" : "Deactivated"}
+                      </button>
+                    </div>
+                  ))}
+                  {catProducts.length === 0 && (
+                    <p className="text-xs text-gray-400 col-span-full py-4 text-center">
+                      No products in this category.
+                    </p>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
 

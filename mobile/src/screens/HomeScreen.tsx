@@ -376,8 +376,12 @@ export function HomeScreen() {
         </View>
         <View style={styles.trustItem}>
           <Ionicons name="time" size={22} color={COLORS.brandOrange} />
-          <Text style={styles.trustTitle}>{t("nextDay6am")}</Text>
-          <Text style={styles.trustSub}>{t("morningSlotDelivery")}</Text>
+          <Text style={styles.trustTitle}>
+            {user?.accountType === "B2B" ? "Admin Dispatch" : t("nextDay6am")}
+          </Text>
+          <Text style={styles.trustSub}>
+            {user?.accountType === "B2B" ? "Flexible hotel delivery" : t("morningSlotDelivery")}
+          </Text>
         </View>
         <View style={styles.trustItem}>
           <Ionicons name="shield-checkmark" size={22} color={COLORS.brandPurple} />
@@ -397,7 +401,9 @@ export function HomeScreen() {
           <View style={{ flex: 1 }}>
             <Text style={styles.footerTitle}>THE VEGGIES</Text>
             <Text style={styles.footerSub}>
-              Hyderabad • Next-Day Morning Delivery • support@theveggies.in
+              {user?.accountType === "B2B"
+                ? "Hyderabad • Direct B2B Hotel Supply • support@theveggies.in"
+                : "Hyderabad • Next-Day Morning Delivery • support@theveggies.in"}
             </Text>
           </View>
         </View>
