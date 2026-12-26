@@ -4,6 +4,7 @@ import { requireRider } from "@/lib/auth";
 import { getFallbackStore } from "@/lib/fallback-operations";
 import { readS3Orders, type S3OrderRecord } from "@/lib/s3-orders";
 import { updateS3Rider } from "@/lib/s3-riders";
+import { sanitizeAssignmentForRider } from "@/lib/rider-redaction";
 
 export const dynamic = "force-dynamic";
 
@@ -145,7 +146,9 @@ export async function GET() {
   }
   const allAssignments = Array.from(mergedMap.values());
 
-  const activeOrders = allAssignments.filter((a) => ACTIVE_STATUSES.includes(a.status));
+  const activeOrders = allAssignments
+    .filter((a) => ACTIVE_STATUSES.includes(a.status))
+    .map((a) => sanitizeAssignmentForRider(a));
   const completedCount = allAssignments.filter((a) => a.status === "DELIVERED").length;
   const cancelledCount = allAssignments.filter((a) =>
     ["FAILED", "CANCELLED"].includes(a.status)

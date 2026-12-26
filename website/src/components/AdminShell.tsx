@@ -37,6 +37,8 @@ export const ADMIN_NAV_ITEMS = [
   { href: "/admin/orders", label: "Orders", icon: ClipboardList, staffAllowed: true },
   { href: "/admin/live-map", label: "Live Ops & Maps", icon: BarChart3, staffAllowed: true },
   { href: "/admin/hotel-pricing", label: "B2B Hotel Pricing", icon: CreditCard, staffAllowed: false },
+  { href: "/admin/b2c-charges", label: "B2C Delivery Charges", icon: Truck, staffAllowed: false },
+  { href: "/admin/integrations", label: "Integrations & Logs", icon: ShieldCheck, staffAllowed: false },
   { href: "/admin/accounts", label: "Account Analytics", icon: Users, staffAllowed: false },
   { href: "/admin/products", label: "Products", icon: ShoppingBag, staffAllowed: false },
   { href: "/admin/categories", label: "Categories", icon: Package, staffAllowed: false },

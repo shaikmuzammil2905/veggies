@@ -32,9 +32,11 @@ interface AssignmentDetail {
   order: {
     id: string;
     orderNumber: string;
-    total: number;
-    paymentMethod: string;
-    paymentStatus: string;
+    total?: number;
+    buyerAccountType?: string;
+    financialsRedacted?: boolean;
+    paymentMethod?: string;
+    paymentStatus?: string;
     deliverySlot: string;
     deliveryDate?: string;
     deliveryNotes?: string | null;
@@ -162,18 +164,29 @@ export default function RiderOrderDetailPage() {
               </div>
 
               <div className="grid grid-cols-3 gap-3 pt-2 border-t border-gray-100 text-xs">
-                <div>
-                  <div className="text-gray-500">Order Total</div>
-                  <div className="font-extrabold text-sm text-[#075B20]">
-                    ₹{assignment.order.total.toFixed(0)}
+                {assignment.order.financialsRedacted || assignment.order.buyerAccountType === "B2B" ? (
+                  <div className="col-span-2">
+                    <div className="text-gray-500">Order Type</div>
+                    <div className="font-extrabold text-sm text-[#075B20]">
+                      B2B Hotel Delivery (Operational View)
+                    </div>
                   </div>
-                </div>
-                <div>
-                  <div className="text-gray-500">Payment</div>
-                  <div className="font-bold text-[#0F2418]">
-                    {assignment.order.paymentMethod} ({assignment.order.paymentStatus})
-                  </div>
-                </div>
+                ) : (
+                  <>
+                    <div>
+                      <div className="text-gray-500">Order Total</div>
+                      <div className="font-extrabold text-sm text-[#075B20]">
+                        ₹{(assignment.order.total ?? 0).toFixed(0)}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-gray-500">Payment</div>
+                      <div className="font-bold text-[#0F2418]">
+                        {assignment.order.paymentMethod} ({assignment.order.paymentStatus})
+                      </div>
+                    </div>
+                  </>
+                )}
                 <div>
                   <div className="text-gray-500">Delivery Date</div>
                   <div className="font-bold text-[#0F2418]">

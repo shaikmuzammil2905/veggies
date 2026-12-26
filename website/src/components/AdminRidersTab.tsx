@@ -47,6 +47,47 @@ export function AdminRidersTab() {
   const [selectedPartner, setSelectedPartner] = useState("");
   const [filter, setFilter] = useState<"ALL" | "PENDING" | "APPROVED" | "ONLINE">("ALL");
   const [revealedCredsId, setRevealedCredsId] = useState<string | null>(null);
+  const [analyticsPartner, setAnalyticsPartner] = useState<PartnerRow | null>(null);
+  const [analyticsRange, setAnalyticsRange] = useState<"all" | "today" | "yesterday" | "week" | "month">("all");
+  const [analyticsData, setAnalyticsData] = useState<{
+    stats: {
+      totalAssigned: number;
+      totalAccepted: number;
+      totalCompleted: number;
+      pending: number;
+      cancelled: number;
+      todayCompleted: number;
+      weekCompleted: number;
+      monthCompleted: number;
+      activeDelivery: { orderNumber: string; customerName: string; status: string } | null;
+    };
+    history: Array<{
+      orderNumber: string;
+      customerName: string;
+      buyerAccountType: string;
+      pickupAddress: string;
+      deliveryAddress: string;
+      assignedAt: string;
+      deliveredAt: string | null;
+      durationMinutes: number | null;
+      status: string;
+      orderAmount: number;
+      deliveryCharge: number;
+      partnerPayout: number;
+    }>;
+  } | null>(null);
+
+  const openPartnerAnalytics = async (partner: PartnerRow, range = analyticsRange) => {
+    setAnalyticsPartner(partner);
+    setAnalyticsRange(range);
+    const res = await fetch(
+      `/api/admin/riders/${encodeURIComponent(partner.id)}/analytics?range=${range}`,
+      { cache: "no-store" }
+    );
+    if (res.ok) {
+      setAnalyticsData(await res.json());
+    }
+  };
 
   // Create Partner Modal
   const [createOpen, setCreateOpen] = useState(false);
@@ -517,6 +558,13 @@ export function AdminRidersTab() {
                     </button>
                     <button
                       type="button"
+                      onClick={() => void openPartnerAnalytics(r)}
+                      className="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-800 font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      History
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => {
                         setResetTarget(r);
                         setNewPassword("");
@@ -794,6 +842,127 @@ export function AdminRidersTab() {
               Update Partner Password
             </button>
           </form>
+        </div>
+      )}
+
+      {/* Individual Partner Analytics & History Modal */}
+      {analyticsPartner && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-4xl w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-2 border-b border-[#E5EEDB]">
+              <div>
+                <h3 className="font-extrabold text-base text-[#1E5C0A]">
+                  {analyticsPartner.user.name} ({analyticsPartner.riderCode}) — Delivery Analytics
+                </h3>
+                <p className="text-xs text-gray-500">
+                  Mobile: +91 {analyticsPartner.user.mobile} · {analyticsPartner.vehicleType} ({analyticsPartner.vehicleNumber})
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setAnalyticsPartner(null);
+                  setAnalyticsData(null);
+                }}
+                className="p-1.5 rounded-lg hover:bg-gray-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {analyticsData && (
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                  <div className="p-3 rounded-2xl bg-[#FAFCF7] border border-[#E5EEDB]">
+                    <p className="text-gray-500">Assigned / Accepted</p>
+                    <p className="text-lg font-extrabold text-[#1B2418]">
+                      {analyticsData.stats.totalAssigned} / {analyticsData.stats.totalAccepted}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-[#EFF8E5] border border-[#CFE8B8]">
+                    <p className="text-[#28630E]">Completed (Total)</p>
+                    <p className="text-lg font-extrabold text-[#1E5C0A]">
+                      {analyticsData.stats.totalCompleted}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-[#FAFCF7] border border-[#E5EEDB]">
+                    <p className="text-gray-500">Today / Week / Month</p>
+                    <p className="text-lg font-extrabold text-[#1B2418]">
+                      {analyticsData.stats.todayCompleted} / {analyticsData.stats.weekCompleted} / {analyticsData.stats.monthCompleted}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200">
+                    <p className="text-amber-800">Pending / Cancelled</p>
+                    <p className="text-lg font-extrabold text-amber-900">
+                      {analyticsData.stats.pending} / {analyticsData.stats.cancelled}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Date Filters */}
+                <div className="flex flex-wrap gap-1.5">
+                  {(["all", "today", "yesterday", "week", "month"] as const).map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => void openPartnerAnalytics(analyticsPartner, r)}
+                      className={`px-3 py-1 rounded-full text-xs font-bold capitalize cursor-pointer ${
+                        analyticsRange === r
+                          ? "bg-[#478D19] text-white"
+                          : "bg-[#EFF8E5] text-[#28630E]"
+                      }`}
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
+
+                {/* History Table (includes Admin-Only Financial Details) */}
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-[#FAFCF7] text-gray-600">
+                      <tr>
+                        <th className="p-2.5">Order</th>
+                        <th className="p-2.5">Customer / Hotel</th>
+                        <th className="p-2.5">Status</th>
+                        <th className="p-2.5">Duration</th>
+                        <th className="p-2.5">Order Amt (Admin)</th>
+                        <th className="p-2.5">Del. Charge</th>
+                        <th className="p-2.5">Partner Payout</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#F3FAEB]">
+                      {analyticsData.history.map((h) => (
+                        <tr key={h.orderNumber}>
+                          <td className="p-2.5 font-bold">#{h.orderNumber}</td>
+                          <td className="p-2.5">
+                            <span className="font-semibold">{h.customerName}</span>
+                            <span className="ml-1.5 px-1.5 py-0.5 rounded bg-gray-100 text-[10px]">
+                              {h.buyerAccountType}
+                            </span>
+                          </td>
+                          <td className="p-2.5 font-bold text-[#28630E]">{h.status}</td>
+                          <td className="p-2.5">
+                            {h.durationMinutes ? `${h.durationMinutes} min` : "–"}
+                          </td>
+                          <td className="p-2.5 font-bold">₹{h.orderAmount}</td>
+                          <td className="p-2.5">₹{h.deliveryCharge}</td>
+                          <td className="p-2.5 font-bold text-[#478D19]">₹{h.partnerPayout}</td>
+                        </tr>
+                      ))}
+                      {analyticsData.history.length === 0 && (
+                        <tr>
+                          <td colSpan={7} className="p-4 text-center text-gray-400">
+                            No deliveries found for this period.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       )}
     </div>

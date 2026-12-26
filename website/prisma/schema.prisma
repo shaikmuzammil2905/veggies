@@ -77,11 +77,14 @@ model RiderAssignment {
   qrVerified     Boolean   @default(false)
   failureReason  String?
   remarks        String?
-  deliveryLat    Float?
-  deliveryLng    Float?
-  assignedAt     DateTime  @default(now())
-  pickedUpAt     DateTime?
-  deliveredAt    DateTime?
+  deliveryLat     Float?
+  deliveryLng     Float?
+  distanceKm      Float?
+  durationMinutes Int?
+  assignedAt      DateTime  @default(now())
+  acceptedAt      DateTime?
+  pickedUpAt      DateTime?
+  deliveredAt     DateTime?
 
   order Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
   rider RiderProfile @relation(fields: [riderId], references: [id], onDelete: Cascade)
@@ -301,6 +304,8 @@ model Order {
   placementLng         Float?
   deliveryLat          Float?
   deliveryLng          Float?
+  distanceKm           Float?
+  deliveryRuleVersion  String?
   acceptedAt           DateTime?
   billingMethod        String   @default("ONLINE")
   billingStatus        String   @default("PENDING") // PENDING | PAID | PARTIALLY_PAID | CREDIT_OUTSTANDING
@@ -526,4 +531,121 @@ model Video {
   featured     Boolean  @default(false)
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
+}
+
+model DeliveryEvent {
+  id           String   @id @default(cuid())
+  assignmentId String
+  orderId      String
+  riderId      String
+  eventType    String   // ASSIGNED | ACCEPTED | PICKED_UP | DELIVERED | FAILED | REASSIGNED
+  lat          Float?
+  lng          Float?
+  note         String?
+  createdAt    DateTime @default(now())
+
+  @@index([riderId])
+  @@index([orderId])
+}
+
+model DeliveryLocationSession {
+  id        String    @id @default(cuid())
+  riderId   String
+  orderId   String?
+  isActive  Boolean   @default(true)
+  startedAt DateTime  @default(now())
+  endedAt   DateTime?
+
+  @@index([riderId, isActive])
+}
+
+model DeliveryRouteHistory {
+  id        String   @id @default(cuid())
+  sessionId String
+  riderId   String
+  orderId   String?
+  lat       Float
+  lng       Float
+  accuracy  Float?
+  recordedAt DateTime @default(now())
+
+  @@index([sessionId])
+  @@index([riderId])
+}
+
+model DeliveryChargeRule {
+  id                  String   @id @default("b2c-default")
+  isEnabled           Boolean  @default(false)
+  version             String   @default("v1")
+  pickupLat           Float    @default(17.4948)
+  pickupLng           Float    @default(78.3996)
+  pickupAddress       String   @default("The Veggies Central Hub, Miyapur, Hyderabad")
+  baseCharge          Float    @default(0)
+  baseDistanceKm      Float    @default(0)
+  perExtraKmCharge    Float    @default(0)
+  minCharge           Float    @default(0)
+  maxCharge           Float    @default(0)
+  freeDeliveryAbove   Float    @default(500)
+  maxRadiusKm         Float    @default(25)
+  slabsJson           String   @default("[]")
+  specialChargesJson  String   @default("[]")
+  updatedAt           DateTime @updatedAt
+}
+
+model IntegrationConnection {
+  id           String    @id @default(cuid())
+  provider     String    @unique // DATABASE | AIRTABLE | AWS_S3 | AWS_EC2 | MAPBOX | REALTIME
+  status       String    @default("DISCONNECTED") // CONNECTED | DISCONNECTED | ERROR
+  configJson   String    @default("{}")
+  lastTestedAt DateTime?
+  lastSyncAt   DateTime?
+  lastError    String?
+  updatedAt    DateTime  @updatedAt
+}
+
+model IntegrationSyncLog {
+  id          String   @id @default(cuid())
+  provider    String   // AIRTABLE | AWS_S3 | MAPBOX
+  entityType  String
+  entityId    String
+  direction   String   @default("OUTBOUND")
+  status      String   // SUCCESS | FAILED | RETRYING
+  message     String?
+  createdAt   DateTime @default(now())
+
+  @@index([provider, status])
+}
+
+model IntegrationRetryJob {
+  id          String   @id @default(cuid())
+  provider    String
+  entityType  String
+  entityId    String
+  payloadJson String
+  attempts    Int      @default(0)
+  maxAttempts Int      @default(5)
+  lastError   String?
+  status      String   @default("PENDING") // PENDING | COMPLETED | FAILED
+  nextRunAt   DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([status, nextRunAt])
+}
+
+model StoredFile {
+  id           String   @id @default(cuid())
+  key          String   @unique
+  url          String
+  folder       String
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+  isPrivate    Boolean  @default(false)
+  entityType   String?
+  entityId     String?
+  uploadedBy   String?
+  createdAt    DateTime @default(now())
+
+  @@index([entityType, entityId])
 }

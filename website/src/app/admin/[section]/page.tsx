@@ -12,6 +12,8 @@ const VALID_SECTIONS: AdminSection[] = [
   "users",
   "accounts",
   "hotel-pricing",
+  "b2c-charges",
+  "integrations",
   "live-map",
   "riders",
   "invoices",

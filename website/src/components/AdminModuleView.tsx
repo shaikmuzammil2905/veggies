@@ -39,6 +39,8 @@ import { AdminPurchaseEntry } from "./AdminPurchaseEntry";
 import { AdminSalesEntry } from "./AdminSalesEntry";
 import { AdminInventoryLedger } from "./AdminInventoryLedger";
 import { AdminHotelPricingTab } from "./AdminHotelPricingTab";
+import { AdminB2CDeliveryChargesTab } from "./AdminB2CDeliveryChargesTab";
+import { AdminIntegrationsTab } from "./AdminIntegrationsTab";
 import { AdminAccountAnalyticsTab } from "./AdminAccountAnalyticsTab";
 import { MapboxLiveOpsMap } from "./MapboxLiveOpsMap";
 import { formatUnitLabel } from "@/lib/pricing";
@@ -65,6 +67,8 @@ export type AdminSection =
   | "users"
   | "accounts"
   | "hotel-pricing"
+  | "b2c-charges"
+  | "integrations"
   | "live-map"
   | "riders"
   | "invoices"
@@ -867,6 +871,8 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
       {section === "sales" && <AdminSalesEntry />}
       {section === "ledger" && <AdminInventoryLedger />}
       {section === "hotel-pricing" && <AdminHotelPricingTab />}
+      {section === "b2c-charges" && <AdminB2CDeliveryChargesTab />}
+      {section === "integrations" && <AdminIntegrationsTab />}
       {section === "live-map" && <MapboxLiveOpsMap />}
       {section === "accounts" && <AdminAccountAnalyticsTab />}
 

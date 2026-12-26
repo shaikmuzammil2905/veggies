@@ -4,6 +4,7 @@ import { requireRider } from "@/lib/auth";
 import { getFallbackStore } from "@/lib/fallback-operations";
 import { readS3Orders, updateS3Order, type S3OrderRecord } from "@/lib/s3-orders";
 import { sendExpoPushToUsers } from "@/lib/expo-push";
+import { sanitizeAssignmentForRider } from "@/lib/rider-redaction";
 
 export const dynamic = "force-dynamic";
 
@@ -85,7 +86,7 @@ export async function GET(
   );
   if (s3Match) {
     return NextResponse.json(
-      { assignment: mapS3OrderToAssignment(s3Match, riderId) },
+      { assignment: sanitizeAssignmentForRider(mapS3OrderToAssignment(s3Match, riderId)) },
       { headers: NO_CACHE }
     );
   }
@@ -180,6 +181,12 @@ export async function PATCH(
   );
 
   if (s3Match) {
+    if (nextStatus === "DELIVERED" && s3Match.status === "DELIVERED") {
+      return NextResponse.json(
+        { error: "This order has already been marked as delivered." },
+        { status: 400 }
+      );
+    }
     if (
       nextStatus === "DELIVERED" &&
       body.deliveryOtp &&

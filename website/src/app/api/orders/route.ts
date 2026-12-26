@@ -6,6 +6,7 @@ import { createAndPushNotification } from "@/lib/expo-push";
 import { generateLedgerCode, roundQty } from "@/lib/handicraft-inventory";
 import { appendS3Order, readS3Orders, S3OrderRecord } from "@/lib/s3-orders";
 import { getHotelConfigForUser } from "@/lib/s3-hotel-pricing";
+import { calculateB2CRoadDistanceAndCharge } from "@/lib/delivery-distance";
 import {
   calculateEffectiveUnitPrice,
   generateInvoiceNumber,
@@ -430,7 +431,25 @@ export async function POST(req: NextRequest) {
     }
 
     const discount = Math.max(0, retailTotal - subtotal);
-    const deliveryCharge = subtotal >= slot.freeDeliveryAbove ? 0 : slot.deliveryCharge;
+    const b2cQuote = !isB2BAccount
+      ? await calculateB2CRoadDistanceAndCharge({
+          deliveryLat: deliveryLat ?? (address as { lat?: number | null })?.lat ?? null,
+          deliveryLng: deliveryLng ?? (address as { lng?: number | null })?.lng ?? null,
+          subtotal,
+          fallbackSlotCharge: slot.deliveryCharge,
+          fallbackFreeAbove: slot.freeDeliveryAbove,
+        })
+      : null;
+    if (b2cQuote?.outsideRadius) {
+      return NextResponse.json(
+        { error: "Selected delivery address is outside our B2C delivery radius." },
+        { status: 400 }
+      );
+    }
+    const deliveryCharge = isB2BAccount
+      ? 0
+      : (b2cQuote?.deliveryCharge ??
+        (subtotal >= slot.freeDeliveryAbove ? 0 : slot.deliveryCharge));
     const taxAmount = Math.round((subtotal * (settings?.taxRatePercent ?? 0)) / 100);
     const totalAmount = subtotal + deliveryCharge + taxAmount;
 
@@ -459,6 +478,9 @@ export async function POST(req: NextRequest) {
           placementLng,
           deliveryLat: deliveryLat ?? (address as { lat?: number | null })?.lat ?? null,
           deliveryLng: deliveryLng ?? (address as { lng?: number | null })?.lng ?? null,
+          distanceKm: b2cQuote?.distanceKm ?? null,
+          deliveryRuleVersion: b2cQuote?.ruleVersion ?? null,
+          acceptedAt: null,
           subtotal,
           discount,
           deliveryCharge,

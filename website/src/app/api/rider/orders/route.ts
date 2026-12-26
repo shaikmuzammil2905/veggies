@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireRider } from "@/lib/auth";
 import { getFallbackStore } from "@/lib/fallback-operations";
 import { readS3Orders, type S3OrderRecord } from "@/lib/s3-orders";
+import { sanitizeAssignmentForRider } from "@/lib/rider-redaction";
 
 export const dynamic = "force-dynamic";
 
@@ -127,7 +128,11 @@ export async function GET(req: NextRequest) {
   }
 
   return NextResponse.json(
-    { assignments: applyFilter(Array.from(mergedMap.values())) },
+    {
+      assignments: applyFilter(Array.from(mergedMap.values())).map((a) =>
+        sanitizeAssignmentForRider(a)
+      ),
+    },
     { headers: NO_CACHE }
   );
 }
