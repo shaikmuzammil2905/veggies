@@ -17,6 +17,11 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useApp } from "@/components/AppProvider";
+import {
+  MapboxAddressPicker,
+  type AddressPickerValue,
+} from "@/components/MapboxAddressPicker";
+import { formatUnitLabel } from "@/lib/pricing";
 
 interface DeliverySlot {
   id: string;
@@ -53,21 +58,36 @@ export default function CheckoutPage() {
   ]);
   const [nextDayDate, setNextDayDate] = useState("Tomorrow");
   const [selectedSlotId, setSelectedSlotId] = useState("slot-morning");
-  const [paymentMethod, setPaymentMethod] = useState<"UPI" | "CARD" | "NET_BANKING" | "COD">("UPI");
+  const [paymentMethod, setPaymentMethod] = useState<
+    "UPI" | "CARD" | "NET_BANKING" | "COD" | "DIRECT_BILLING" | "PAY_ON_DELIVERY" | "CREDIT"
+  >("UPI");
+  const [hotelBillingMethods, setHotelBillingMethods] = useState<string[]>([
+    "DIRECT_BILLING",
+    "PAY_ON_DELIVERY",
+    "ONLINE",
+  ]);
+  const [placementCoords, setPlacementCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const isB2B = user?.accountType === "B2B";
 
   // Address Popup Modal
   const [showAddressModal, setShowAddressModal] = useState(false);
-  const [addrForm, setAddrForm] = useState({
+  const [addrForm, setAddrForm] = useState<AddressPickerValue>({
     label: "Home",
     fullName: "",
     mobile: "",
     houseNo: "",
+    businessName: "",
     street: "",
     area: "",
+    landmark: "",
     city: "Hyderabad",
     state: "Telangana",
     pincode: "500049",
+    instructions: "",
+    lat: null,
+    lng: null,
   });
 
   // Sandbox Gateway Modal
@@ -90,6 +110,22 @@ export default function CheckoutPage() {
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!isB2B) return;
+    fetch("/api/admin/hotel-pricing", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.config?.billingMethods?.length) {
+          setHotelBillingMethods(d.config.billingMethods);
+          const first = d.config.billingMethods[0];
+          if (first === "DIRECT_BILLING" || first === "PAY_ON_DELIVERY" || first === "CREDIT") {
+            setPaymentMethod(first);
+          }
+        }
+      })
+      .catch(() => {});
+  }, [isB2B]);
 
   const selectedSlot = slots.find((s) => s.id === selectedSlotId) || slots[0];
   const deliveryCharge =
@@ -155,8 +191,13 @@ export default function CheckoutPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           addressId: activeAddress.id,
-          slotId: selectedSlot.id,
+          slotId: isB2B ? "direct-b2b" : selectedSlot.id,
           paymentMethod,
+          billingMethod: isB2B ? paymentMethod : paymentMethod === "COD" ? "PAY_ON_DELIVERY" : "ONLINE",
+          placementLat: placementCoords?.lat ?? null,
+          placementLng: placementCoords?.lng ?? null,
+          deliveryLat: addrForm.lat ?? (activeAddress as { lat?: number | null }).lat ?? null,
+          deliveryLng: addrForm.lng ?? (activeAddress as { lng?: number | null }).lng ?? null,
           idempotencyKey,
           items: cartItems,
           address: activeAddress,
@@ -388,76 +429,135 @@ export default function CheckoutPage() {
           </div>
         </section>
 
-        {/* Section 2: Delivery Slot matching image copy 25.png */}
-        <section className="space-y-2.5">
-          <div className="flex items-center gap-2 text-base font-extrabold text-[#1B2418]">
-            <Calendar className="w-5 h-5 text-[#28630E]" />
-            <h2>Delivery Slot</h2>
-          </div>
-          <div className="space-y-2">
-            {slots.map((slot) => {
-              const active = selectedSlot?.id === slot.id;
-              return (
-                <button
-                  key={slot.id}
-                  type="button"
-                  onClick={() => setSelectedSlotId(slot.id)}
-                  className={`w-full text-left p-4 rounded-3xl border-2 flex items-center justify-between transition cursor-pointer ${
-                    active
-                      ? "border-[#478D19] bg-[#EDF9D8]"
-                      : "border-[#DCE8CF] bg-white hover:border-[#478D19]/50"
-                  }`}
-                >
-                  <div className="flex items-center gap-3.5">
-                    <Calendar className="w-6 h-6 text-[#3D8B16]" />
-                    <div>
-                      <p className="font-extrabold text-sm md:text-base text-[#1B2418]">
-                        Next-Day Delivery
-                      </p>
-                      <p className="text-xs md:text-sm text-gray-700">
-                        {nextDayDate} · {slot.label}
-                      </p>
+        {/* Section 2: Delivery Slot (B2C Only — B2B has Admin-Controlled Dispatch) */}
+        {isB2B ? (
+          <section className="space-y-2">
+            <div className="flex items-center gap-2 text-base font-extrabold text-[#1B2418]">
+              <Calendar className="w-5 h-5 text-[#E78A2D]" />
+              <h2>Hotel Order Dispatch</h2>
+            </div>
+            <div className="bg-[#FFF6EB] rounded-3xl border border-[#F5D0A9] p-4 text-xs md:text-sm text-[#7C440D]">
+              <p className="font-extrabold">Direct Hotel Order — Admin Controlled Dispatch</p>
+              <p className="mt-0.5 text-[11px] md:text-xs">
+                Place your order immediately without selecting a next-day slot. Our Admin team will accept, process, and dispatch according to your hotel requirements.
+              </p>
+            </div>
+          </section>
+        ) : (
+          <section className="space-y-2.5">
+            <div className="flex items-center gap-2 text-base font-extrabold text-[#1B2418]">
+              <Calendar className="w-5 h-5 text-[#28630E]" />
+              <h2>Delivery Slot</h2>
+            </div>
+            <div className="space-y-2">
+              {slots.map((slot) => {
+                const active = selectedSlot?.id === slot.id;
+                return (
+                  <button
+                    key={slot.id}
+                    type="button"
+                    onClick={() => setSelectedSlotId(slot.id)}
+                    className={`w-full text-left p-4 rounded-3xl border-2 flex items-center justify-between transition cursor-pointer ${
+                      active
+                        ? "border-[#478D19] bg-[#EDF9D8]"
+                        : "border-[#DCE8CF] bg-white hover:border-[#478D19]/50"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <Calendar className="w-6 h-6 text-[#3D8B16]" />
+                      <div>
+                        <p className="font-extrabold text-sm md:text-base text-[#1B2418]">
+                          Next-Day Delivery
+                        </p>
+                        <p className="text-xs md:text-sm text-gray-700">
+                          {nextDayDate} · {slot.label}
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                  <span className="w-7 h-7 rounded-full bg-[#3D8B16] text-white flex items-center justify-center shrink-0">
-                    <ChevronDown className="w-4 h-4" />
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
+                    <span className="w-7 h-7 rounded-full bg-[#3D8B16] text-white flex items-center justify-center shrink-0">
+                      <ChevronDown className="w-4 h-4" />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
-        {/* Section 3: Payment Method matching image copy 25.png */}
+        {/* Section 3: Payment / Billing Method */}
         <section className="space-y-2.5">
           <div className="flex items-center gap-2 text-base font-extrabold text-[#1B2418]">
             <CreditCard className="w-5 h-5 text-[#28630E]" />
-            <h2>Payment Method</h2>
+            <h2>{isB2B ? "Hotel Billing Method" : "Payment Method"}</h2>
           </div>
           <div className="bg-white rounded-3xl border border-[#DCE8CF] divide-y divide-[#E5EEDB] overflow-hidden shadow-xs">
-            {[
-              {
-                id: "UPI" as const,
-                label: "UPI (Google Pay, PhonePe, Paytm, BHIM)",
-                icon: Smartphone,
-              },
-              {
-                id: "CARD" as const,
-                label: "Credit / Debit Card",
-                icon: CreditCard,
-              },
-              {
-                id: "NET_BANKING" as const,
-                label: "Net Banking",
-                icon: Landmark,
-              },
-              {
-                id: "COD" as const,
-                label: "Cash on Delivery",
-                sub: "Available for approved business & eligible orders",
-                icon: Banknote,
-              },
-            ].map((m) => {
+            {(isB2B
+              ? [
+                  ...(hotelBillingMethods.includes("DIRECT_BILLING")
+                    ? [
+                        {
+                          id: "DIRECT_BILLING" as const,
+                          label: "Direct Billing (Hotel Invoice)",
+                          sub: "Order goes directly to Admin for acceptance & billing",
+                          icon: Banknote,
+                        },
+                      ]
+                    : []),
+                  ...(hotelBillingMethods.includes("PAY_ON_DELIVERY")
+                    ? [
+                        {
+                          id: "PAY_ON_DELIVERY" as const,
+                          label: "Pay on Delivery",
+                          sub: "Pay upon delivery at your hotel dock",
+                          icon: Banknote,
+                        },
+                      ]
+                    : []),
+                  ...(hotelBillingMethods.includes("CREDIT")
+                    ? [
+                        {
+                          id: "CREDIT" as const,
+                          label: "Approved Credit Billing",
+                          sub: "Settled under your approved hotel credit account",
+                          icon: Landmark,
+                        },
+                      ]
+                    : []),
+                  ...(hotelBillingMethods.includes("ONLINE")
+                    ? [
+                        {
+                          id: "UPI" as const,
+                          label: "Online Payment (UPI / Card / NetBanking)",
+                          sub: "Instant online settlement via Razorpay",
+                          icon: Smartphone,
+                        },
+                      ]
+                    : []),
+                ]
+              : [
+                  {
+                    id: "UPI" as const,
+                    label: "UPI (Google Pay, PhonePe, Paytm, BHIM)",
+                    icon: Smartphone,
+                  },
+                  {
+                    id: "CARD" as const,
+                    label: "Credit / Debit Card",
+                    icon: CreditCard,
+                  },
+                  {
+                    id: "NET_BANKING" as const,
+                    label: "Net Banking",
+                    icon: Landmark,
+                  },
+                  {
+                    id: "COD" as const,
+                    label: "Cash on Delivery",
+                    sub: "Available for approved business & eligible orders",
+                    icon: Banknote,
+                  },
+                ]
+            ).map((m) => {
               const Icon = m.icon;
               const active = paymentMethod === m.id;
               return (
@@ -499,8 +599,8 @@ export default function CheckoutPage() {
             {cartItems.map((item) => (
               <div key={item.id} className="py-2 flex items-center justify-between gap-2">
                 <span className="text-gray-700 font-medium">
-                  {item.name} × {item.quantity} {item.unit}{" "}
-                  <span className="text-gray-400">(₹{item.unitPrice}/{item.unit})</span>
+                  {item.name} × {item.quantity} {formatUnitLabel(item.unit)}{" "}
+                  <span className="text-gray-400">(₹{item.unitPrice} / {formatUnitLabel(item.unit)})</span>
                 </span>
                 <span className="font-bold text-[#1B2418]">₹{item.lineTotal}</span>
               </div>
@@ -584,73 +684,21 @@ export default function CheckoutPage() {
               </div>
             )}
 
-            <form onSubmit={handleAddAddress} className="space-y-2.5 pt-2 border-t">
+            <form onSubmit={handleAddAddress} className="space-y-3 pt-2 border-t max-h-[65vh] overflow-y-auto">
               <p className="text-xs font-bold text-[#28630E] flex items-center gap-1">
-                <Plus className="w-3.5 h-3.5" /> Add New Address
+                <Plus className="w-3.5 h-3.5" /> Add or Pin Delivery Address
               </p>
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  required
-                  placeholder="Label (Home / Office)"
-                  value={addrForm.label}
-                  onChange={(e) => setAddrForm({ ...addrForm, label: e.target.value })}
-                  className="px-3 py-2 rounded-xl border border-[#DCE8CF] text-xs"
-                />
-                <input
-                  required
-                  placeholder="Full Name"
-                  value={addrForm.fullName}
-                  onChange={(e) => setAddrForm({ ...addrForm, fullName: e.target.value })}
-                  className="px-3 py-2 rounded-xl border border-[#DCE8CF] text-xs"
-                />
-                <input
-                  required
-                  placeholder="Mobile"
-                  value={addrForm.mobile}
-                  onChange={(e) => setAddrForm({ ...addrForm, mobile: e.target.value })}
-                  className="px-3 py-2 rounded-xl border border-[#DCE8CF] text-xs"
-                />
-                <input
-                  required
-                  placeholder="House / Flat No"
-                  value={addrForm.houseNo}
-                  onChange={(e) => setAddrForm({ ...addrForm, houseNo: e.target.value })}
-                  className="px-3 py-2 rounded-xl border border-[#DCE8CF] text-xs"
-                />
-                <input
-                  required
-                  placeholder="Street"
-                  value={addrForm.street}
-                  onChange={(e) => setAddrForm({ ...addrForm, street: e.target.value })}
-                  className="px-3 py-2 rounded-xl border border-[#DCE8CF] text-xs"
-                />
-                <input
-                  required
-                  placeholder="Area"
-                  value={addrForm.area}
-                  onChange={(e) => setAddrForm({ ...addrForm, area: e.target.value })}
-                  className="px-3 py-2 rounded-xl border border-[#DCE8CF] text-xs"
-                />
-                <input
-                  required
-                  placeholder="City"
-                  value={addrForm.city}
-                  onChange={(e) => setAddrForm({ ...addrForm, city: e.target.value })}
-                  className="px-3 py-2 rounded-xl border border-[#DCE8CF] text-xs"
-                />
-                <input
-                  required
-                  placeholder="PIN Code"
-                  value={addrForm.pincode}
-                  onChange={(e) => setAddrForm({ ...addrForm, pincode: e.target.value })}
-                  className="px-3 py-2 rounded-xl border border-[#DCE8CF] text-xs"
-                />
-              </div>
+              <MapboxAddressPicker
+                value={addrForm}
+                onChange={setAddrForm}
+                onCurrentLocationDetected={setPlacementCoords}
+                isB2B={isB2B}
+              />
               <button
                 type="submit"
                 className="w-full py-2.5 rounded-full bg-[#478D19] text-white text-xs font-bold cursor-pointer"
               >
-                Save Address
+                Deliver to This Location
               </button>
             </form>
           </div>

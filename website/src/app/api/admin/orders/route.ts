@@ -154,6 +154,10 @@ export async function PATCH(req: NextRequest) {
         expectedDeliveryTime: body.expectedDeliveryTime ?? o.expectedDeliveryTime,
         deliveryNotes: body.deliveryNotes ?? o.deliveryNotes,
         paymentStatus: body.paymentStatus ?? o.paymentStatus,
+        billingStatus: body.billingStatus ?? o.billingStatus,
+        ...(nextStatus === "CONFIRMED" && !o.acceptedAt
+          ? { acceptedAt: new Date().toISOString() }
+          : {}),
         statusHistory: [
           ...(o.statusHistory || []),
           {
@@ -203,6 +207,10 @@ export async function PATCH(req: NextRequest) {
         expectedDeliveryTime: body.expectedDeliveryTime ?? existing.expectedDeliveryTime,
         deliveryNotes: body.deliveryNotes ?? existing.deliveryNotes,
         paymentStatus: body.paymentStatus ?? existing.paymentStatus,
+        billingStatus: body.billingStatus ?? existing.billingStatus,
+        ...(nextStatus === "CONFIRMED" && !existing.acceptedAt
+          ? { acceptedAt: new Date() }
+          : {}),
       },
       include: {
         items: true,

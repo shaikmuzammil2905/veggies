@@ -34,6 +34,13 @@ export interface S3OrderRecord {
   deliverySlotLabel: string;
   expectedDeliveryTime?: string | null;
   deliveryNotes?: string | null;
+  placementLat?: number | null;
+  placementLng?: number | null;
+  deliveryLat?: number | null;
+  deliveryLng?: number | null;
+  acceptedAt?: string | null;
+  billingMethod?: string | null;
+  billingStatus?: string | null;
   createdAt: string;
   items: S3OrderItem[];
   statusHistory: Array<{

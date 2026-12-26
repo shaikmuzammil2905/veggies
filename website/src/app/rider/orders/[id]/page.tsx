@@ -309,63 +309,30 @@ export default function RiderOrderDetailPage() {
               </div>
             </div>
 
-            {/* 5-Step Single Next Logical Action Button */}
+            {/* Simplified 2-Action Delivery Workflow */}
             {assignment.status !== "DELIVERED" &&
               assignment.status !== "FAILED" &&
               assignment.status !== "CANCELLED" && (
                 <div className="bg-white rounded-3xl p-5 border-2 border-[#087C2C]/30 shadow-sm space-y-4">
-                  <h2 className="font-extrabold text-sm text-[#075B20] uppercase tracking-wider">
-                    Next Step
-                  </h2>
+                  <div className="flex items-center justify-between">
+                    <h2 className="font-extrabold text-sm text-[#075B20] uppercase tracking-wider">
+                      Delivery Action
+                    </h2>
+                    <span className="text-[11px] text-gray-500">
+                      Foreground GPS active while en route
+                    </span>
+                  </div>
 
-                  {assignment.status === "ASSIGNED" && (
+                  {assignment.status === "ASSIGNED" ? (
                     <button
                       disabled={updating}
                       onClick={() => updateStatus({ status: "ACCEPTED" })}
                       className="w-full py-3.5 rounded-xl bg-[#087C2C] hover:bg-[#075B20] text-white font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
                     >
                       <CheckCircle2 className="w-4 h-4" />
-                      Accept Order
+                      Accept Delivery
                     </button>
-                  )}
-
-                  {(assignment.status === "ACCEPTED" ||
-                    assignment.status === "REACHED_PICKUP") && (
-                    <button
-                      disabled={updating}
-                      onClick={() => updateStatus({ status: "PREPARING" })}
-                      className="w-full py-3.5 rounded-xl bg-[#087C2C] hover:bg-[#075B20] text-white font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
-                    >
-                      <Package className="w-4 h-4" />
-                      Start Preparing
-                    </button>
-                  )}
-
-                  {assignment.status === "PREPARING" && (
-                    <button
-                      disabled={updating}
-                      onClick={() => updateStatus({ status: "READY_FOR_PICKUP" })}
-                      className="w-full py-3.5 rounded-xl bg-[#087C2C] hover:bg-[#075B20] text-white font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
-                    >
-                      <Store className="w-4 h-4" />
-                      Ready for Pickup
-                    </button>
-                  )}
-
-                  {(assignment.status === "READY_FOR_PICKUP" ||
-                    assignment.status === "PICKED_UP") && (
-                    <button
-                      disabled={updating}
-                      onClick={() => updateStatus({ status: "ON_THE_WAY" })}
-                      className="w-full py-3.5 rounded-xl bg-[#087C2C] hover:bg-[#075B20] text-white font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
-                    >
-                      <Truck className="w-4 h-4" />
-                      Start Delivery
-                    </button>
-                  )}
-
-                  {(assignment.status === "ON_THE_WAY" ||
-                    assignment.status === "OUT_FOR_DELIVERY") && (
+                  ) : (
                     <div className="space-y-3">
                       {assignment.deliveryOtp && (
                         <input
@@ -378,12 +345,35 @@ export default function RiderOrderDetailPage() {
                       )}
                       <button
                         disabled={updating}
-                        onClick={() =>
-                          updateStatus({
-                            status: "DELIVERED",
-                            ...(otpInput.trim() ? { deliveryOtp: otpInput.trim() } : {}),
-                          })
-                        }
+                        onClick={() => {
+                          if (!window.confirm("Confirm that this order has been delivered to the customer?")) {
+                            return;
+                          }
+                          if (navigator.geolocation) {
+                            navigator.geolocation.getCurrentPosition(
+                              (pos) => {
+                                void updateStatus({
+                                  status: "DELIVERED",
+                                  deliveryLat: String(pos.coords.latitude),
+                                  deliveryLng: String(pos.coords.longitude),
+                                  ...(otpInput.trim() ? { deliveryOtp: otpInput.trim() } : {}),
+                                });
+                              },
+                              () => {
+                                void updateStatus({
+                                  status: "DELIVERED",
+                                  ...(otpInput.trim() ? { deliveryOtp: otpInput.trim() } : {}),
+                                });
+                              },
+                              { timeout: 5000 }
+                            );
+                          } else {
+                            void updateStatus({
+                              status: "DELIVERED",
+                              ...(otpInput.trim() ? { deliveryOtp: otpInput.trim() } : {}),
+                            });
+                          }
+                        }}
                         className="w-full py-3.5 rounded-xl bg-[#087C2C] hover:bg-[#075B20] text-white font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
                       >
                         <ShieldCheck className="w-4 h-4" />

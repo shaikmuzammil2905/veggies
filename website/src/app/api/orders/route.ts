@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { createAndPushNotification } from "@/lib/expo-push";
 import { generateLedgerCode, roundQty } from "@/lib/handicraft-inventory";
 import { appendS3Order, readS3Orders, S3OrderRecord } from "@/lib/s3-orders";
+import { getHotelConfigForUser } from "@/lib/s3-hotel-pricing";
 import {
   calculateEffectiveUnitPrice,
   generateInvoiceNumber,
@@ -86,17 +87,92 @@ export async function POST(req: NextRequest) {
     const addressId = String(body.addressId || "");
     const slotId = String(body.slotId || body.deliverySlotId || "");
     const paymentMethod = String(body.paymentMethod || "UPI").toUpperCase();
+    const billingMethod = String(
+      body.billingMethod ||
+        (paymentMethod === "DIRECT_BILLING" ||
+        paymentMethod === "PAY_ON_DELIVERY" ||
+        paymentMethod === "CREDIT"
+          ? paymentMethod
+          : paymentMethod === "COD"
+            ? "PAY_ON_DELIVERY"
+            : "ONLINE")
+    ).toUpperCase();
     const idempotencyKey = body.idempotencyKey ? String(body.idempotencyKey) : null;
     const clientItems = Array.isArray(body.items) ? body.items : [];
     const clientAddress = body.address || null;
-    const isCod = paymentMethod === "COD";
+    const placementLat =
+      typeof body.placementLat === "number" ? body.placementLat : null;
+    const placementLng =
+      typeof body.placementLng === "number" ? body.placementLng : null;
+    const deliveryLat =
+      typeof body.deliveryLat === "number"
+        ? body.deliveryLat
+        : typeof clientAddress?.lat === "number"
+          ? clientAddress.lat
+          : null;
+    const deliveryLng =
+      typeof body.deliveryLng === "number"
+        ? body.deliveryLng
+        : typeof clientAddress?.lng === "number"
+          ? clientAddress.lng
+          : null;
+    const isB2BAccount = user.accountType === "B2B";
+    const isDirectOrCod =
+      paymentMethod === "COD" ||
+      paymentMethod === "DIRECT_BILLING" ||
+      paymentMethod === "PAY_ON_DELIVERY" ||
+      paymentMethod === "CREDIT";
+    const isCod = isDirectOrCod;
+
+    // Load isolated custom hotel pricing if B2B
+    let hotelPrices: Record<string, number> = {};
+    let hotelBillingAllowed = true;
+    if (isB2BAccount) {
+      const cfg = await getHotelConfigForUser(user.id).catch(() => null);
+      if (cfg?.prices) hotelPrices = { ...cfg.prices };
+      if (billingMethod === "CREDIT" && !cfg?.creditApproved) {
+        hotelBillingAllowed = false;
+      }
+      try {
+        const dbHotelPrices = await prisma.hotelProductPrice.findMany({
+          where: { userId: user.id },
+          select: { productId: true, customPrice: true },
+        });
+        for (const row of dbHotelPrices) {
+          hotelPrices[row.productId] = row.customPrice;
+        }
+      } catch {
+        // ignore
+      }
+    }
+    if (!hotelBillingAllowed) {
+      return NextResponse.json(
+        { error: "Credit billing is not approved for your hotel account." },
+        { status: 403 }
+      );
+    }
 
     const createStatelessOrder = async () => {
       const orderNumber = generateOrderNumber();
-      const deliveryDate = getNextDayDateString();
+      const deliveryDate = isB2BAccount
+        ? "Admin Controlled Dispatch"
+        : getNextDayDateString();
+      const deliverySlotLabel = isB2BAccount
+        ? "Direct B2B Order (Admin Dispatched)"
+        : "Morning Slot (6:00 AM - 9:00 AM)";
+      const billingStatus =
+        billingMethod === "CREDIT" ? "CREDIT_OUTSTANDING" : "PENDING";
       const subtotal = clientItems.reduce(
-        (s: number, it: { lineTotal?: number; unitPrice?: number; quantity?: number }) =>
-          s + (Number(it.lineTotal) || Number(it.unitPrice || 0) * Number(it.quantity || 1)),
+        (s: number, it: { lineTotal?: number; unitPrice?: number; quantity?: number; productId?: string; id?: string }) => {
+          const pid = String(it.productId || it.id || "");
+          const qty = Number(it.quantity || 1);
+          const customPrice = isB2BAccount ? hotelPrices[pid] : undefined;
+          const unitPrice =
+            typeof customPrice === "number" && customPrice > 0
+              ? customPrice
+              : Number(it.unitPrice || 0);
+          return s + unitPrice * qty;
+        },
         0
       );
       const deliveryCharge = subtotal > 0 && subtotal < 500 ? 20 : 0;
@@ -117,21 +193,28 @@ export async function POST(req: NextRequest) {
             product?: { name?: string; unit?: string };
           },
           idx: number
-        ) => ({
-          id: String(it.id || `oi-${orderNumber}-${idx}`),
-          productId: String(it.productId || it.id || ""),
-          productName: String(
-            it.productName || it.name || it.product?.name || "Fresh Produce"
-          ),
-          unit: String(it.unit || it.product?.unit || "1 Unit"),
-          quantity: Number(it.quantity || 1),
-          unitPrice: Number(it.unitPrice || 0),
-          lineTotal:
-            Number(it.lineTotal) ||
-            Number(it.unitPrice || 0) * Number(it.quantity || 1),
-          image: it.image || "",
-          slug: it.slug || "",
-        })
+        ) => {
+          const pid = String(it.productId || it.id || "");
+          const qty = Number(it.quantity || 1);
+          const customPrice = isB2BAccount ? hotelPrices[pid] : undefined;
+          const unitPrice =
+            typeof customPrice === "number" && customPrice > 0
+              ? customPrice
+              : Number(it.unitPrice || 0);
+          return {
+            id: String(it.id || `oi-${orderNumber}-${idx}`),
+            productId: pid,
+            productName: String(
+              it.productName || it.name || it.product?.name || "Fresh Produce"
+            ),
+            unit: String(it.unit || it.product?.unit || "KG"),
+            quantity: qty,
+            unitPrice,
+            lineTotal: roundQty(unitPrice * qty),
+            image: it.image || "",
+            slug: it.slug || "",
+          };
+        }
       );
       const nowIso = new Date().toISOString();
       const invoiceNumber = generateInvoiceNumber();
@@ -139,10 +222,16 @@ export async function POST(req: NextRequest) {
         id: `ord-${orderNumber}`,
         orderNumber,
         userId: user.id,
-        buyerAccountType: user.accountType === "B2B" ? "B2B" : "B2C",
+        buyerAccountType: isB2BAccount ? "B2B" : "B2C",
         status: "PLACED",
         paymentMethod,
         paymentStatus: "PENDING",
+        billingMethod,
+        billingStatus,
+        placementLat,
+        placementLng,
+        deliveryLat,
+        deliveryLng,
         subtotal,
         discount: 0,
         deliveryCharge,
@@ -150,7 +239,7 @@ export async function POST(req: NextRequest) {
         totalAmount,
         addressSnapshot: JSON.stringify(clientAddress || {}),
         deliveryDate,
-        deliverySlotLabel: "Morning Slot (6:00 AM - 9:00 AM)",
+        deliverySlotLabel,
         items: normalizedItems,
         statusHistory: [
           {
@@ -188,6 +277,13 @@ export async function POST(req: NextRequest) {
 
       if (isCod) {
         await appendS3Order(orderObj).catch(() => {});
+        await createAndPushNotification({
+          forAdmin: true,
+          title: `New ${orderObj.buyerAccountType} Order · ${orderObj.orderNumber}`,
+          message: `${orderObj.user.name} placed a ${orderObj.buyerAccountType} order for ₹${orderObj.totalAmount} (${billingMethod.replaceAll("_", " ")}).`,
+          type: "ORDER",
+          link: "/admin/orders",
+        }).catch(() => {});
         return NextResponse.json({ ok: true, stateless: true, requiresPayment: false, order: orderObj });
       }
 
@@ -323,7 +419,12 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
-      const pricing = calculateEffectiveUnitPrice(item.product, user, item.quantity);
+      const pricing = calculateEffectiveUnitPrice(
+        item.product,
+        user,
+        item.quantity,
+        isB2BAccount ? hotelPrices[item.productId] ?? null : null
+      );
       subtotal += pricing.unitPrice * item.quantity;
       retailTotal += item.product.b2cPrice * item.quantity;
     }
@@ -334,7 +435,14 @@ export async function POST(req: NextRequest) {
     const totalAmount = subtotal + deliveryCharge + taxAmount;
 
     const orderNumber = generateOrderNumber();
-    const deliveryDate = getNextDayDateString();
+    const deliveryDate = isB2BAccount
+      ? "Admin Controlled Dispatch"
+      : getNextDayDateString();
+    const deliverySlotLabel = isB2BAccount
+      ? "Direct B2B Order (Admin Dispatched)"
+      : slot.label;
+    const billingStatus =
+      billingMethod === "CREDIT" ? "CREDIT_OUTSTANDING" : "PENDING";
 
     const order = await prisma.$transaction(async (tx) => {
       const created = await tx.order.create({
@@ -345,6 +453,12 @@ export async function POST(req: NextRequest) {
           status: "PLACED",
           paymentMethod,
           paymentStatus: isCod ? "PENDING" : "PENDING",
+          billingMethod,
+          billingStatus,
+          placementLat,
+          placementLng,
+          deliveryLat: deliveryLat ?? (address as { lat?: number | null })?.lat ?? null,
+          deliveryLng: deliveryLng ?? (address as { lng?: number | null })?.lng ?? null,
           subtotal,
           discount,
           deliveryCharge,
@@ -352,12 +466,17 @@ export async function POST(req: NextRequest) {
           totalAmount,
           addressSnapshot: JSON.stringify(address),
           deliveryDate,
-          deliverySlotLabel: slot.label,
-          expectedDeliveryTime: slot.endTime,
+          deliverySlotLabel,
+          expectedDeliveryTime: isB2BAccount ? null : slot.endTime,
           idempotencyKey,
           items: {
             create: cartItems.map((item) => {
-              const pricing = calculateEffectiveUnitPrice(item.product, user, item.quantity);
+              const pricing = calculateEffectiveUnitPrice(
+                item.product,
+                user,
+                item.quantity,
+                isB2BAccount ? hotelPrices[item.productId] ?? null : null
+              );
               return {
                 productId: item.productId,
                 productName: item.product.name,

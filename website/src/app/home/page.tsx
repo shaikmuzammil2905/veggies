@@ -2,12 +2,13 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, ShieldCheck, Truck } from "lucide-react";
+import { ArrowRight, CheckCircle2, RotateCcw, ShieldCheck, Truck } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ProductCard, ProductCardItem } from "@/components/ProductCard";
 import { RevealOnScroll } from "@/components/RevealOnScroll";
 import { useApp } from "@/components/AppProvider";
 import { translateCatalogName } from "@/lib/i18n";
+import { formatUnitLabel } from "@/lib/pricing";
 
 interface CategoryItem {
   id: string;
@@ -90,8 +91,12 @@ const PASTEL_BG = [
 ];
 
 export default function HomePage() {
-  const { user, language, t } = useApp();
+  const { user, language, t, addToCart, showToast } = useApp();
   const [categories, setCategories] = useState<CategoryItem[]>([]);
+  const [recentB2BItems, setRecentB2BItems] = useState<
+    Array<ProductCardItem & { lastQty: number }>
+  >([]);
+  const [recentQtys, setRecentQtys] = useState<Record<string, number>>({});
   const [featured, setFeatured] = useState<ProductCardItem[]>([]);
   const [bestSellers, setBestSellers] = useState<ProductCardItem[]>([]);
   const [specials, setSpecials] = useState<ProductCardItem[]>([]);
@@ -134,6 +139,23 @@ export default function HomePage() {
     return () => {
       active = false;
     };
+  }, [user]);
+
+  useEffect(() => {
+    if (user?.accountType !== "B2B") {
+      setRecentB2BItems([]);
+      return;
+    }
+    fetch("/api/b2b/recent-items", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : { items: [] }))
+      .then((d) => {
+        const list = d.items || [];
+        setRecentB2BItems(list);
+        const qMap: Record<string, number> = {};
+        for (const it of list) qMap[it.id] = it.lastQty || 1;
+        setRecentQtys(qMap);
+      })
+      .catch(() => {});
   }, [user]);
 
   const activeHero = HERO_SLIDES[heroIdx];
@@ -237,6 +259,108 @@ export default function HomePage() {
           ))}
         </div>
       </section>
+
+      {/* Recently Ordered Items for B2B Hotel Customers */}
+      {user?.accountType === "B2B" && recentB2BItems.length > 0 && (
+        <RevealOnScroll className="mt-6" delayMs={20}>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+            <div>
+              <h2 className="text-lg md:text-xl font-extrabold text-[#1B2418]">
+                Recently Ordered Items
+              </h2>
+              <p className="text-xs text-gray-500">
+                Your daily hotel essentials with your live hotel-specific pricing.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                const available = recentB2BItems.filter((i) => i.isAvailable && i.stock > 0);
+                const unavailable = recentB2BItems.filter((i) => !i.isAvailable || i.stock <= 0);
+                for (const item of available) {
+                  await addToCart(item.id, recentQtys[item.id] || item.lastQty || 1, false);
+                }
+                if (unavailable.length > 0) {
+                  showToast(
+                    `Added ${available.length} items. ${unavailable.length} unavailable item(s) skipped.`
+                  );
+                } else {
+                  showToast(`Added all ${available.length} items to cart!`);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#478D19] text-white text-xs font-bold hover:bg-[#387212] cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> Reorder All
+            </button>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            {recentB2BItems.map((item) => {
+              const qty = recentQtys[item.id] || item.lastQty || 1;
+              const unavail = !item.isAvailable || item.stock <= 0;
+              return (
+                <div
+                  key={item.id}
+                  className="bg-white rounded-3xl border border-[#E5EEDB] p-3 flex flex-col justify-between gap-2 shadow-xs"
+                >
+                  <div>
+                    <img
+                      src={item.primaryImage}
+                      alt={item.name}
+                      className="w-full aspect-square object-contain rounded-xl mb-2"
+                    />
+                    <p className="font-bold text-xs text-[#1B2418] line-clamp-1">{item.name}</p>
+                    <p className="text-xs font-extrabold text-[#28630E]">
+                      ₹{item.effectivePrice} / {formatUnitLabel(item.unit)}
+                    </p>
+                    <p className="text-[10px] text-gray-500">
+                      {unavail ? "Currently Unavailable" : `Avail: ${item.stock} ${formatUnitLabel(item.unit)}`}
+                    </p>
+                  </div>
+                  {unavail ? (
+                    <span className="text-[10px] font-bold text-red-500 text-center py-1.5 bg-red-50 rounded-full">
+                      Unavailable
+                    </span>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between border border-[#DCE8CF] rounded-full px-2 py-1 text-xs">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRecentQtys((prev) => ({
+                              ...prev,
+                              [item.id]: Math.max(1, qty - 1),
+                            }))
+                          }
+                          className="font-bold px-1.5 cursor-pointer"
+                        >
+                          -
+                        </button>
+                        <span className="font-bold">{qty}</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRecentQtys((prev) => ({ ...prev, [item.id]: qty + 1 }))
+                          }
+                          className="font-bold px-1.5 cursor-pointer"
+                        >
+                          +
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void addToCart(item.id, qty, true)}
+                        className="w-full py-1.5 rounded-full bg-[#EFF8E5] text-[#28630E] text-[11px] font-bold hover:bg-[#478D19] hover:text-white transition cursor-pointer"
+                      >
+                        Reorder
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </RevealOnScroll>
+      )}
 
       {/* Shop by Category — renders instantly */}
       <RevealOnScroll className="mt-7">

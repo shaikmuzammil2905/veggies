@@ -43,6 +43,8 @@ export async function POST(req: NextRequest) {
     state: String(body.state).trim(),
     pincode: String(body.pincode).trim(),
     instructions: body.instructions ? String(body.instructions).trim() : null,
+    lat: typeof body.lat === "number" ? body.lat : null,
+    lng: typeof body.lng === "number" ? body.lng : null,
   };
 
   try {

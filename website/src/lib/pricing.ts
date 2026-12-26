@@ -16,11 +16,13 @@ export interface PricingUserInput {
 export function calculateEffectiveUnitPrice(
   product: PricingProductInput,
   user: PricingUserInput | null | undefined,
-  quantity: number = 1
+  quantity: number = 1,
+  customHotelPrice?: number | null
 ): {
   unitPrice: number;
   isB2BApplied: boolean;
   tierApplied: boolean;
+  hotelPriceApplied: boolean;
 } {
   const isApprovedB2B =
     user?.accountType === "B2B" && user?.businessStatus === "APPROVED";
@@ -30,6 +32,17 @@ export function calculateEffectiveUnitPrice(
       unitPrice: product.b2cPrice,
       isB2BApplied: false,
       tierApplied: false,
+      hotelPriceApplied: false,
+    };
+  }
+
+  // Priority 1: Individual Hotel Product Price
+  if (typeof customHotelPrice === "number" && Number.isFinite(customHotelPrice) && customHotelPrice > 0) {
+    return {
+      unitPrice: customHotelPrice,
+      isB2BApplied: true,
+      tierApplied: false,
+      hotelPriceApplied: true,
     };
   }
 
@@ -49,7 +62,18 @@ export function calculateEffectiveUnitPrice(
     unitPrice,
     isB2BApplied: true,
     tierApplied,
+    hotelPriceApplied: false,
   };
+}
+
+/**
+ * Formats unit labels cleanly without unnecessary leading "1 "
+ * e.g. "1 kg" -> "KG", "1 piece" -> "PIECE", "500 g" -> "500 G"
+ */
+export function formatUnitLabel(unit?: string | null): string {
+  const raw = String(unit || "KG").trim();
+  const stripped = raw.replace(/^1\s+/i, "").trim();
+  return (stripped || raw).toUpperCase();
 }
 
 export function getNextDayDateString(): string {

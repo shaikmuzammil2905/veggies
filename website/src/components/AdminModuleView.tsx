@@ -38,6 +38,10 @@ import { AdminInventoryDashboard } from "./AdminInventoryDashboard";
 import { AdminPurchaseEntry } from "./AdminPurchaseEntry";
 import { AdminSalesEntry } from "./AdminSalesEntry";
 import { AdminInventoryLedger } from "./AdminInventoryLedger";
+import { AdminHotelPricingTab } from "./AdminHotelPricingTab";
+import { AdminAccountAnalyticsTab } from "./AdminAccountAnalyticsTab";
+import { MapboxLiveOpsMap } from "./MapboxLiveOpsMap";
+import { formatUnitLabel } from "@/lib/pricing";
 import { notifyInventoryUpdated } from "@/lib/inventory-sync";
 import { useApp } from "./AppProvider";
 import {
@@ -59,6 +63,9 @@ export type AdminSection =
   | "products"
   | "categories"
   | "users"
+  | "accounts"
+  | "hotel-pricing"
+  | "live-map"
   | "riders"
   | "invoices"
   | "payments"
@@ -859,6 +866,9 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
       {section === "purchases" && <AdminPurchaseEntry />}
       {section === "sales" && <AdminSalesEntry />}
       {section === "ledger" && <AdminInventoryLedger />}
+      {section === "hotel-pricing" && <AdminHotelPricingTab />}
+      {section === "live-map" && <MapboxLiveOpsMap />}
+      {section === "accounts" && <AdminAccountAnalyticsTab />}
 
       {/* DASHBOARD */}
       {section === "dashboard" && (
@@ -1370,13 +1380,42 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
                     </td>
                     <td className="p-3">{p.category?.name}</td>
                     <td className="p-3">
-                      ₹{p.b2cPrice}/{p.unit}
+                      ₹{p.b2cPrice} / {formatUnitLabel(p.unit)}
                     </td>
                     <td className="p-3 text-[#E78A2D] font-bold">
-                      ₹{p.b2bPrice}/{p.unit}
+                      ₹{p.b2bPrice} / {formatUnitLabel(p.unit)}
                     </td>
                     <td className="p-3">{p.stock}</td>
                     <td className="p-3 flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await fetch("/api/admin/products", {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              id: p.id,
+                              isAvailable: !p.isAvailable,
+                            }),
+                          });
+                          if (res.ok) {
+                            showToast(
+                              !p.isAvailable
+                                ? `${p.name} is now VISIBLE (In Season)`
+                                : `${p.name} is now HIDDEN (Off Season)`
+                            );
+                            void loadAll();
+                          }
+                        }}
+                        className={`px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer ${
+                          p.isAvailable
+                            ? "bg-green-100 text-green-800"
+                            : "bg-gray-200 text-gray-600"
+                        }`}
+                        title="Toggle Seasonal Visibility (B2B & B2C)"
+                      >
+                        {p.isAvailable ? "Shown" : "Hidden"}
+                      </button>
                       <button
                         type="button"
                         onClick={() => {
@@ -1908,6 +1947,29 @@ export function AdminModuleView({ section }: { section: AdminSection }) {
                   </div>
 
                   <div className="grid grid-cols-2 gap-2 pt-1">
+                    {o.status === "PLACED" && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await fetch("/api/admin/orders", {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              orderId: o.id,
+                              status: "CONFIRMED",
+                              note: "Order accepted by Admin",
+                            }),
+                          });
+                          if (res.ok) {
+                            showToast(`Order #${o.orderNumber} accepted!`);
+                            void loadAll();
+                          }
+                        }}
+                        className="col-span-2 py-2 px-2.5 rounded-xl bg-amber-500 text-white font-bold text-xs whitespace-nowrap cursor-pointer"
+                      >
+                        Accept Order
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {

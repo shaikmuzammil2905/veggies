@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Heart, Minus, Plus } from "lucide-react";
 import { useApp } from "./AppProvider";
 import { translateCatalogName } from "@/lib/i18n";
+import { formatUnitLabel } from "@/lib/pricing";
 
 export interface ProductCardItem {
   id: string;
@@ -80,7 +81,7 @@ export function ProductCard({ product }: { product: ProductCardItem }) {
             <span className="text-sm md:text-base font-extrabold text-[#1B2418]">
               ₹{product.effectivePrice}
             </span>
-            <span className="text-xs text-gray-500">/ {product.unit}</span>
+            <span className="text-xs text-gray-500">/ {formatUnitLabel(product.unit)}</span>
             {product.isB2BApplied && product.b2cPrice > product.effectivePrice && (
               <span className="text-[11px] text-gray-400 line-through ml-1">
                 ₹{product.b2cPrice}

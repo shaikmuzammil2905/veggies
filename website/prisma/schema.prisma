@@ -24,6 +24,9 @@ model User {
   role           String    @default("CUSTOMER") // "CUSTOMER" | "ADMIN" | "RIDER"
   businessStatus String    @default("NONE") // "NONE" | "PENDING" | "APPROVED" | "REJECTED"
   isBlocked      Boolean   @default(false)
+  lat            Float?
+  lng            Float?
+  lastLoginAt    DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
@@ -35,6 +38,7 @@ model User {
   notifications   Notification[]
   pushTokens      ExpoPushToken[]
   riderProfile    RiderProfile?
+  hotelPrices     HotelProductPrice[]
 }
 
 model RiderProfile {
@@ -73,6 +77,8 @@ model RiderAssignment {
   qrVerified     Boolean   @default(false)
   failureReason  String?
   remarks        String?
+  deliveryLat    Float?
+  deliveryLng    Float?
   assignedAt     DateTime  @default(now())
   pickedUpAt     DateTime?
   deliveredAt    DateTime?
@@ -103,6 +109,7 @@ model BusinessProfile {
   gstNumber       String?
   businessAddress String
   allowPayLater   Boolean  @default(false)
+  billingMethods  String   @default("ONLINE,COD")
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -122,6 +129,8 @@ model Address {
   state        String
   pincode      String
   instructions String?
+  lat          Float?
+  lng          Float?
   isDefault    Boolean  @default(false)
   createdAt    DateTime @default(now())
 
@@ -188,6 +197,22 @@ model Product {
   inventoryPurchases InventoryPurchase[]
   inventorySales     InventorySale[]
   inventoryLedger    InventoryLedger[]
+  hotelPrices        HotelProductPrice[]
+}
+
+model HotelProductPrice {
+  id          String   @id @default(cuid())
+  userId      String
+  productId   String
+  customPrice Float
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+  @@index([userId])
 }
 
 model ProductImage {
@@ -272,6 +297,13 @@ model Order {
   deliverySlotLabel    String
   expectedDeliveryTime String?
   deliveryNotes        String?
+  placementLat         Float?
+  placementLng         Float?
+  deliveryLat          Float?
+  deliveryLng          Float?
+  acceptedAt           DateTime?
+  billingMethod        String   @default("ONLINE")
+  billingStatus        String   @default("PENDING") // PENDING | PAID | PARTIALLY_PAID | CREDIT_OUTSTANDING
   idempotencyKey       String?  @unique
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
@@ -378,9 +410,14 @@ model InventoryPurchase {
   purchaseUnit  String   // Box | Dozen | KG | Piece
   conversionQty Float
   convertedQty  Float    // In salesUnit (KG or Piece)
-  unitPrice     Float
-  totalAmount   Float
-  notes         String?
+  unitPrice      Float
+  subtotal       Float    @default(0)
+  expense1Label  String?
+  expense1Amount Float    @default(0)
+  expense2Label  String?
+  expense2Amount Float    @default(0)
+  totalAmount    Float
+  notes          String?
   createdBy     String   @default("Admin")
   createdAt     DateTime @default(now())
 

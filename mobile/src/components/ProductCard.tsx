@@ -58,7 +58,9 @@ export function ProductCard({ product, onPress, compact }: Props) {
         <Text style={styles.name} numberOfLines={1}>
           {translateCatalogName(language, product.name)}
         </Text>
-        <Text style={styles.unit}>Per {product.unit}</Text>
+        <Text style={styles.unit}>
+          / {String(product.unit || "KG").replace(/^1\s+/i, "").trim().toUpperCase()}
+        </Text>
 
         <View style={styles.priceRow}>
           <View>

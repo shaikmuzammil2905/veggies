@@ -99,6 +99,47 @@ export default function RiderDashboardPage() {
     };
   }, [loadDashboard]);
 
+  // Foreground real-time GPS tracking while partner has an accepted/active delivery
+  useEffect(() => {
+    const activeDelivery = data?.activeOrders?.find(
+      (o) => o.status !== "ASSIGNED" && o.status !== "DELIVERED"
+    );
+    if (!activeDelivery || typeof navigator === "undefined" || !navigator.geolocation) {
+      return;
+    }
+    let lastSent = 0;
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        const now = Date.now();
+        if (now - lastSent < 10000) return;
+        lastSent = now;
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        void fetch("/api/rider/dashboard", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ currentLat: lat, currentLng: lng }),
+        });
+        void fetch("/api/locations", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            lat,
+            lng,
+            accuracy: pos.coords.accuracy,
+            isOnline: true,
+            activeOrderId: activeDelivery.order.id,
+            activeOrderNumber: activeDelivery.order.orderNumber,
+            deliveryStatus: activeDelivery.status,
+          }),
+        });
+      },
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 5000 }
+    );
+    return () => navigator.geolocation.clearWatch(watchId);
+  }, [data?.activeOrders]);
+
   const handleSyncGps = () => {
     if (!navigator.geolocation) {
       showToast("Geolocation is not supported on this device", "error");
