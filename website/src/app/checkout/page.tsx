@@ -73,6 +73,9 @@ export default function CheckoutPage() {
 
   // Address Popup Modal
   const [showAddressModal, setShowAddressModal] = useState(false);
+  const [customAddress, setCustomAddress] = useState<
+    (AddressPickerValue & { id: string; isDefault: boolean }) | null
+  >(null);
   const [addrForm, setAddrForm] = useState<AddressPickerValue>({
     label: "Home",
     fullName: "",
@@ -136,6 +139,12 @@ export default function CheckoutPage() {
 
   const handleAddAddress = async (e: React.FormEvent) => {
     e.preventDefault();
+    const localAddr = {
+      id: `addr-${Date.now()}`,
+      ...addrForm,
+      isDefault: true,
+    };
+    setCustomAddress(localAddr);
     try {
       const res = await fetch("/api/addresses", {
         method: "POST",
@@ -143,7 +152,8 @@ export default function CheckoutPage() {
         body: JSON.stringify({ ...addrForm, isDefault: true }),
       });
       const data = await res.json();
-      if (res.ok) {
+      if (res.ok && data.address) {
+        setCustomAddress({ ...localAddr, ...data.address });
         await refreshSession();
         setSelectedAddressId(data.address.id);
         setShowAddressModal(false);
@@ -169,7 +179,7 @@ export default function CheckoutPage() {
     });
 
   const handlePlaceOrder = async () => {
-    const activeAddress = selectedAddress || {
+    const activeAddress = customAddress || selectedAddress || {
       id: "default-addr",
       label: "Home",
       fullName: user?.name || "Customer",
@@ -375,7 +385,7 @@ export default function CheckoutPage() {
     );
   }
 
-  const displayAddress = selectedAddress || {
+  const displayAddress = customAddress || selectedAddress || {
     label: "Home",
     houseNo: "Flat 302",
     street: "Sri Sai Residency",
@@ -666,6 +676,7 @@ export default function CheckoutPage() {
                     key={a.id}
                     type="button"
                     onClick={() => {
+                      setCustomAddress(null);
                       setSelectedAddressId(a.id);
                       setShowAddressModal(false);
                     }}

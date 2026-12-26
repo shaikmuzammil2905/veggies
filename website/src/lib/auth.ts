@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import { prisma } from "./prisma";
 import { getFallbackStore } from "./fallback-operations";
 import { readS3Riders } from "./s3-riders";
+import { readS3AddressesForUser } from "./s3-addresses";
 
 export const SESSION_COOKIE_NAME = "veggies_session";
 
@@ -206,6 +207,8 @@ export async function getCurrentUser() {
   const session = await verifySessionToken(token);
   if (!session) return null;
 
+  const s3SavedAddresses = await readS3AddressesForUser(session.userId).catch(() => []);
+
   try {
     const user = await prisma.user.findUnique({
       where: { id: session.userId },
@@ -227,7 +230,19 @@ export async function getCurrentUser() {
       },
     });
 
-    if (user && !user.isBlocked) return user;
+    if (user && !user.isBlocked) {
+      if (s3SavedAddresses.length > 0) {
+        const seen = new Set(s3SavedAddresses.map((a) => a.id));
+        return {
+          ...user,
+          addresses: [
+            ...(s3SavedAddresses as unknown as typeof user.addresses),
+            ...user.addresses.filter((a) => !seen.has(a.id)),
+          ],
+        };
+      }
+      return user;
+    }
   } catch {
     // Fallback to signed demo session when DB is unavailable
   }
@@ -250,7 +265,14 @@ export async function getCurrentUser() {
       };
     }
   }
-  if (demo) return demo;
+  if (demo) {
+    return s3SavedAddresses.length > 0
+      ? {
+          ...demo,
+          addresses: s3SavedAddresses as unknown as typeof demo.addresses,
+        }
+      : demo;
+  }
 
   // Stateless Email OTP / Google OAuth session fallback when DB is read-only (e.g. Vercel serverless)
   if (session.userId.startsWith("email-") || session.userId.startsWith("google-") || session.email) {
@@ -267,7 +289,7 @@ export async function getCurrentUser() {
       createdAt: new Date(),
       businessProfile: null,
       riderProfile: null,
-      addresses: [],
+      addresses: s3SavedAddresses as unknown as typeof DEMO_USERS[0]["addresses"],
     };
   }
 
