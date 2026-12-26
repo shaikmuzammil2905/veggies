@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { formatUnitLabel } from "./pricing";
 
 export interface InvoiceOrderData {
   orderNumber: string;
@@ -191,7 +192,7 @@ export function buildOrderInvoiceDoc(order: InvoiceOrderData): jsPDF {
     return {
       name: String(item.productName || "Vegetable"),
       qty,
-      unit: String(item.unit || "kg").trim(),
+      unit: formatUnitLabel(item.unit || "kg"),
       rate,
       amount,
     };
@@ -300,7 +301,7 @@ export function buildOrderInvoiceDoc(order: InvoiceOrderData): jsPDF {
     body: normalizedItems.map((item, idx) => [
       String(idx + 1),
       item.name,
-      `${item.qty}${item.unit}`,
+      `${item.qty} ${item.unit}`,
       formatInr(item.rate),
       formatInr(item.amount),
     ]),
@@ -451,7 +452,7 @@ export function buildPackingSlipDoc(order: InvoiceOrderData): jsPDF {
       "[   ]",
       String(idx + 1),
       String(item.productName || "Vegetable"),
-      `${safeNum(item.quantity, 0)}${String(item.unit || "kg").trim()}`,
+      `${safeNum(item.quantity, 0)} ${formatUnitLabel(item.unit || "kg")}`,
     ]),
     headStyles: {
       fillColor: [16, 102, 26],
